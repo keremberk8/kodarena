@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PlayerProfile, SkillLevel, SKILL_LEVELS } from '../../types';
 import {
   ArduinoBoardState,
+  ArduinoBoardType,
   ArduinoComponentType,
   ArduinoPlacedComponent,
   ArduinoSensorInputs,
@@ -20,44 +21,57 @@ import {
   Bot,
   Cable,
   Cpu,
+  Fan,
+  Flame,
+  Lightbulb,
   Play,
   Plus,
+  Power,
   RotateCcw,
   Square,
+  Sun,
   Terminal,
   Trash2,
   Volume2,
+  Zap,
 } from 'lucide-react';
 
 interface ArduinoCircuitPreset {
   id: string;
   title: string;
   level: SkillLevel;
+  board: ArduinoBoardType;
   subtitle: string;
-  description: string;
   components: ArduinoPlacedComponent[];
   wires: ArduinoWire[];
   code: string;
 }
 
 interface BoardPinDef {
-  id: string; // 'D13', 'A0', 'GND', '5V', etc.
+  id: string;
   label: string;
-  pinNum: number | null; // 2..13, 14..19 (A0..A5), or null for power/gnd
+  pinNum: number | null;
   x: number;
   y: number;
   row: 'top' | 'bottom';
   kind: 'digital' | 'pwm' | 'analog' | 'power' | 'gnd';
 }
 
-const CANVAS_W = 820;
-const CANVAS_H = 500;
-const UNO_X = 215;
-const UNO_Y = 300;
-const UNO_W = 390;
-const UNO_H = 184;
+interface BoardGeometry {
+  id: ArduinoBoardType;
+  name: string;
+  mcu: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  pins: BoardPinDef[];
+}
 
-const TOP_PIN_SPECS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
+const CANVAS_W = 860;
+const CANVAS_H = 520;
+
+const BASE_TOP_PINS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
   { id: 'GND', label: 'GND', pinNum: null, kind: 'gnd' },
   { id: 'D13', label: '13', pinNum: 13, kind: 'digital' },
   { id: 'D12', label: '12', pinNum: 12, kind: 'digital' },
@@ -73,7 +87,16 @@ const TOP_PIN_SPECS: { id: string; label: string; pinNum: number | null; kind: B
   { id: 'D2', label: '2', pinNum: 2, kind: 'digital' },
 ];
 
-const BOTTOM_PIN_SPECS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
+const MEGA_EXTRA_TOP: { id: string; label: string; pinNum: number; kind: BoardPinDef['kind'] }[] = [
+  { id: 'D22', label: '22', pinNum: 22, kind: 'digital' },
+  { id: 'D23', label: '23', pinNum: 23, kind: 'digital' },
+  { id: 'D24', label: '24', pinNum: 24, kind: 'digital' },
+  { id: 'D25', label: '25', pinNum: 25, kind: 'digital' },
+  { id: 'D26', label: '26', pinNum: 26, kind: 'digital' },
+  { id: 'D27', label: '27', pinNum: 27, kind: 'digital' },
+];
+
+const UNO_BOTTOM_PINS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
   { id: '5V', label: '5V', pinNum: null, kind: 'power' },
   { id: 'GND2', label: 'GND', pinNum: null, kind: 'gnd' },
   { id: 'A0', label: 'A0', pinNum: 14, kind: 'analog' },
@@ -84,73 +107,161 @@ const BOTTOM_PIN_SPECS: { id: string; label: string; pinNum: number | null; kind
   { id: 'A5', label: 'A5', pinNum: 19, kind: 'analog' },
 ];
 
-const BOARD_PINS: BoardPinDef[] = [
-  ...TOP_PIN_SPECS.map((spec, idx) => ({
-    ...spec,
-    x: UNO_X + 64 + idx * 24,
-    y: UNO_Y + 14,
-    row: 'top' as const,
-  })),
-  ...BOTTOM_PIN_SPECS.map((spec, idx) => ({
-    ...spec,
-    x: UNO_X + 128 + idx * 28,
-    y: UNO_Y + UNO_H - 14,
-    row: 'bottom' as const,
-  })),
+const EXT_BOTTOM_PINS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
+  ...UNO_BOTTOM_PINS,
+  { id: 'A6', label: 'A6', pinNum: 20, kind: 'analog' },
+  { id: 'A7', label: 'A7', pinNum: 21, kind: 'analog' },
 ];
 
-const BOARD_PIN_MAP = new Map(BOARD_PINS.map((p) => [p.id, p]));
+function getBoardGeometry(boardType: ArduinoBoardType): BoardGeometry {
+  if (boardType === 'nano') {
+    const x = 230;
+    const y = 345;
+    const w = 400;
+    const h = 148;
+    return {
+      id: 'nano',
+      name: 'Arduino Nano',
+      mcu: 'ATmega328P · 14 Digital · 8 Analog (A0-A7)',
+      x,
+      y,
+      w,
+      h,
+      pins: [
+        ...BASE_TOP_PINS.map((s, idx) => ({ ...s, x: x + 64 + idx * 25, y: y + 14, row: 'top' as const })),
+        ...EXT_BOTTOM_PINS.map((s, idx) => ({ ...s, x: x + 94 + idx * 28, y: y + h - 14, row: 'bottom' as const })),
+      ],
+    };
+  }
+  if (boardType === 'mega') {
+    const x = 115;
+    const y = 315;
+    const w = 630;
+    const h = 186;
+    const topAll = [...BASE_TOP_PINS, ...MEGA_EXTRA_TOP];
+    return {
+      id: 'mega',
+      name: 'Arduino Mega 2560',
+      mcu: 'ATmega2560 · Ekstra Pinler D22-D27 · A0-A7',
+      x,
+      y,
+      w,
+      h,
+      pins: [
+        ...topAll.map((s, idx) => ({ ...s, x: x + 64 + idx * 29, y: y + 14, row: 'top' as const })),
+        ...EXT_BOTTOM_PINS.map((s, idx) => ({ ...s, x: x + 160 + idx * 36, y: y + h - 14, row: 'bottom' as const })),
+      ],
+    };
+  }
+  const x = 225;
+  const y = 315;
+  const w = 410;
+  const h = 186;
+  return {
+    id: 'uno',
+    name: 'Arduino Uno R3',
+    mcu: 'ATmega328P · 14 Digital · 6 Analog (A0-A5)',
+    x,
+    y,
+    w,
+    h,
+    pins: [
+      ...BASE_TOP_PINS.map((s, idx) => ({ ...s, x: x + 68 + idx * 25, y: y + 14, row: 'top' as const })),
+      ...UNO_BOTTOM_PINS.map((s, idx) => ({ ...s, x: x + 132 + idx * 30, y: y + h - 14, row: 'bottom' as const })),
+    ],
+  };
+}
 
 const COMP_PINS: Record<ArduinoComponentType, { id: string; label: string; offsetX: number }[]> = {
   led: [
     { id: '+', label: '+', offsetX: 34 },
-    { id: 'GND', label: 'GND', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 78 },
   ],
   'rgb-led': [
     { id: 'R', label: 'R', offsetX: 22 },
     { id: 'G', label: 'G', offsetX: 48 },
     { id: 'B', label: 'B', offsetX: 74 },
-    { id: 'GND', label: 'GND', offsetX: 102 },
+    { id: 'GND', label: 'GND', offsetX: 104 },
   ],
   button: [
     { id: 'SIG', label: 'SIG', offsetX: 36 },
-    { id: '5V', label: '5V', offsetX: 84 },
+    { id: '5V', label: '5V', offsetX: 86 },
+  ],
+  switch: [
+    { id: 'SIG', label: 'SIG', offsetX: 36 },
+    { id: '5V', label: '5V', offsetX: 86 },
   ],
   potentiometer: [
     { id: 'SIG', label: 'A-OUT', offsetX: 32 },
-    { id: '5V', label: '5V', offsetX: 72 },
-    { id: 'GND', label: 'GND', offsetX: 108 },
+    { id: '5V', label: '5V', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
+  ],
+  ldr: [
+    { id: 'SIG', label: 'A-OUT', offsetX: 32 },
+    { id: '5V', label: '5V', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
+  ],
+  dht11: [
+    { id: 'DATA', label: 'DATA', offsetX: 34 },
+    { id: '5V', label: '5V', offsetX: 76 },
+    { id: 'GND', label: 'GND', offsetX: 114 },
+  ],
+  pir: [
+    { id: 'SIG', label: 'OUT', offsetX: 34 },
+    { id: '5V', label: '5V', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 110 },
   ],
   buzzer: [
     { id: 'SIG', label: '+', offsetX: 38 },
-    { id: 'GND', label: 'GND', offsetX: 82 },
+    { id: 'GND', label: 'GND', offsetX: 84 },
   ],
   servo: [
     { id: 'SIG', label: 'PWM', offsetX: 32 },
-    { id: '5V', label: '5V', offsetX: 72 },
-    { id: 'GND', label: 'GND', offsetX: 108 },
+    { id: '5V', label: '5V', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
   ],
   ultrasonic: [
-    { id: 'TRIG', label: 'TRIG', offsetX: 40 },
-    { id: 'ECHO', label: 'ECHO', offsetX: 92 },
+    { id: 'TRIG', label: 'TRIG', offsetX: 42 },
+    { id: 'ECHO', label: 'ECHO', offsetX: 98 },
   ],
   lcd: [
     { id: 'SDA', label: 'SDA', offsetX: 36 },
-    { id: 'SCL', label: 'SCL', offsetX: 80 },
-    { id: '5V', label: '5V', offsetX: 124 },
-    { id: 'GND', label: 'GND', offsetX: 164 },
+    { id: 'SCL', label: 'SCL', offsetX: 82 },
+    { id: '5V', label: '5V', offsetX: 128 },
+    { id: 'GND', label: 'GND', offsetX: 170 },
+  ],
+  sevenseg: [
+    { id: 'SIG', label: 'IN', offsetX: 36 },
+    { id: '5V', label: '5V', offsetX: 72 },
+    { id: 'GND', label: 'GND', offsetX: 106 },
+  ],
+  relay: [
+    { id: 'IN', label: 'IN', offsetX: 34 },
+    { id: '5V', label: 'VCC', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
+  ],
+  motor: [
+    { id: 'SIG', label: 'PWM', offsetX: 38 },
+    { id: 'GND', label: 'GND', offsetX: 90 },
   ],
 };
 
 const COMP_SIZE: Record<ArduinoComponentType, { w: number; h: number }> = {
-  led: { w: 108, h: 102 },
-  'rgb-led': { w: 128, h: 106 },
-  button: { w: 120, h: 98 },
-  potentiometer: { w: 140, h: 112 },
-  buzzer: { w: 120, h: 102 },
-  servo: { w: 140, h: 116 },
-  ultrasonic: { w: 136, h: 114 },
-  lcd: { w: 204, h: 108 },
+  led: { w: 112, h: 116 },
+  'rgb-led': { w: 132, h: 118 },
+  button: { w: 124, h: 108 },
+  switch: { w: 124, h: 108 },
+  potentiometer: { w: 146, h: 118 },
+  ldr: { w: 146, h: 118 },
+  dht11: { w: 148, h: 126 },
+  pir: { w: 142, h: 112 },
+  buzzer: { w: 124, h: 116 },
+  servo: { w: 144, h: 126 },
+  ultrasonic: { w: 142, h: 118 },
+  lcd: { w: 206, h: 118 },
+  sevenseg: { w: 136, h: 122 },
+  relay: { w: 144, h: 116 },
+  motor: { w: 130, h: 122 },
 };
 
 const WIRE_COLORS = [
@@ -162,18 +273,43 @@ const WIRE_COLORS = [
   { id: '#f97316', label: 'Turuncu' },
 ];
 
-const PALETTE_ITEMS: { type: ArduinoComponentType; label: string; icon: string; color?: string }[] = [
-  { type: 'led', label: 'Kırmızı LED', icon: '🔴', color: 'red' },
-  { type: 'led', label: 'Sarı LED', icon: '🟡', color: 'amber' },
-  { type: 'led', label: 'Yeşil LED', icon: '🟢', color: 'emerald' },
-  { type: 'led', label: 'Mavi LED', icon: '🔵', color: 'sky' },
-  { type: 'rgb-led', label: 'RGB LED', icon: '🌈' },
-  { type: 'button', label: 'Push Buton', icon: '🔘' },
-  { type: 'potentiometer', label: 'Potansiyometre', icon: '🎛️' },
-  { type: 'buzzer', label: 'Piezo Buzzer', icon: '🔊' },
-  { type: 'servo', label: 'Servo Motor', icon: '⚙️' },
-  { type: 'ultrasonic', label: 'HC-SR04', icon: '📏' },
-  { type: 'lcd', label: '16×2 LCD', icon: '📟' },
+const PALETTE_GROUPS: {
+  title: string;
+  items: { type: ArduinoComponentType; label: string; icon: string; color?: string }[];
+}[] = [
+  {
+    title: 'Işık & Ekran',
+    items: [
+      { type: 'led', label: 'Kırmızı LED', icon: '🔴', color: 'red' },
+      { type: 'led', label: 'Sarı LED', icon: '🟡', color: 'amber' },
+      { type: 'led', label: 'Yeşil LED', icon: '🟢', color: 'emerald' },
+      { type: 'led', label: 'Mavi LED', icon: '🔵', color: 'sky' },
+      { type: 'rgb-led', label: 'RGB LED', icon: '🌈' },
+      { type: 'sevenseg', label: '7-Segment', icon: '8️⃣' },
+      { type: 'lcd', label: '16×2 LCD', icon: '📟' },
+    ],
+  },
+  {
+    title: 'Giriş & Sensör',
+    items: [
+      { type: 'button', label: 'Push Buton', icon: '🔘' },
+      { type: 'switch', label: 'Anahtar (Switch)', icon: '🔀' },
+      { type: 'potentiometer', label: 'Potansiyometre', icon: '🎛️' },
+      { type: 'ldr', label: 'LDR Işık', icon: '☀️' },
+      { type: 'dht11', label: 'DHT11 Isı/Nem', icon: '🌡️' },
+      { type: 'pir', label: 'PIR Hareket', icon: '🏃' },
+      { type: 'ultrasonic', label: 'HC-SR04 Mesafe', icon: '📏' },
+    ],
+  },
+  {
+    title: 'Motor, Ses & Güç',
+    items: [
+      { type: 'buzzer', label: 'Piezo Buzzer', icon: '🔊' },
+      { type: 'servo', label: 'Servo Motor', icon: '⚙️' },
+      { type: 'relay', label: '5V Röle', icon: '🔌' },
+      { type: 'motor', label: 'DC Motor / Fan', icon: '🌀' },
+    ],
+  },
 ];
 
 const CIRCUITS: ArduinoCircuitPreset[] = [
@@ -181,9 +317,8 @@ const CIRCUITS: ArduinoCircuitPreset[] = [
     id: 'blank',
     title: 'Boş Tezgah (Sıfırdan)',
     level: 'baslangic',
-    subtitle: 'Bileşen ekle, kabloları bağla, kodu çalıştır',
-    description:
-      'Soldan LED, Buton, Servo veya Buzzer ekle; pin noktalarına tıklayarak Arduino Uno pinlerine kablo çek ve kendi devreni sıfırdan kur!',
+    board: 'uno',
+    subtitle: 'Bileşen ekle, kablo çek veya ⚡ Test ile elle tetikle',
     components: [],
     wires: [],
     code: `// Kendi devreni kur! Ornek: D13 pinine Kirmizi LED (+ -> D13, GND -> GND) bagla:
@@ -202,20 +337,16 @@ void loop() {
   },
   {
     id: 'blink',
-    title: 'LED Blink (Kablolu)',
+    title: 'LED Blink',
     level: 'baslangic',
-    subtitle: 'D13 Kırmızı LED + GND · digitalWrite',
-    description:
-      'D13 pinine bağlı Kırmızı LED’i yakıp söndür! İstersen kabloya tıklayıp silebilir veya LED’i D11/D12 pinine yeniden bağlayabilirsin.',
-    components: [
-      { id: 'c_led13', type: 'led', label: 'Kırmızı LED', x: 165, y: 60, color: 'red' },
-    ],
+    board: 'uno',
+    subtitle: 'D13 Kırmızı LED + GND',
+    components: [{ id: 'c_led13', type: 'led', label: 'Kırmızı LED', x: 170, y: 55, color: 'red' }],
     wires: [
       { id: 'w1', color: '#ef4444', fromCompId: 'c_led13', fromPin: '+', toBoardPin: 'D13' },
       { id: 'w2', color: '#1e293b', fromCompId: 'c_led13', fromPin: 'GND', toBoardPin: 'GND' },
     ],
-    code: `// Arduino Baslangic #1: LED Blink
-void setup() {
+    code: `void setup() {
   pinMode(13, OUTPUT);
   Serial.begin(9600);
 }
@@ -232,15 +363,14 @@ void loop() {
   },
   {
     id: 'traffic',
-    title: 'Trafik Lambası (3 LED)',
+    title: 'Trafik Lambası',
     level: 'baslangic',
+    board: 'uno',
     subtitle: 'D13 Kırmızı · D12 Sarı · D11 Yeşil',
-    description:
-      'Üç LED aynı anda kavşak sırasıyla yanar. Kabloları takip ederek hangi LED’in hangi pine gittiğini incele!',
     components: [
-      { id: 'tl_r', type: 'led', label: 'Kırmızı', x: 90, y: 50, color: 'red' },
-      { id: 'tl_y', type: 'led', label: 'Sarı', x: 240, y: 50, color: 'amber' },
-      { id: 'tl_g', type: 'led', label: 'Yeşil', x: 390, y: 50, color: 'emerald' },
+      { id: 'tl_r', type: 'led', label: 'Kırmızı', x: 110, y: 45, color: 'red' },
+      { id: 'tl_y', type: 'led', label: 'Sarı', x: 280, y: 45, color: 'amber' },
+      { id: 'tl_g', type: 'led', label: 'Yeşil', x: 450, y: 45, color: 'emerald' },
     ],
     wires: [
       { id: 'w_r1', color: '#ef4444', fromCompId: 'tl_r', fromPin: '+', toBoardPin: 'D13' },
@@ -250,10 +380,7 @@ void loop() {
       { id: 'w_g1', color: '#22c55e', fromCompId: 'tl_g', fromPin: '+', toBoardPin: 'D11' },
       { id: 'w_g2', color: '#1e293b', fromCompId: 'tl_g', fromPin: 'GND', toBoardPin: 'GND' },
     ],
-    code: `// Trafik Lambasi Devresi
-int kirmizi = 13;
-int sari = 12;
-int yesil = 11;
+    code: `int kirmizi = 13, sari = 12, yesil = 11;
 
 void setup() {
   pinMode(kirmizi, OUTPUT);
@@ -263,34 +390,27 @@ void setup() {
 }
 
 void loop() {
-  digitalWrite(kirmizi, HIGH);
-  digitalWrite(sari, LOW);
-  digitalWrite(yesil, LOW);
+  digitalWrite(kirmizi, HIGH); digitalWrite(sari, LOW); digitalWrite(yesil, LOW);
   Serial.println("KIRMIZI - DUR!");
   delay(1100);
-
-  digitalWrite(kirmizi, LOW);
-  digitalWrite(sari, HIGH);
+  digitalWrite(kirmizi, LOW); digitalWrite(sari, HIGH);
   Serial.println("SARI - HAZIRLAN");
   delay(600);
-
-  digitalWrite(sari, LOW);
-  digitalWrite(yesil, HIGH);
+  digitalWrite(sari, LOW); digitalWrite(yesil, HIGH);
   Serial.println("YESIL - GEC!");
   delay(1100);
 }`,
   },
   {
     id: 'button_alarm',
-    title: 'Buton & Buzzer Alarm',
+    title: 'Buton & Buzzer',
     level: 'orta',
-    subtitle: 'D2 Push Buton + D8 Buzzer + D13 LED',
-    description:
-      'Tezgah üzerindeki Push Butona bas! `digitalRead(2)` HIGH olunca kırmızı LED yanar ve Buzzer 880 Hz alarm sesi çıkarır.',
+    board: 'nano',
+    subtitle: 'Nano · D2 Buton + D8 Buzzer + D13 LED',
     components: [
-      { id: 'ba_btn', type: 'button', label: 'Alarm Butonu', x: 560, y: 55 },
-      { id: 'ba_buz', type: 'buzzer', label: 'Piezo Buzzer', x: 340, y: 55 },
-      { id: 'ba_led', type: 'led', label: 'Alarm LED', x: 140, y: 55, color: 'red' },
+      { id: 'ba_btn', type: 'button', label: 'Alarm Butonu', x: 560, y: 50 },
+      { id: 'ba_buz', type: 'buzzer', label: 'Piezo Buzzer', x: 350, y: 50 },
+      { id: 'ba_led', type: 'led', label: 'Alarm LED', x: 150, y: 50, color: 'red' },
     ],
     wires: [
       { id: 'w_b1', color: '#3b82f6', fromCompId: 'ba_btn', fromPin: 'SIG', toBoardPin: 'D2' },
@@ -300,10 +420,7 @@ void loop() {
       { id: 'w_l1', color: '#ef4444', fromCompId: 'ba_led', fromPin: '+', toBoardPin: 'D13' },
       { id: 'w_l2', color: '#1e293b', fromCompId: 'ba_led', fromPin: 'GND', toBoardPin: 'GND' },
     ],
-    code: `// Buton Kontrollu Alarm Devresi
-const int BUTON = 2;
-const int BUZZER = 8;
-const int LED = 13;
+    code: `const int BUTON = 2, BUZZER = 8, LED = 13;
 
 void setup() {
   pinMode(BUTON, INPUT);
@@ -326,15 +443,14 @@ void loop() {
   },
   {
     id: 'pot_servo',
-    title: 'Potansiyometre & Servo',
+    title: 'Pot & Servo',
     level: 'orta',
-    subtitle: 'A0 Potansiyometre + D6 PWM LED + D9 Servo',
-    description:
-      'Potansiyometre kartındaki sürgüyü sağa-sola çek! Analog sinyal (`A0`) hem PWM LED parlaklığını hem Servo motor açısını değiştirir.',
+    board: 'uno',
+    subtitle: 'A0 Pot + D6 PWM LED + D9 Servo',
     components: [
-      { id: 'ps_pot', type: 'potentiometer', label: 'Potansiyometre', x: 100, y: 150 },
-      { id: 'ps_led', type: 'led', label: 'PWM LED', x: 350, y: 48, color: 'sky' },
-      { id: 'ps_srv', type: 'servo', label: 'Servo Motor', x: 540, y: 48 },
+      { id: 'ps_pot', type: 'potentiometer', label: 'Potansiyometre', x: 95, y: 120 },
+      { id: 'ps_led', type: 'led', label: 'PWM LED', x: 350, y: 40, color: 'sky' },
+      { id: 'ps_srv', type: 'servo', label: 'Servo Motor', x: 545, y: 40 },
     ],
     wires: [
       { id: 'w_p1', color: '#22c55e', fromCompId: 'ps_pot', fromPin: 'SIG', toBoardPin: 'A0' },
@@ -359,65 +475,58 @@ void loop() {
   int okunan = analogRead(A0);
   int parlaklik = map(okunan, 0, 1023, 0, 255);
   int aci = map(okunan, 0, 1023, 0, 180);
-
   analogWrite(6, parlaklik);
   servo.write(aci);
-
-  Serial.println("A0=" + okunan + " | LED=" + parlaklik + " | Servo=" + aci + " derece");
+  Serial.println("A0=" + okunan + " | LED=" + parlaklik + " | Servo=" + aci);
   delay(140);
 }`,
   },
   {
-    id: 'parking',
-    title: 'HC-SR04 Park Sensörü',
+    id: 'smart_home',
+    title: 'Akıllı Ev (Mega)',
     level: 'ileri',
-    subtitle: 'HC-SR04 + 16×2 LCD + Buzzer + LED',
-    description:
-      'HC-SR04 kartındaki mesafe sürgüsünü oynat! Araç 25 cm altına yaklaşınca LCD uyarır, kırmızı LED yanar ve buzzer öter.',
+    board: 'mega',
+    subtitle: 'Mega 2560 · PIR + DHT11 + Röle + Fan + 7-Seg',
     components: [
-      { id: 'pk_us', type: 'ultrasonic', label: 'HC-SR04', x: 60, y: 45 },
-      { id: 'pk_lcd', type: 'lcd', label: '16x2 LCD', x: 240, y: 45 },
-      { id: 'pk_buz', type: 'buzzer', label: 'Buzzer', x: 485, y: 45 },
-      { id: 'pk_led', type: 'led', label: 'Uyarı LED', x: 645, y: 45, color: 'red' },
+      { id: 'sh_pir', type: 'pir', label: 'PIR Hareket', x: 40, y: 40 },
+      { id: 'sh_dht', type: 'dht11', label: 'DHT11 Isı/Nem', x: 205, y: 40 },
+      { id: 'sh_rel', type: 'relay', label: '5V Röle', x: 380, y: 40 },
+      { id: 'sh_fan', type: 'motor', label: 'Soğutma Fanı', x: 545, y: 40 },
+      { id: 'sh_seg', type: 'sevenseg', label: '7-Segment', x: 695, y: 40 },
     ],
     wires: [
-      { id: 'w_u1', color: '#3b82f6', fromCompId: 'pk_us', fromPin: 'TRIG', toBoardPin: 'D4' },
-      { id: 'w_u2', color: '#22c55e', fromCompId: 'pk_us', fromPin: 'ECHO', toBoardPin: 'D3' },
-      { id: 'w_lcd1', color: '#eab308', fromCompId: 'pk_lcd', fromPin: 'SDA', toBoardPin: 'A4' },
-      { id: 'w_lcd2', color: '#3b82f6', fromCompId: 'pk_lcd', fromPin: 'SCL', toBoardPin: 'A5' },
-      { id: 'w_buz', color: '#f97316', fromCompId: 'pk_buz', fromPin: 'SIG', toBoardPin: 'D8' },
-      { id: 'w_bzg', color: '#1e293b', fromCompId: 'pk_buz', fromPin: 'GND', toBoardPin: 'GND' },
-      { id: 'w_led', color: '#ef4444', fromCompId: 'pk_led', fromPin: '+', toBoardPin: 'D13' },
-      { id: 'w_ldg', color: '#1e293b', fromCompId: 'pk_led', fromPin: 'GND', toBoardPin: 'GND' },
+      { id: 'w_sh1', color: '#22c55e', fromCompId: 'sh_pir', fromPin: 'SIG', toBoardPin: 'D4' },
+      { id: 'w_sh2', color: '#3b82f6', fromCompId: 'sh_dht', fromPin: 'DATA', toBoardPin: 'D7' },
+      { id: 'w_sh3', color: '#eab308', fromCompId: 'sh_rel', fromPin: 'IN', toBoardPin: 'D22' },
+      { id: 'w_sh4', color: '#1e293b', fromCompId: 'sh_rel', fromPin: 'GND', toBoardPin: 'GND' },
+      { id: 'w_sh5', color: '#ef4444', fromCompId: 'sh_fan', fromPin: 'SIG', toBoardPin: 'D6' },
+      { id: 'w_sh6', color: '#1e293b', fromCompId: 'sh_fan', fromPin: 'GND', toBoardPin: 'GND' },
+      { id: 'w_sh7', color: '#f97316', fromCompId: 'sh_seg', fromPin: 'SIG', toBoardPin: 'D23' },
     ],
-    code: `#include <LiquidCrystal.h>
-LiquidCrystal lcd(12, 11, 5, 4, 3, 2);
-
+    code: `// Arduino Mega 2560 - Akilli Ev Otomasyonu
 void setup() {
-  lcd.begin(16, 2);
-  pinMode(13, OUTPUT);
-  pinMode(8, OUTPUT);
+  pinMode(4, INPUT);    // PIR Hareket
+  pinMode(22, OUTPUT);  // Role (Mega D22)
+  pinMode(6, OUTPUT);   // DC Fan PWM
+  Serial.begin(9600);
 }
 
 void loop() {
-  int cm = okuMesafe();
-  lcd.clear();
-  lcd.setCursor(0, 0);
-  lcd.print("Mesafe: " + cm + " cm");
-
-  lcd.setCursor(0, 1);
-  if (cm < 25) {
-    lcd.print("DUR! COK YAKIN");
-    digitalWrite(13, HIGH);
-    tone(8, 1040);
-  } else if (cm < 60) {
-    lcd.print("DIKKAT YAKLASMA");
-    digitalWrite(13, LOW);
-    tone(8, 520);
+  int hareket = digitalRead(4);
+  int isi = okuSicaklik();
+  if (hareket == HIGH) {
+    digitalWrite(22, HIGH);
+    ekranYaz(1);
+    Serial.println("Hareket algilandi! Role ACILDI");
   } else {
-    lcd.print("YOL ACIK :)");
-    digitalWrite(13, LOW);
-    noTone(8);
+    digitalWrite(22, LOW);
+    ekranYaz(0);
+  }
+  if (isi >= 28) {
+    analogWrite(6, 220);
+    Serial.println("Sicaklik " + isi + "C -> Fan calisiyor!");
+  } else {
+    analogWrite(6, 0);
   }
   delay(200);
 }`,
@@ -429,6 +538,8 @@ const QUICK_SNIPPETS = [
   { label: 'digitalWrite(13, HIGH);', code: 'digitalWrite(13, HIGH);' },
   { label: 'digitalRead(2)', code: 'if (digitalRead(2) == HIGH) {\n  \n}' },
   { label: 'analogRead(A0)', code: 'int val = analogRead(A0);' },
+  { label: 'okuSicaklik()', code: 'int t = okuSicaklik();' },
+  { label: 'ekranYaz(5);', code: 'ekranYaz(5);' },
   { label: 'servo.write(90);', code: 'servo.write(90);' },
   { label: 'tone(8, 880);', code: 'tone(8, 880);' },
   { label: 'lcd.print(...);', code: 'lcd.setCursor(0, 0);\nlcd.print("Merhaba!");' },
@@ -439,13 +550,26 @@ type PendingWireStart =
   | { kind: 'board'; boardPinId: string }
   | null;
 
+interface ManualTriggerState {
+  active?: boolean; // LED, Relay, Motor, Buzzer, RGB, LCD
+  angle?: number; // Servo
+  digit?: number; // 7-Segment
+}
+
 export const ArduinoStudio: React.FC<{
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
   onBack?: () => void;
 }> = ({ profile, onUpdateProfile, onBack }) => {
-  const [circuitIdx, setCircuitIdx] = useState(1); // Start on wired LED Blink so users immediately see wiring + can click "Boş Tezgah"
+  const [circuitIdx, setCircuitIdx] = useState(1);
   const preset = CIRCUITS[circuitIdx];
+
+  const [boardType, setBoardType] = useState<ArduinoBoardType>(preset.board);
+  const boardGeo = useMemo(() => getBoardGeometry(boardType), [boardType]);
+  const boardPinMap = useMemo(
+    () => new Map(boardGeo.pins.map((p) => [p.id, p])),
+    [boardGeo]
+  );
 
   const [components, setComponents] = useState<ArduinoPlacedComponent[]>(() =>
     preset.components.map((c) => ({ ...c }))
@@ -455,12 +579,17 @@ export const ArduinoStudio: React.FC<{
   const [board, setBoard] = useState<ArduinoBoardState>(() => createInitialBoardState());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Interactive component states (per component id)
+  // Live sensor states (per component)
   const [btnPressedMap, setBtnPressedMap] = useState<Record<string, boolean>>({});
   const [potValMap, setPotValMap] = useState<Record<string, number>>({});
   const [distanceMap, setDistanceMap] = useState<Record<string, number>>({});
+  const [tempMap, setTempMap] = useState<Record<string, number>>({});
+  const [humidityMap, setHumidityMap] = useState<Record<string, number>>({});
 
-  // Wire creation & dragging state
+  // Manual output override/test trigger state (per component)
+  const [manualMap, setManualMap] = useState<Record<string, ManualTriggerState>>({});
+
+  // Wire creation & dragging
   const [wireColor, setWireColor] = useState<string>('#ef4444');
   const [pendingWire, setPendingWire] = useState<PendingWireStart>(null);
   const [cursorSvg, setCursorSvg] = useState<{ x: number; y: number } | null>(null);
@@ -474,10 +603,9 @@ export const ArduinoStudio: React.FC<{
     origX: number;
     origY: number;
   } | null>(null);
-
   const controllerRef = useRef<ArduinoSimController | null>(null);
 
-  // Compute live pin-mapped SensorInputs from placed components & wires
+  // Build dynamic sensor inputs from placed components + wires
   const buildSensorInputs = useCallback((): ArduinoSensorInputs => {
     const buttonByPin: Record<number, boolean> = {};
     const analogByPin: Record<number, number> = {};
@@ -485,20 +613,22 @@ export const ArduinoStudio: React.FC<{
     let fallbackA0 = 512;
     let fallbackA1 = 256;
     let fallbackDist = 48;
+    let fallbackTemp = 24;
+    let fallbackHum = 55;
 
     for (const comp of components) {
-      if (comp.type === 'button') {
+      if (comp.type === 'button' || comp.type === 'switch' || comp.type === 'pir') {
         const isPressed = Boolean(btnPressedMap[comp.id]);
         if (isPressed) fallbackBtn = true;
         const sigWire = wires.find((w) => w.fromCompId === comp.id && w.fromPin === 'SIG');
-        const bPin = sigWire ? BOARD_PIN_MAP.get(sigWire.toBoardPin) : null;
+        const bPin = sigWire ? boardPinMap.get(sigWire.toBoardPin) : null;
         if (bPin && bPin.pinNum !== null) {
           buttonByPin[bPin.pinNum] = isPressed;
         }
-      } else if (comp.type === 'potentiometer') {
+      } else if (comp.type === 'potentiometer' || comp.type === 'ldr') {
         const val = potValMap[comp.id] ?? 512;
         const sigWire = wires.find((w) => w.fromCompId === comp.id && w.fromPin === 'SIG');
-        const bPin = sigWire ? BOARD_PIN_MAP.get(sigWire.toBoardPin) : null;
+        const bPin = sigWire ? boardPinMap.get(sigWire.toBoardPin) : null;
         if (bPin && bPin.pinNum !== null) {
           analogByPin[bPin.pinNum] = val;
           if (bPin.pinNum === 14) fallbackA0 = val;
@@ -508,6 +638,9 @@ export const ArduinoStudio: React.FC<{
         }
       } else if (comp.type === 'ultrasonic') {
         fallbackDist = distanceMap[comp.id] ?? 48;
+      } else if (comp.type === 'dht11') {
+        fallbackTemp = tempMap[comp.id] ?? 26;
+        fallbackHum = humidityMap[comp.id] ?? 58;
       }
     }
 
@@ -516,18 +649,28 @@ export const ArduinoStudio: React.FC<{
       analogA0: fallbackA0,
       analogA1: fallbackA1,
       distanceCm: fallbackDist,
+      tempC: fallbackTemp,
+      humidity: fallbackHum,
       buttonByPin,
       analogByPin,
     };
-  }, [components, wires, btnPressedMap, potValMap, distanceMap]);
+  }, [components, wires, boardPinMap, btnPressedMap, potValMap, distanceMap, tempMap, humidityMap]);
 
   const inputsRef = useRef<ArduinoSensorInputs>(buildSensorInputs());
   inputsRef.current = buildSensorInputs();
 
-  // Web Audio Buzzer synth
+  // Web Audio Buzzer synth (works both for simulation and manual buzzer trigger!)
   const audioCtxRef = useRef<AudioContext | null>(null);
   const oscRef = useRef<OscillatorNode | null>(null);
   const gainRef = useRef<GainNode | null>(null);
+
+  const manualBuzzerActive = useMemo(
+    () =>
+      components.some(
+        (c) => c.type === 'buzzer' && Boolean(manualMap[c.id]?.active)
+      ),
+    [components, manualMap]
+  );
 
   const stopBuzzerAudio = () => {
     try {
@@ -541,12 +684,18 @@ export const ArduinoStudio: React.FC<{
         gainRef.current = null;
       }
     } catch {
-      // Ignore Web Audio cleanup errors
+      // Ignore audio cleanup errors
     }
   };
 
   useEffect(() => {
-    if (!profile.soundEnabled || !board.running || board.buzzerFreq <= 0) {
+    const activeFreq = manualBuzzerActive
+      ? 880
+      : board.running && board.buzzerFreq > 0
+      ? board.buzzerFreq
+      : 0;
+
+    if (!profile.soundEnabled || activeFreq <= 0) {
       stopBuzzerAudio();
       return;
     }
@@ -572,11 +721,11 @@ export const ArduinoStudio: React.FC<{
         oscRef.current = osc;
         gainRef.current = gain;
       }
-      oscRef.current.frequency.setValueAtTime(board.buzzerFreq, ctx.currentTime);
+      oscRef.current.frequency.setValueAtTime(activeFreq, ctx.currentTime);
     } catch {
-      // AudioContext not permitted
+      // Ignore AudioContext restriction
     }
-  }, [board.buzzerFreq, board.running, profile.soundEnabled]);
+  }, [board.buzzerFreq, board.running, manualBuzzerActive, profile.soundEnabled]);
 
   useEffect(() => {
     return () => {
@@ -585,14 +734,29 @@ export const ArduinoStudio: React.FC<{
     };
   }, []);
 
-  // ESC cancels pending wire
+  // Delete selected component with Delete / Backspace + ESC cancels pending wire
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPendingWire(null);
+      if (e.key === 'Escape') {
+        setPendingWire(null);
+        return;
+      }
+      if (!selectedCompId) return;
+      if (e.key !== 'Delete' && e.key !== 'Backspace') return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      sound.click();
+      setComponents((prev) => prev.filter((c) => c.id !== selectedCompId));
+      setWires((prev) => prev.filter((w) => w.fromCompId !== selectedCompId));
+      setSelectedCompId(null);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [selectedCompId]);
 
   const toSvgPoint = (clientX: number, clientY: number): { x: number; y: number } => {
     const svg = svgRef.current;
@@ -624,6 +788,7 @@ export const ArduinoStudio: React.FC<{
   const handleStart = () => {
     handleStop();
     setErrorMsg(null);
+    setManualMap({});
     sound.click();
 
     const firstBadge = !profile.badges.includes('arduino_maker');
@@ -655,6 +820,7 @@ export const ArduinoStudio: React.FC<{
     const p = CIRCUITS[idx];
     sound.click();
     setCircuitIdx(idx);
+    setBoardType(p.board);
     setComponents(p.components.map((c) => ({ ...c })));
     setWires(p.wires.map((w) => ({ ...w })));
     setCode(p.code);
@@ -663,14 +829,25 @@ export const ArduinoStudio: React.FC<{
     setPendingWire(null);
     setSelectedCompId(null);
     setBtnPressedMap({});
+    setManualMap({});
   };
 
-  const handleAddComponent = (item: (typeof PALETTE_ITEMS)[number]) => {
+  const handleSwitchBoard = (nextBoard: ArduinoBoardType) => {
+    if (nextBoard === boardType) return;
+    sound.click();
+    const nextGeo = getBoardGeometry(nextBoard);
+    const validPins = new Set(nextGeo.pins.map((p) => p.id));
+    setBoardType(nextBoard);
+    setWires((prev) => prev.filter((w) => validPins.has(w.toBoardPin)));
+    setPendingWire(null);
+  };
+
+  const handleAddComponent = (item: { type: ArduinoComponentType; label: string; color?: string }) => {
     sound.click();
     const sz = COMP_SIZE[item.type];
     const id = `cmp_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    const x = Math.min(CANVAS_W - sz.w - 20, 40 + (components.length % 5) * 145);
-    const y = Math.min(UNO_Y - sz.h - 24, 30 + Math.floor(components.length / 5) * 125);
+    const x = Math.min(CANVAS_W - sz.w - 16, 32 + (components.length % 5) * 155);
+    const y = Math.min(boardGeo.y - sz.h - 20, 22 + Math.floor(components.length / 5) * 135);
     const newComp: ArduinoPlacedComponent = {
       id,
       type: item.type,
@@ -688,6 +865,22 @@ export const ArduinoStudio: React.FC<{
     setComponents((prev) => prev.filter((c) => c.id !== id));
     setWires((prev) => prev.filter((w) => w.fromCompId !== id));
     if (selectedCompId === id) setSelectedCompId(null);
+  };
+
+  const handleToggleManualTrigger = (comp: ArduinoPlacedComponent) => {
+    sound.click();
+    setManualMap((prev) => {
+      const cur = prev[comp.id] || {};
+      if (comp.type === 'servo') {
+        const nextAngle = ((cur.angle ?? 0) + 45) % 225;
+        return { ...prev, [comp.id]: { ...cur, angle: nextAngle > 180 ? 0 : nextAngle } };
+      }
+      if (comp.type === 'sevenseg') {
+        const nextDigit = ((cur.digit ?? -1) + 1) % 10;
+        return { ...prev, [comp.id]: { ...cur, digit: nextDigit } };
+      }
+      return { ...prev, [comp.id]: { ...cur, active: !cur.active } };
+    });
   };
 
   const handleClickCompPin = (e: React.MouseEvent, compId: string, pinId: string) => {
@@ -711,7 +904,6 @@ export const ArduinoStudio: React.FC<{
       ]);
       setPendingWire(null);
     } else {
-      // Switch start pin
       setPendingWire({ kind: 'comp', compId, pinId });
     }
   };
@@ -745,7 +937,7 @@ export const ArduinoStudio: React.FC<{
   const getPinNumForCompPin = (compId: string, compPin: string): number | null => {
     const w = wires.find((item) => item.fromCompId === compId && item.fromPin === compPin);
     if (!w) return null;
-    return BOARD_PIN_MAP.get(w.toBoardPin)?.pinNum ?? null;
+    return boardPinMap.get(w.toBoardPin)?.pinNum ?? null;
   };
 
   const isGroundConnected = (compId: string): boolean => {
@@ -754,37 +946,34 @@ export const ArduinoStudio: React.FC<{
     return w.toBoardPin === 'GND' || w.toBoardPin === 'GND2';
   };
 
-  const getPendingWireOrigin = (): { x: number; y: number } | null => {
+  const pendingOrigin = useMemo(() => {
     if (!pendingWire) return null;
     if (pendingWire.kind === 'board') {
-      const bp = BOARD_PIN_MAP.get(pendingWire.boardPinId);
+      const bp = boardPinMap.get(pendingWire.boardPinId);
       return bp ? { x: bp.x, y: bp.y } : null;
     }
     const comp = components.find((c) => c.id === pendingWire.compId);
     return comp ? getCompPinPos(comp, pendingWire.pinId) : null;
-  };
+  }, [pendingWire, boardPinMap, components]);
 
-  const pendingOrigin = getPendingWireOrigin();
-
-  // Track which board pins are wired for glowing sockets
   const wiredBoardPins = useMemo(() => new Set(wires.map((w) => w.toBoardPin)), [wires]);
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24">
       <PageHeaderBar
-        title="Arduino Uno Etkileşimli Devre & Kablolama Laboratuvarı"
-        subtitle="Bileşen ekle, sürükle, pinlere tıklayıp renkli jumper kablo bağla ve gerçek Arduino C++ kodu çalıştır"
+        title="Arduino Devre, Kart & Kablolama Laboratuvarı"
+        subtitle="Uno R3 / Nano / Mega 2560 seç · 15 farklı modül ekle, kablo çek, ⚡ Test ile elle tetikle veya C++ kodunu çalıştır"
         onBack={onBack || (() => {})}
-        aiQuestion={`Bu Arduino Uno devresindeki C++ kodu ve pin bağlantıları nasıl çalışıyor? Bana basitçe anlatır mısın?`}
-        aiTopic={`Arduino: ${preset.title}`}
+        aiQuestion={`Bu ${boardGeo.name} devresindeki C++ kodu ve modül pin bağlantıları nasıl çalışıyor? Bana basitçe anlatır mısın?`}
+        aiTopic={`Arduino (${boardGeo.name}): ${preset.title}`}
         aiCode={code}
       />
 
-      {/* Preset Strip + Run Controls */}
+      {/* Preset Strip + Board Switcher + Run Controls */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-            Hazır Devreler:
+            Devreler:
           </span>
           {CIRCUITS.map((c, idx) => {
             const active = idx === circuitIdx;
@@ -794,7 +983,7 @@ export const ArduinoStudio: React.FC<{
                 key={c.id}
                 type="button"
                 onClick={() => loadPreset(idx)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
                   active
                     ? 'bg-emerald-600 border-emerald-500 text-white'
                     : 'bg-slate-900 border-slate-800 hover:border-slate-700 text-slate-300'
@@ -807,7 +996,31 @@ export const ArduinoStudio: React.FC<{
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Board Switcher */}
+          <div className="inline-flex items-center rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs">
+            {(
+              [
+                { id: 'uno', label: 'Uno R3' },
+                { id: 'nano', label: 'Nano' },
+                { id: 'mega', label: 'Mega 2560' },
+              ] as { id: ArduinoBoardType; label: string }[]
+            ).map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => handleSwitchBoard(b.id)}
+                className={`px-2.5 py-1 rounded-md font-semibold transition cursor-pointer ${
+                  boardType === b.id
+                    ? 'bg-teal-600 text-white'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+
           {!board.running ? (
             <button
               type="button"
@@ -815,7 +1028,7 @@ export const ArduinoStudio: React.FC<{
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition cursor-pointer"
             >
               <Play className="w-3.5 h-3.5 fill-current" />
-              Devreyi Başlat
+              Başlat
             </button>
           ) : (
             <button
@@ -838,22 +1051,20 @@ export const ArduinoStudio: React.FC<{
         </div>
       </div>
 
-      {/* Main Layout: Wide Workbench Left (7 cols) + Code & Serial Right (5 cols) */}
+      {/* Main Layout */}
       <div className="grid xl:grid-cols-12 gap-4 items-start">
-        {/* LEFT (7 cols): Component Palette + Tinkercad/Wokwi Wiring Workbench */}
+        {/* LEFT (7 cols): Categorized Module Palette + Workbench */}
         <div className="xl:col-span-7 space-y-3">
-          {/* Component Add Bar + Wire Color Bar */}
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Bileşen Ekle (Tıkla &amp; Tezgaha Koy):</span>
+                <span>Modül Paleti (15 Farklı Modül — Tıkla &amp; Tezgaha Ekle):</span>
               </div>
 
-              {/* Jumper Wire Color Picker */}
               <div className="flex items-center gap-1.5 text-xs">
                 <Cable className="w-3.5 h-3.5 text-amber-400" />
-                <span className="text-slate-400 text-[11px]">Kablo Rengi:</span>
+                <span className="text-slate-400 text-[11px]">Kablo:</span>
                 {WIRE_COLORS.map((wc) => (
                   <button
                     key={wc.id}
@@ -875,23 +1086,30 @@ export const ArduinoStudio: React.FC<{
                     }}
                     className="ml-2 px-2 py-0.5 rounded bg-slate-900 hover:bg-rose-950 border border-slate-700 text-[10px] text-rose-300 cursor-pointer"
                   >
-                    Kabloları Temizle
+                    Kabloları Sil
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {PALETTE_ITEMS.map((item, i) => (
-                <button
-                  key={`${item.type}-${i}`}
-                  type="button"
-                  onClick={() => handleAddComponent(item)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-xs font-medium text-slate-200 transition cursor-pointer"
-                >
-                  <span>{item.icon}</span>
-                  <span>{item.label}</span>
-                </button>
+            <div className="space-y-1.5">
+              {PALETTE_GROUPS.map((grp) => (
+                <div key={grp.title} className="flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 w-24 shrink-0">
+                    {grp.title}:
+                  </span>
+                  {grp.items.map((item, i) => (
+                    <button
+                      key={`${item.type}-${i}`}
+                      type="button"
+                      onClick={() => handleAddComponent(item)}
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-emerald-500/40 text-[11px] font-medium text-slate-200 transition cursor-pointer"
+                    >
+                      <span>{item.icon}</span>
+                      <span>{item.label}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
 
@@ -899,19 +1117,19 @@ export const ArduinoStudio: React.FC<{
               <span>
                 {pendingWire ? (
                   <strong className="text-amber-300">
-                    ⚡ Kablo ucu aktif! Şimdi hedef pine tıkla (İptal için ESC).
+                    ⚡ Kablo ucu aktif! Şimdi hedef pine tıkla (İptal: ESC).
                   </strong>
                 ) : (
-                  '💡 Kablo çekmek için önce bir bileşen pinine, sonra Arduino pinine tıkla. Silmek için kablonun üzerine tıkla.'
+                  '💡 Pinlere tıklayıp kablo bağla, modül kartındaki ⚡ Test ile elle tetikle, seçili modülü Delete ile sil.'
                 )}
               </span>
               <span className="font-mono text-slate-500">
-                {components.length} bileşen · {wires.length} kablo
+                {boardGeo.name} · {components.length} modül · {wires.length} kablo
               </span>
             </div>
           </div>
 
-          {/* Interactive SVG + HTML Workbench Canvas */}
+          {/* Interactive Workbench */}
           <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-2 overflow-x-auto shadow-xl">
             <div
               className="relative mx-auto select-none rounded-lg border border-slate-800 overflow-hidden"
@@ -925,9 +1143,7 @@ export const ArduinoStudio: React.FC<{
               }}
               onMouseMove={(e) => {
                 const pt = toSvgPoint(e.clientX, e.clientY);
-                if (pendingWire) {
-                  setCursorSvg(pt);
-                }
+                if (pendingWire) setCursorSvg(pt);
                 const drag = compDragRef.current;
                 if (drag) {
                   const dx = pt.x - drag.startSvgX;
@@ -939,7 +1155,7 @@ export const ArduinoStudio: React.FC<{
                       return {
                         ...c,
                         x: Math.max(8, Math.min(CANVAS_W - sz.w - 8, Math.round(drag.origX + dx))),
-                        y: Math.max(8, Math.min(UNO_Y - sz.h - 14, Math.round(drag.origY + dy))),
+                        y: Math.max(8, Math.min(boardGeo.y - sz.h - 10, Math.round(drag.origY + dy))),
                       };
                     })
                   );
@@ -953,41 +1169,56 @@ export const ArduinoStudio: React.FC<{
               }}
               onClick={() => {
                 if (pendingWire) setPendingWire(null);
+                setSelectedCompId(null);
               }}
             >
-              {/* Arduino Uno R3 Board Visual */}
+              {/* Arduino Board Visual (Uno / Nano / Mega) */}
               <div
-                className="absolute rounded-xl border-2 border-teal-500/60 bg-gradient-to-br from-teal-950 via-slate-900 to-teal-950 shadow-2xl pointer-events-none"
-                style={{ left: `${UNO_X}px`, top: `${UNO_Y}px`, width: `${UNO_W}px`, height: `${UNO_H}px` }}
+                className={`absolute rounded-xl border-2 shadow-2xl pointer-events-none ${
+                  boardType === 'nano'
+                    ? 'border-sky-500/60 bg-gradient-to-br from-sky-950 via-slate-900 to-indigo-950'
+                    : boardType === 'mega'
+                    ? 'border-indigo-500/60 bg-gradient-to-br from-indigo-950 via-slate-900 to-teal-950'
+                    : 'border-teal-500/60 bg-gradient-to-br from-teal-950 via-slate-900 to-teal-950'
+                }`}
+                style={{
+                  left: `${boardGeo.x}px`,
+                  top: `${boardGeo.y}px`,
+                  width: `${boardGeo.w}px`,
+                  height: `${boardGeo.h}px`,
+                }}
               >
-                {/* USB Port & Power Barrel */}
+                {/* USB Port */}
                 <div className="absolute -left-3 top-6 w-8 h-12 rounded bg-slate-300 border border-slate-500 shadow" />
-                <div className="absolute -left-2 bottom-5 w-7 h-9 rounded bg-slate-800 border border-slate-600" />
+                {boardType !== 'nano' && (
+                  <div className="absolute -left-2 bottom-5 w-7 h-9 rounded bg-slate-800 border border-slate-600" />
+                )}
 
-                {/* Top Pin Labels */}
-                {TOP_PIN_SPECS.map((spec, idx) => (
+                {/* Pin Labels */}
+                {boardGeo.pins.map((bp) => (
                   <span
-                    key={spec.id}
-                    className="absolute text-[9px] font-mono font-bold text-slate-200 -translate-x-1/2"
-                    style={{ left: `${64 + idx * 24}px`, top: '26px' }}
+                    key={`lbl_${bp.id}`}
+                    className="absolute text-[8.5px] font-mono font-bold text-slate-200 -translate-x-1/2"
+                    style={{
+                      left: `${bp.x - boardGeo.x}px`,
+                      top: bp.row === 'top' ? '24px' : undefined,
+                      bottom: bp.row === 'bottom' ? '24px' : undefined,
+                    }}
                   >
-                    {spec.label}
+                    {bp.label}
                   </span>
                 ))}
 
                 {/* Center MCU Chip & Power LED */}
-                <div className="absolute inset-x-10 top-12 bottom-12 flex items-center justify-between px-4">
+                <div className="absolute inset-x-10 top-11 bottom-11 flex items-center justify-between px-4">
                   <div className="space-y-0.5">
                     <div className="text-xs font-black tracking-wider text-teal-300 flex items-center gap-1.5">
                       <Cpu className="w-4 h-4" />
-                      <span>ARDUINO UNO R3</span>
+                      <span>{boardGeo.name.toUpperCase()}</span>
                     </div>
                     <div className="text-[10px] font-mono text-slate-400">
-                      ATmega328P · {board.running ? 'GÜÇ AKTİF (5V)' : 'BEKLEMEDE'}
+                      {boardGeo.mcu}
                     </div>
-                  </div>
-                  <div className="w-24 h-8 rounded bg-slate-950 border border-slate-700 flex items-center justify-center text-[9px] font-mono text-slate-400">
-                    MEGA328P
                   </div>
                   <div className="flex items-center gap-2 text-[10px] font-mono">
                     <span className="flex items-center gap-1 text-emerald-300">
@@ -1012,33 +1243,24 @@ export const ArduinoStudio: React.FC<{
                     </span>
                   </div>
                 </div>
-
-                {/* Bottom Pin Labels */}
-                {BOTTOM_PIN_SPECS.map((spec, idx) => (
-                  <span
-                    key={spec.id}
-                    className="absolute text-[9px] font-mono font-bold text-slate-200 -translate-x-1/2"
-                    style={{ left: `${128 + idx * 28}px`, bottom: '24px' }}
-                  >
-                    {spec.label}
-                  </span>
-                ))}
               </div>
 
-              {/* Placed Interactive Components */}
+              {/* Placed Interactive Modules */}
               {components.map((comp) => {
                 const sz = COMP_SIZE[comp.type];
                 const isSel = selectedCompId === comp.id;
+                const manual = manualMap[comp.id];
 
-                // Resolve live pin bindings for visual feedback
+                // LED state (sim OR manual test)
                 const ledPin = comp.type === 'led' ? getPinNumForCompPin(comp.id, '+') : null;
                 const ledGndOk = comp.type === 'led' ? isGroundConnected(comp.id) : true;
-                const ledPwm =
+                const simLedPwm =
                   ledPin !== null && ledGndOk
                     ? board.pwmPins[ledPin] ?? (board.digitalPins[ledPin] ? 255 : 0)
                     : 0;
-                const ledIntensity = ledPwm / 255;
+                const ledIntensity = manual?.active ? 1 : simLedPwm / 255;
 
+                // RGB LED
                 const rgbPins =
                   comp.type === 'rgb-led'
                     ? {
@@ -1048,7 +1270,9 @@ export const ArduinoStudio: React.FC<{
                         gnd: isGroundConnected(comp.id),
                       }
                     : null;
-                const rgbVals = rgbPins && rgbPins.gnd
+                const rgbVals = manual?.active
+                  ? { r: 236, g: 72, b: 255 }
+                  : rgbPins && rgbPins.gnd
                   ? {
                       r: rgbPins.r ? board.pwmPins[rgbPins.r] ?? (board.digitalPins[rgbPins.r] ? 255 : 0) : 0,
                       g: rgbPins.g ? board.pwmPins[rgbPins.g] ?? (board.digitalPins[rgbPins.g] ? 255 : 0) : 0,
@@ -1056,18 +1280,44 @@ export const ArduinoStudio: React.FC<{
                     }
                   : { r: 0, g: 0, b: 0 };
 
+                // Buzzer
                 const buzzerPin = comp.type === 'buzzer' ? getPinNumForCompPin(comp.id, 'SIG') : null;
                 const buzzerGnd = comp.type === 'buzzer' ? isGroundConnected(comp.id) : false;
-                const activeHz =
-                  buzzerPin !== null && buzzerGnd
-                    ? board.buzzerPins[buzzerPin] ?? board.buzzerFreq
-                    : 0;
+                const activeHz = manual?.active
+                  ? 880
+                  : buzzerPin !== null && buzzerGnd
+                  ? board.buzzerPins[buzzerPin] ?? board.buzzerFreq
+                  : 0;
 
+                // Servo
                 const servoPin = comp.type === 'servo' ? getPinNumForCompPin(comp.id, 'SIG') : null;
                 const activeServoAngle =
-                  servoPin !== null
+                  manual?.angle !== undefined
+                    ? manual.angle
+                    : servoPin !== null
                     ? board.servoPins[servoPin] ?? (board.servoAttachedPin === servoPin ? board.servoAngle : 90)
                     : 90;
+
+                // Relay
+                const relayPin = comp.type === 'relay' ? getPinNumForCompPin(comp.id, 'IN') : null;
+                const relayOn = Boolean(
+                  manual?.active || (relayPin !== null && board.digitalPins[relayPin])
+                );
+
+                // DC Motor / Fan
+                const motorPin = comp.type === 'motor' ? getPinNumForCompPin(comp.id, 'SIG') : null;
+                const motorGnd = comp.type === 'motor' ? isGroundConnected(comp.id) : true;
+                const motorPwm = manual?.active
+                  ? 255
+                  : motorPin !== null && motorGnd
+                  ? board.pwmPins[motorPin] ?? (board.digitalPins[motorPin] ? 255 : 0)
+                  : 0;
+
+                // 7-Segment
+                const segDigit =
+                  manual?.digit !== undefined
+                    ? manual.digit
+                    : board.sevenSegDigit;
 
                 const ledFillMap: Record<string, string> = {
                   red: '#ef4444',
@@ -1076,6 +1326,17 @@ export const ArduinoStudio: React.FC<{
                   sky: '#38bdf8',
                 };
                 const ledFill = ledFillMap[comp.color || 'red'] || '#ef4444';
+
+                const isOutputModule = [
+                  'led',
+                  'rgb-led',
+                  'buzzer',
+                  'servo',
+                  'relay',
+                  'motor',
+                  'sevenseg',
+                  'lcd',
+                ].includes(comp.type);
 
                 return (
                   <div
@@ -1092,6 +1353,7 @@ export const ArduinoStudio: React.FC<{
                         origY: comp.y,
                       };
                     }}
+                    onClick={(e) => e.stopPropagation()}
                     style={{
                       left: `${comp.x}px`,
                       top: `${comp.y}px`,
@@ -1113,29 +1375,31 @@ export const ArduinoStudio: React.FC<{
                           handleDeleteComponent(comp.id);
                         }}
                         className="text-slate-500 hover:text-rose-400 cursor-pointer"
-                        title="Bileşeni sil"
+                        title="Modülü sil (Delete)"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
                     </div>
 
-                    {/* Visual Body */}
+                    {/* Visual & Interactive Body */}
                     <div className="flex-1 flex flex-col items-center justify-center">
                       {comp.type === 'led' && (
                         <>
                           <div
-                            className="w-7 h-7 rounded-full border-2 border-slate-500 transition-all"
+                            className="w-6 h-6 rounded-full border-2 border-slate-500 transition-all"
                             style={{
                               backgroundColor: ledIntensity > 0 ? ledFill : '#1e293b',
-                              opacity: ledIntensity > 0 ? Math.max(0.35, ledIntensity) : 0.7,
+                              opacity: ledIntensity > 0 ? Math.max(0.35, ledIntensity) : 0.75,
                               boxShadow:
                                 ledIntensity > 0
                                   ? `0 0 ${Math.round(18 * ledIntensity)}px ${ledFill}`
                                   : undefined,
                             }}
                           />
-                          <div className="text-[9px] font-mono text-slate-400 mt-1">
-                            {ledPin === null
+                          <div className="text-[9px] font-mono text-slate-400 mt-0.5">
+                            {manual?.active
+                              ? 'ELLE AÇIK'
+                              : ledPin === null
                               ? '+ Pin bağla'
                               : !ledGndOk
                               ? 'GND bağla!'
@@ -1146,7 +1410,7 @@ export const ArduinoStudio: React.FC<{
 
                       {comp.type === 'rgb-led' && (
                         <div
-                          className="w-8 h-8 rounded-full border-2 border-slate-500 transition-all"
+                          className="w-7 h-7 rounded-full border-2 border-slate-500 transition-all"
                           style={{
                             backgroundColor: `rgb(${rgbVals.r}, ${rgbVals.g}, ${rgbVals.b})`,
                             boxShadow:
@@ -1183,7 +1447,47 @@ export const ArduinoStudio: React.FC<{
                         </button>
                       )}
 
-                      {comp.type === 'potentiometer' && (
+                      {comp.type === 'switch' && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            sound.click();
+                            setBtnPressedMap((prev) => ({ ...prev, [comp.id]: !prev[comp.id] }));
+                          }}
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                            btnPressedMap[comp.id]
+                              ? 'bg-emerald-600 border-emerald-400 text-white'
+                              : 'bg-slate-800 border-slate-600 text-slate-300'
+                          }`}
+                        >
+                          <Power className="w-3 h-3" />
+                          <span>{btnPressedMap[comp.id] ? 'AÇIK (HIGH)' : 'KAPALI (LOW)'}</span>
+                        </button>
+                      )}
+
+                      {comp.type === 'pir' && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            sound.click();
+                            setBtnPressedMap((prev) => ({ ...prev, [comp.id]: !prev[comp.id] }));
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                            btnPressedMap[comp.id]
+                              ? 'bg-amber-500 border-amber-300 text-slate-950'
+                              : 'bg-slate-800 border-slate-600 text-slate-300'
+                          }`}
+                        >
+                          <Flame className="w-3 h-3" />
+                          <span>{btnPressedMap[comp.id] ? 'HAREKET VAR!' : 'Hareket Tetikle'}</span>
+                        </button>
+                      )}
+
+                      {(comp.type === 'potentiometer' || comp.type === 'ldr') && (
                         <div className="w-full space-y-0.5" onMouseDown={(e) => e.stopPropagation()}>
                           <input
                             type="range"
@@ -1195,8 +1499,36 @@ export const ArduinoStudio: React.FC<{
                             }
                             className="w-full accent-emerald-400 cursor-pointer"
                           />
-                          <div className="text-[9px] font-mono text-center text-emerald-300">
-                            Değer: {potValMap[comp.id] ?? 512}
+                          <div className="text-[9px] font-mono text-center text-emerald-300 flex items-center justify-center gap-1">
+                            {comp.type === 'ldr' && <Sun className="w-2.5 h-2.5 text-amber-300" />}
+                            <span>{comp.type === 'ldr' ? 'Işık' : 'Değer'}: {potValMap[comp.id] ?? 512}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'dht11' && (
+                        <div className="w-full space-y-1 text-[9px] font-mono" onMouseDown={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-between text-amber-300">
+                            <span>Isı: {tempMap[comp.id] ?? 26}°C</span>
+                            <input
+                              type="range"
+                              min={0}
+                              max={50}
+                              value={tempMap[comp.id] ?? 26}
+                              onChange={(e) => setTempMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))}
+                              className="w-16 accent-amber-400 cursor-pointer"
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-sky-300">
+                            <span>Nem: %{humidityMap[comp.id] ?? 58}</span>
+                            <input
+                              type="range"
+                              min={10}
+                              max={95}
+                              value={humidityMap[comp.id] ?? 58}
+                              onChange={(e) => setHumidityMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))}
+                              className="w-16 accent-sky-400 cursor-pointer"
+                            />
                           </div>
                         </div>
                       )}
@@ -1204,11 +1536,11 @@ export const ArduinoStudio: React.FC<{
                       {comp.type === 'buzzer' && (
                         <div className="text-center">
                           <Volume2
-                            className={`w-6 h-6 mx-auto ${
+                            className={`w-5 h-5 mx-auto ${
                               activeHz > 0 ? 'text-amber-400 animate-pulse' : 'text-slate-500'
                             }`}
                           />
-                          <div className="text-[9px] font-mono text-amber-300 mt-0.5">
+                          <div className="text-[9px] font-mono text-amber-300">
                             {activeHz > 0 ? `${activeHz} Hz` : 'Sessiz'}
                           </div>
                         </div>
@@ -1216,19 +1548,17 @@ export const ArduinoStudio: React.FC<{
 
                       {comp.type === 'servo' && (
                         <div className="flex flex-col items-center">
-                          <div className="relative w-11 h-11 rounded-full border border-slate-600 bg-slate-950 flex items-center justify-center">
+                          <div className="relative w-10 h-10 rounded-full border border-slate-600 bg-slate-950 flex items-center justify-center">
                             <div
-                              className="absolute w-1 h-5 bg-amber-400 rounded-full origin-bottom transition-transform duration-150"
+                              className="absolute w-1 h-4 bg-amber-400 rounded-full origin-bottom transition-transform duration-150"
                               style={{
                                 bottom: '50%',
                                 transform: `rotate(${activeServoAngle - 90}deg)`,
                               }}
                             />
-                            <div className="w-2.5 h-2.5 rounded-full bg-slate-300 z-10" />
+                            <div className="w-2 h-2 rounded-full bg-slate-300 z-10" />
                           </div>
-                          <span className="text-[9px] font-mono text-sky-300 mt-0.5">
-                            {activeServoAngle}°
-                          </span>
+                          <span className="text-[9px] font-mono text-sky-300">{activeServoAngle}°</span>
                         </div>
                       )}
 
@@ -1251,15 +1581,76 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'lcd' && (
-                        <div className="w-full rounded bg-[#143d22] border border-emerald-700 px-1.5 py-1 font-mono text-[10px] leading-tight text-emerald-200 overflow-hidden">
-                          <div className="truncate">{board.lcdLines[0] || '                '}</div>
-                          <div className="truncate">{board.lcdLines[1] || '                '}</div>
+                        <div className="w-full rounded bg-[#143d22] border border-emerald-700 px-1.5 py-0.5 font-mono text-[9.5px] leading-tight text-emerald-200 overflow-hidden">
+                          <div className="truncate">
+                            {manual?.active ? 'LCD TEST OK!    ' : board.lcdLines[0] || '                '}
+                          </div>
+                          <div className="truncate">
+                            {manual?.active ? 'KODARENA UNO/M  ' : board.lcdLines[1] || '                '}
+                          </div>
                         </div>
+                      )}
+
+                      {comp.type === 'sevenseg' && (
+                        <div className="w-10 h-10 rounded bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-2xl font-black text-rose-400 shadow-inner">
+                          {segDigit !== null ? segDigit : '-'}
+                        </div>
+                      )}
+
+                      {comp.type === 'relay' && (
+                        <div className="flex items-center gap-1.5 text-[10px] font-mono">
+                          <Lightbulb className={`w-4 h-4 ${relayOn ? 'text-amber-300' : 'text-slate-600'}`} />
+                          <span className={relayOn ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
+                            {relayOn ? 'KONTAK AÇIK' : 'KAPALI'}
+                          </span>
+                        </div>
+                      )}
+
+                      {comp.type === 'motor' && (
+                        <div className="flex flex-col items-center">
+                          <Fan
+                            className={`w-7 h-7 ${
+                              motorPwm > 0 ? 'text-cyan-400 animate-spin' : 'text-slate-600'
+                            }`}
+                          />
+                          <span className="text-[9px] font-mono text-cyan-300">
+                            {motorPwm > 0 ? `Dönüyor (${Math.round((motorPwm / 255) * 100)}%)` : 'Durgun'}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Manual Test / Trigger Button for Output Modules */}
+                      {isOutputModule && (
+                        <button
+                          type="button"
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleManualTrigger(comp);
+                          }}
+                          className={`mt-1 inline-flex items-center gap-0.5 px-2 py-0.5 rounded text-[9px] font-bold border transition cursor-pointer ${
+                            manual?.active || manual?.angle !== undefined || manual?.digit !== undefined
+                              ? 'bg-amber-500/25 border-amber-400/60 text-amber-200'
+                              : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-300'
+                          }`}
+                          title="Kodu çalıştırmadan modülü elle tetikle/test et"
+                        >
+                          <Zap className="w-2.5 h-2.5" />
+                          <span>
+                            {comp.type === 'servo'
+                              ? '↻ +45°'
+                              : comp.type === 'sevenseg'
+                              ? '+1 Say'
+                              : manual?.active
+                              ? 'Kapat'
+                              : '⚡ Test'}
+                          </span>
+                        </button>
                       )}
                     </div>
 
-                    {/* Component Pin Labels */}
-                    <div className="relative h-3.5 text-[8.5px] font-mono text-slate-400">
+                    {/* Pin Labels */}
+                    <div className="relative h-3 text-[8px] font-mono text-slate-400">
                       {(COMP_PINS[comp.type] || []).map((pin) => (
                         <span
                           key={pin.id}
@@ -1274,16 +1665,15 @@ export const ArduinoStudio: React.FC<{
                 );
               })}
 
-              {/* SVG Wire Layer + Clickable Pin Sockets (overlaying canvas) */}
+              {/* SVG Wire Layer + Clickable Pin Sockets */}
               <svg
                 ref={svgRef}
                 viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
                 className="absolute inset-0 w-full h-full pointer-events-none z-20"
               >
-                {/* Existing Wires */}
                 {wires.map((w) => {
                   const comp = components.find((c) => c.id === w.fromCompId);
-                  const bp = BOARD_PIN_MAP.get(w.toBoardPin);
+                  const bp = boardPinMap.get(w.toBoardPin);
                   if (!comp || !bp) return null;
                   const start = getCompPinPos(comp, w.fromPin);
                   const midY = (start.y + bp.y) / 2;
@@ -1312,7 +1702,6 @@ export const ArduinoStudio: React.FC<{
                   );
                 })}
 
-                {/* Live Pending Wire Preview */}
                 {pendingOrigin && cursorSvg && (
                   <path
                     d={`M ${pendingOrigin.x} ${pendingOrigin.y} Q ${pendingOrigin.x} ${cursorSvg.y}, ${cursorSvg.x} ${cursorSvg.y}`}
@@ -1324,8 +1713,7 @@ export const ArduinoStudio: React.FC<{
                   />
                 )}
 
-                {/* Arduino Board Pin Sockets */}
-                {BOARD_PINS.map((bp) => {
+                {boardGeo.pins.map((bp) => {
                   const isPending = pendingWire?.kind === 'board' && pendingWire.boardPinId === bp.id;
                   const isWired = wiredBoardPins.has(bp.id);
                   const activeHigh = bp.pinNum !== null && Boolean(board.digitalPins[bp.pinNum]);
@@ -1334,7 +1722,7 @@ export const ArduinoStudio: React.FC<{
                       key={bp.id}
                       cx={bp.x}
                       cy={bp.y}
-                      r={isPending ? 7 : 5.5}
+                      r={isPending ? 7 : 5}
                       fill={
                         isPending
                           ? '#fbbf24'
@@ -1344,9 +1732,17 @@ export const ArduinoStudio: React.FC<{
                           ? '#38bdf8'
                           : '#0f172a'
                       }
-                      stroke={isPending ? '#ffffff' : bp.kind === 'power' ? '#ef4444' : bp.kind === 'gnd' ? '#94a3b8' : '#2dd4bf'}
+                      stroke={
+                        isPending
+                          ? '#ffffff'
+                          : bp.kind === 'power'
+                          ? '#ef4444'
+                          : bp.kind === 'gnd'
+                          ? '#94a3b8'
+                          : '#2dd4bf'
+                      }
                       strokeWidth={2}
-                      className="pointer-events-auto cursor-crosshair hover:r-[7px]"
+                      className="pointer-events-auto cursor-crosshair"
                       onClick={(e) => handleClickBoardPin(e, bp.id)}
                     >
                       <title>{bp.id} pinine kablo bağla</title>
@@ -1354,7 +1750,6 @@ export const ArduinoStudio: React.FC<{
                   );
                 })}
 
-                {/* Component Pin Sockets */}
                 {components.map((comp) =>
                   (COMP_PINS[comp.type] || []).map((pin) => {
                     const pos = getCompPinPos(comp, pin.id);
@@ -1368,7 +1763,7 @@ export const ArduinoStudio: React.FC<{
                         key={`${comp.id}_${pin.id}`}
                         cx={pos.x}
                         cy={pos.y}
-                        r={isPending ? 7 : 5.5}
+                        r={isPending ? 7 : 5}
                         fill={isPending ? '#fbbf24' : isWired ? '#34d399' : '#1e293b'}
                         stroke={isPending ? '#ffffff' : '#94a3b8'}
                         strokeWidth={2}
@@ -1390,7 +1785,7 @@ export const ArduinoStudio: React.FC<{
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
               <Activity className="w-4 h-4 text-emerald-400" />
-              <span>sketch.ino (Arduino C++)</span>
+              <span>sketch.ino ({boardGeo.name})</span>
               {board.running && (
                 <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[10px]">
                   Tur #{board.cycleCount}
@@ -1404,7 +1799,7 @@ export const ArduinoStudio: React.FC<{
                 emitMascotEvent({
                   openChat: true,
                   mood: 'thinking',
-                  question: 'Bu Arduino kodumda pinMode, loop ve bağlı pinler nasıl çalışıyor? Anlatır mısın?',
+                  question: `Bu ${boardGeo.name} kodumda pinMode, loop ve bağlı modüller nasıl çalışıyor? Anlatır mısın?`,
                   contextTopic: preset.title,
                   contextCode: code,
                   aiMode: 'review',
@@ -1430,7 +1825,6 @@ export const ArduinoStudio: React.FC<{
             minHeight="310px"
           />
 
-          {/* Quick Arduino Snippets */}
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-2.5 flex flex-wrap gap-1.5">
             {QUICK_SNIPPETS.map((sn) => (
               <button
@@ -1453,7 +1847,6 @@ export const ArduinoStudio: React.FC<{
             </div>
           )}
 
-          {/* Serial Monitor */}
           <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
             <div className="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
               <span className="text-xs font-bold text-slate-300 flex items-center gap-1.5">

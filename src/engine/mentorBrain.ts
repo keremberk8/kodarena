@@ -321,6 +321,29 @@ const MOOD_QUIPS: Partial<Record<MascotMood, string[]>> = {
 
 let lastQuip = '';
 
+const DUOLINGO_NUDGES: string[] = [
+  'Beni özledin mi? Ekrana boş boş bakma, 1 satır kod yaz da şenlenelim! 🦉⚡',
+  'Duolingo baykuşu aradı, "Sizin kulüpçüler çok sessizleşti" dedi... Haklı mı yoksa? 👀💻',
+  'Kahven soğumadan bir `for` döngüsü çevir! Buglar kendi kendine avlanmıyor 😄🐛',
+  'Bugün noktalı virgül (`;`) unutmadın değil mi? Gözüm üstünde! 🔍😜',
+  'Arada çıkıp motivasyon veriyorum: 10 dakikalık pratik, 2 saatlik video izlemekten iyidir! 🚀',
+  'Takıldığın yer varsa sağ alttan tıkla, "Bu neden böyle?" diye sor — hiç çekinme! 💡',
+  'Arduino’da LED yakmadıysan ya da C#’ta buton koymadıysan gün bitmiş sayılmaz! ⚙️✨',
+  'İpucu: Bir bug 15 dakikada çözülmüyorsa 2 dakika su içip geri gel — çözüm ekrana kendi gelir! ☕🧠',
+  'Kodun çalışmıyorsa üzülme; bilgisayar senin yazdığını harfiyen yapıyor, sadece ne istediğini yanlış anladı! 😂',
+  'AlgoLeague sorularından bir tane çözsen var ya, kulüpte efsane olursun! 🏆🔥',
+];
+
+export function getRandomDuolingoNudge(lang: CodeLanguage): string {
+  const langQuip = LANGUAGE_QUIPS[lang]?.[Math.floor(Math.random() * (LANGUAGE_QUIPS[lang]?.length || 1))];
+  const pool = langQuip ? [...DUOLINGO_NUDGES, langQuip] : DUOLINGO_NUDGES;
+  const filtered = pool.filter((q) => q !== lastQuip);
+  const candidates = filtered.length > 0 ? filtered : pool;
+  const picked = candidates[Math.floor(Math.random() * candidates.length)] ?? DUOLINGO_NUDGES[0];
+  lastQuip = picked;
+  return picked;
+}
+
 export function getRandomQuip(
   route: AppRoute,
   language: CodeLanguage,

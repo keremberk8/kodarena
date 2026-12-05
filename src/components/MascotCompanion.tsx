@@ -27,6 +27,7 @@ import {
   askKodHoca,
   ConcreteMascotOutfit,
   getMascotSpriteForRoute,
+  getRandomDuolingoNudge,
   getRandomQuip,
   getResolvedOutfitId,
   MASCOT_OUTFITS,
@@ -286,6 +287,30 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
       if (tempOutfitTimerRef.current) window.clearTimeout(tempOutfitTimerRef.current);
     };
   }, []);
+
+  // Duolingo tarzi aralıklı komik maskot belirmesi (odak oyunlari haric)
+  useEffect(() => {
+    const nudgeTimer = window.setInterval(() => {
+      if (drawerOpenRef.current || HIGH_FOCUS_ROUTES.has(routeRef.current)) return;
+      const moods: MascotMood[] = ['wave', 'happy', 'cool', 'celebrate'];
+      const pickedMood = moods[Math.floor(Math.random() * moods.length)];
+      if (profileRef.current.mascotOutfit === 'auto') {
+        const surpriseOutfits: ConcreteMascotOutfit[] = ['yaz', 'cool', 'teacher', 'artist', 'ilkbahar'];
+        const surprise = surpriseOutfits[Math.floor(Math.random() * surpriseOutfits.length)];
+        if (tempOutfitTimerRef.current) window.clearTimeout(tempOutfitTimerRef.current);
+        setTempOutfit(surprise);
+        tempOutfitTimerRef.current = window.setTimeout(() => setTempOutfit(null), 6500);
+      }
+      const msg = getRandomDuolingoNudge(profileRef.current.preferredLanguage);
+      if (minimizedRef.current) {
+        setMinimized(false);
+      }
+      triggerMood(pickedMood, 2600);
+      showSpeechBubble(msg, 6500);
+    }, 45000);
+
+    return () => window.clearInterval(nudgeTimer);
+  }, [showSpeechBubble, triggerMood]);
 
   // React to route changes with contextual outfit + brief quip
   const isFirstMount = useRef(true);

@@ -22,9 +22,6 @@ import {
   Target,
   Volume2,
   VolumeX,
-  Flame,
-  Heart,
-  Zap,
   Unlock,
   Lock,
   X,
@@ -269,30 +266,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               )}
             </div>
 
-            <div
-              className="hidden sm:flex items-center gap-1 px-2 py-1 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-300 text-xs font-bold"
-              title="Günlük Seri"
-            >
-              <Flame className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-              <span>{profile.streak}</span>
-            </div>
-
-            <div
-              className="flex items-center gap-1 px-2 py-1 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-xs font-bold"
-              title={`Rütbe: ${rank.title}`}
-            >
-              <Zap className="w-3.5 h-3.5 fill-indigo-400 text-indigo-400" />
-              <span>{profile.xp}</span>
-            </div>
-
-            <div
-              className="hidden xl:flex items-center gap-1 px-2 py-1 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs font-bold"
-              title="Akademi Canları"
-            >
-              <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
-              <span>{profile.hearts}</span>
-            </div>
-
             <button
               type="button"
               onClick={toggleSound}
@@ -309,11 +282,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setNameInput(profile.name);
                 setShowProfileModal(true);
               }}
-              className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 transition cursor-pointer"
+              className="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 transition cursor-pointer"
               title="Profil, Rozetler & Maskot Gardırobu"
             >
               <span className="text-lg leading-none">{profile.avatar}</span>
-              <span className="hidden xl:inline text-xs font-bold text-slate-200 max-w-[80px] truncate">
+              <span className="hidden xl:inline text-xs font-bold text-slate-200 max-w-[88px] truncate">
                 {profile.name}
               </span>
             </button>

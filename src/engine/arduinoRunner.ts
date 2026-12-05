@@ -1,19 +1,28 @@
+export type ArduinoBoardType = 'uno' | 'nano' | 'mega';
+
 export type ArduinoComponentType =
   | 'led'
   | 'rgb-led'
   | 'button'
+  | 'switch'
   | 'potentiometer'
+  | 'ldr'
+  | 'dht11'
+  | 'pir'
   | 'buzzer'
   | 'servo'
   | 'ultrasonic'
-  | 'lcd';
+  | 'lcd'
+  | 'sevenseg'
+  | 'relay'
+  | 'motor';
 
 export interface ArduinoWire {
   id: string;
   color: string;
   fromCompId: string;
   fromPin: string;
-  toBoardPin: string; // 'D2'..'D13' | 'A0'..'A5' | '5V' | 'GND'
+  toBoardPin: string; // 'D2'..'D13', 'D22'..'D27', 'A0'..'A7', '5V', 'GND', 'GND2'
 }
 
 export interface ArduinoPlacedComponent {
@@ -35,6 +44,8 @@ export interface ArduinoSensorInputs {
   analogA0: number; // 0..1023 (Potentiometer / Temp / LDR)
   analogA1: number; // 0..1023
   distanceCm: number; // 2..250 (HC-SR04 Ultrasonic)
+  tempC?: number; // DHT11 C
+  humidity?: number; // DHT11 %
   buttonByPin?: Record<number, boolean>;
   analogByPin?: Record<number, number>;
 }
@@ -48,6 +59,7 @@ export interface ArduinoBoardState {
   servoPins: Record<number, number>;
   buzzerFreq: number; // Hz (0 = off)
   buzzerPins: Record<number, number>;
+  sevenSegDigit: number | null; // 0..9 or null
   lcdLines: [string, string];
   serialLines: string[];
   cycleCount: number;
@@ -64,6 +76,7 @@ export function createInitialBoardState(): ArduinoBoardState {
     servoPins: {},
     buzzerFreq: 0,
     buzzerPins: {},
+    sevenSegDigit: null,
     lcdLines: ['                ', '                '],
     serialLines: [],
     cycleCount: 0,
@@ -202,6 +215,7 @@ function createArduinoRuntimeEnv(
         servoPins: { ...state.servoPins },
         buzzerFreq: state.buzzerFreq,
         buzzerPins: { ...state.buzzerPins },
+        sevenSegDigit: state.sevenSegDigit,
         lcdLines: [state.lcdLines[0], state.lcdLines[1]],
         serialLines: [...state.serialLines],
         cycleCount: state.cycleCount,
@@ -225,6 +239,8 @@ function createArduinoRuntimeEnv(
     A3: 17,
     A4: 18,
     A5: 19,
+    A6: 20,
+    A7: 21,
     Math,
     pinMode: (pin: number, mode: number) => {
       state.pinModes[mapPin(pin)] = Number(mode) || 0;
@@ -258,7 +274,7 @@ function createArduinoRuntimeEnv(
     analogRead: (pin: number) => {
       const p = mapPin(pin);
       const inp = getInputs();
-      const mappedAnalog = p >= 0 && p <= 5 ? p + 14 : p;
+      const mappedAnalog = p >= 0 && p <= 7 ? p + 14 : p;
       if (inp.analogByPin) {
         if (Object.prototype.hasOwnProperty.call(inp.analogByPin, mappedAnalog)) {
           return Math.max(0, Math.min(1023, Math.round(inp.analogByPin[mappedAnalog])));
@@ -271,6 +287,13 @@ function createArduinoRuntimeEnv(
       return Math.max(0, Math.min(1023, Math.round(inp.analogA0)));
     },
     okuMesafe: () => Math.max(2, Math.min(250, Math.round(getInputs().distanceCm))),
+    okuSicaklik: () => Math.max(-20, Math.min(80, Math.round(getInputs().tempC ?? 24))),
+    okuNem: () => Math.max(0, Math.min(100, Math.round(getInputs().humidity ?? 55))),
+    ekranYaz: (n: number) => {
+      const d = Math.abs(Math.round(Number(n) || 0)) % 10;
+      state.sevenSegDigit = d;
+      emitSnapshot();
+    },
     tone: (pin: number, freq: number) => {
       const p = mapPin(pin);
       const hz = Math.max(0, Math.min(4000, Math.round(Number(freq) || 0)));

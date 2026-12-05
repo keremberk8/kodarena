@@ -142,4 +142,39 @@ void loop() {
     expect(res.state.servoAttachedPin).toBe(5);
     expect(res.state.servoPins[5]).toBe(90);
   });
+
+  it('DHT11 okuSicaklik/okuNem, 7-Segment ekranYaz ve Nano/Mega A6/D22 pinleri calisir', async () => {
+    const code = `
+void setup() {
+  pinMode(22, OUTPUT);
+}
+void loop() {
+  int t = okuSicaklik();
+  int h = okuNem();
+  int ldr = analogRead(A6);
+  if (t >= 30 && ldr < 500) {
+    digitalWrite(22, HIGH);
+    ekranYaz(9);
+  } else {
+    digitalWrite(22, LOW);
+    ekranYaz(h % 10);
+  }
+}`;
+    const res = await runArduinoCycles(
+      code,
+      {
+        buttonPressed: false,
+        analogA0: 0,
+        analogA1: 0,
+        distanceCm: 50,
+        tempC: 33,
+        humidity: 62,
+        analogByPin: { 20: 250 }, // A6 = 20
+      },
+      1
+    );
+    expect(res.ok).toBe(true);
+    expect(res.state.digitalPins[22]).toBe(1);
+    expect(res.state.sevenSegDigit).toBe(9);
+  });
 });

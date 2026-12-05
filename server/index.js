@@ -47,17 +47,27 @@ function filterByRoomDifficulty(list, room, minCount = 1) {
 }
 
 const app = express();
+app.disable('x-powered-by');
+app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json({ limit: '1mb' }));
 
-// Güvenlik: Gizli dosyaların (.env, server kaynakları, launcher) dışarıdan okunmasını engelle
+// Güvenlik: Temel HTTP güvenlik başlıkları ve gizli dosya/dizin erişim engeli
 app.use((req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+
   const p = (req.path || '').toLowerCase();
   if (
     p.includes('.env') ||
     p.startsWith('/server') ||
     p.startsWith('/launcher') ||
     p.startsWith('/.git') ||
+    p.startsWith('/.brud') ||
+    p === '/render.yaml' ||
+    p === '/tsconfig.json' ||
+    p === '/vite.config.ts' ||
     p === '/package.json' ||
     p === '/package-lock.json'
   ) {
@@ -136,12 +146,16 @@ function generateRoomCode() {
 // REST ENDPOINTS
 // ============================================================================
 
+const isCloudHosting = Boolean(
+  process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_ID || process.env.RENDER
+);
+
 app.get('/api/server-info', (_req, res) => {
-  const lanIps = getLanIps();
+  const lanIps = isCloudHosting ? [] : getLanIps();
   res.json({
     port: PORT,
     lanIps,
-    lanUrls: getLanUrls(),
+    lanUrls: isCloudHosting ? [] : getLanUrls(),
     onlineRoomsCount: rooms.size,
     aiConfigured: isAiConfigured(),
     serverTime: new Date().toISOString(),
@@ -170,8 +184,23 @@ app.get('/api/snippets', (_req, res) => {
   res.json(clubSnippets);
 });
 
+const snippetIpHits = new Map();
+function allowSnippetPost(clientIp) {
+  const now = Date.now();
+  const key = String(clientIp || 'local');
+  const recent = (snippetIpHits.get(key) || []).filter((ts) => now - ts < 5 * 60 * 1000);
+  if (recent.length >= 10) return false;
+  recent.push(now);
+  snippetIpHits.set(key, recent);
+  return true;
+}
+
 app.post('/api/snippets', (req, res) => {
   try {
+    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    if (!allowSnippetPost(clientIp)) {
+      return res.status(429).json({ error: 'Çok hızlı paylaşım yaptın, birkaç dakika sonra tekrar dene.' });
+    }
     const { title, author, avatar, language, code, mode } = req.body || {};
     const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 80) : '';
     const cleanCode = typeof code === 'string' ? code.slice(0, 12000) : '';

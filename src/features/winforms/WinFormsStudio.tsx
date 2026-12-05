@@ -705,6 +705,28 @@ export const WinFormsStudio: React.FC<{
     setSelectedControlId(remaining[0]?.id || '');
   };
 
+  // Klavyeden Delete veya Backspace ile seçili kontrolü sil (Tasarım modunda, input dışındayken)
+  useEffect(() => {
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (workspaceTab !== 'design' || !selectedControlId) return;
+      if (ev.key !== 'Delete' && ev.key !== 'Backspace') return;
+      const target = ev.target as HTMLElement | null;
+      const tag = target?.tagName?.toUpperCase() || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      ev.preventDefault();
+      sound.click();
+      setControls((prev) => {
+        const remaining = prev.filter((c) => c.id !== selectedControlId);
+        setSelectedControlId(remaining[0]?.id || '');
+        return remaining;
+      });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [workspaceTab, selectedControlId]);
+
   const updateControlProp = (id: string, patch: Partial<FormControl>) => {
     setControls((prev) =>
       prev.map((c) => {
@@ -1122,14 +1144,25 @@ export const WinFormsStudio: React.FC<{
                   )}
                 </span>
                 {selectedControl && workspaceTab === 'design' && (
-                  <button
-                    type="button"
-                    onClick={() => openEventInCodeEditor(selectedControl.name, selectedControl.kind)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer"
-                  >
-                    <Zap className="w-3 h-3" />
-                    <span>{selectedControl.name}_{DEFAULT_EVENT_FOR_KIND[selectedControl.kind]} Koduna Git</span>
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => openEventInCodeEditor(selectedControl.name, selectedControl.kind)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer"
+                    >
+                      <Zap className="w-3 h-3" />
+                      <span>{selectedControl.name}_{DEFAULT_EVENT_FOR_KIND[selectedControl.kind]} Koduna Git</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteSelected}
+                      title="Seçili bileşeni sil (Delete)"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 font-semibold cursor-pointer"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      <span>Sil (Del)</span>
+                    </button>
+                  </div>
                 )}
               </div>
 
