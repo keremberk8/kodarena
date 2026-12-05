@@ -9,7 +9,7 @@ import { AlertCircle, ArrowRight, KeyRound, LogIn, Sparkles, UserPlus } from 'lu
 
 interface AuthScreenProps {
   invitedBy?: string | null;
-  onAuthenticated: (account: AuthAccount) => void;
+  onAuthenticated: (account: AuthAccount, token?: string) => void;
   onContinueGuest: () => void;
   onOpenAiSettings: () => void;
 }
@@ -60,7 +60,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
     if (res.ok && res.account) {
       sound.levelUp();
-      onAuthenticated(res.account);
+      onAuthenticated(res.account, res.token);
     } else {
       sound.wrong();
       setError(res.error || 'İşlem tamamlanamadı.');

@@ -264,6 +264,9 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
     'Sıralama panosu ateş alıyor! Her oyun skoru, ders ve seviye doğrudan puanına ekleniyor! 🏆',
     'Arkadaşını davet et, bakalım bugün zirveye kim oturacak? Birinciye lahmacun sözüm var! 🫓🔥',
   ],
+  admin: [
+    'Baş Admin Komuta Merkezi aktif! Buradan üyeleri, duyuruları ve kulüp görevlerini yönetebilirsin. 👑🛡️',
+  ],
 };
 
 const LANGUAGE_QUIPS: Record<CodeLanguage, string[]> = {

@@ -1,9 +1,12 @@
-import { DifficultyTier, PlayerProfile, SkillLevel } from '../types';
+import { DifficultyTier, PlayerProfile, SkillLevel, UserRole } from '../types';
 
 export interface AuthAccount {
   rank: number;
   username: string;
   avatar: string;
+  role?: UserRole;
+  banned?: boolean;
+  bonusPoints?: number;
   skillLevel: SkillLevel;
   placementRank?: DifficultyTier;
   xp: number;
@@ -18,8 +21,52 @@ export interface AuthAccount {
 export interface AuthSession {
   username: string;
   avatar: string;
+  role?: UserRole;
+  token?: string;
   isGuest?: boolean;
   loggedInAt: string;
+}
+
+export interface ClubAnnouncement {
+  id: string;
+  title: string;
+  message: string;
+  type: 'info' | 'event' | 'warning';
+  pinned?: boolean;
+  author?: string;
+  createdAt: string;
+}
+
+export interface ClubQuest {
+  id: string;
+  title: string;
+  description: string;
+  language: string;
+  difficulty: SkillLevel;
+  rewardPoints: number;
+  author?: string;
+  createdAt: string;
+}
+
+export interface ClubConfig {
+  announcements: ClubAnnouncement[];
+  quests: ClubQuest[];
+  motd: string;
+}
+
+export interface AdminOverview {
+  users: AuthAccount[];
+  stats: {
+    totalUsers: number;
+    bannedUsers: number;
+    adminCount: number;
+    activeRooms: number;
+    announcementsCount: number;
+    questsCount: number;
+  };
+  announcements: ClubAnnouncement[];
+  quests: ClubQuest[];
+  motd: string;
 }
 
 const SESSION_KEY = 'kodarena_auth_session_v1';
@@ -34,6 +81,8 @@ export function loadAuthSession(): AuthSession | null {
     return {
       username: parsed.username.trim(),
       avatar: typeof parsed.avatar === 'string' && parsed.avatar ? parsed.avatar : '🦊',
+      role: parsed.role || 'member',
+      token: typeof parsed.token === 'string' ? parsed.token : undefined,
       isGuest: Boolean(parsed.isGuest),
       loggedInAt: parsed.loggedInAt || new Date().toISOString(),
     };
@@ -98,7 +147,7 @@ export async function registerAccount(payload: {
   password: string;
   avatar: string;
   skillLevel: SkillLevel;
-}): Promise<{ ok: boolean; account?: AuthAccount; error?: string }> {
+}): Promise<{ ok: boolean; account?: AuthAccount; token?: string; error?: string }> {
   try {
     const resp = await fetch('/api/auth/register', {
       method: 'POST',
@@ -109,7 +158,11 @@ export async function registerAccount(payload: {
     if (!resp.ok || !data?.ok) {
       return { ok: false, error: data?.error || 'Kayıt oluşturulamadı.' };
     }
-    return { ok: true, account: data.account as AuthAccount };
+    return {
+      ok: true,
+      account: data.account as AuthAccount,
+      token: typeof data.token === 'string' ? data.token : undefined,
+    };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }
@@ -118,7 +171,7 @@ export async function registerAccount(payload: {
 export async function loginAccount(payload: {
   username: string;
   password: string;
-}): Promise<{ ok: boolean; account?: AuthAccount; error?: string }> {
+}): Promise<{ ok: boolean; account?: AuthAccount; token?: string; error?: string }> {
   try {
     const resp = await fetch('/api/auth/login', {
       method: 'POST',
@@ -129,7 +182,11 @@ export async function loginAccount(payload: {
     if (!resp.ok || !data?.ok) {
       return { ok: false, error: data?.error || 'Giriş yapılamadı.' };
     }
-    return { ok: true, account: data.account as AuthAccount };
+    return {
+      ok: true,
+      account: data.account as AuthAccount,
+      token: typeof data.token === 'string' ? data.token : undefined,
+    };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }
@@ -183,5 +240,246 @@ export async function syncLeaderboardScore(
     };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function fetchClubConfig(): Promise<ClubConfig> {
+  try {
+    const resp = await fetch('/api/club/config');
+    const data = await resp.json();
+    if (resp.ok && data?.ok) {
+      return {
+        announcements: Array.isArray(data.announcements) ? data.announcements : [],
+        quests: Array.isArray(data.quests) ? data.quests : [],
+        motd: typeof data.motd === 'string' ? data.motd : '',
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return { announcements: [], quests: [], motd: '' };
+}
+
+function adminHeaders(): Record<string, string> {
+  const session = loadAuthSession();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (session?.token) {
+    headers.Authorization = `Bearer ${session.token}`;
+  }
+  return headers;
+}
+
+export async function adminFetchOverview(): Promise<{
+  ok: boolean;
+  data?: AdminOverview;
+  error?: string;
+}> {
+  try {
+    const resp = await fetch('/api/admin/overview', { headers: adminHeaders() });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Admin verisi alınamadı.' };
+    return { ok: true, data: data as AdminOverview };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminCreateUser(payload: {
+  username: string;
+  password: string;
+  role?: UserRole;
+  skillLevel?: SkillLevel;
+  avatar?: string;
+  xp?: number;
+  bonusPoints?: number;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/users', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Kullanıcı eklenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminUpdateUser(
+  username: string,
+  payload: Partial<{
+    avatar: string;
+    skillLevel: SkillLevel;
+    xp: number;
+    lessonsCount: number;
+    challengesCount: number;
+    gamePoints: number;
+    bonusPoints: number;
+    banned: boolean;
+    role: UserRole;
+    newPassword: string;
+  }>
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Güncellenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminDeleteUser(username: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Silinemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminResetLeaderboard(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/leaderboard/reset', {
+      method: 'POST',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Sıfırlanamadı.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminCreateAnnouncement(payload: {
+  title: string;
+  message: string;
+  type: 'info' | 'event' | 'warning';
+  pinned?: boolean;
+}): Promise<{ ok: boolean; announcements?: ClubAnnouncement[]; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/announcements', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok
+      ? { ok: true, announcements: data.announcements }
+      : { ok: false, error: data?.error || 'Duyuru eklenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminDeleteAnnouncement(id: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch(`/api/admin/announcements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Duyuru silinemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminCreateQuest(payload: {
+  title: string;
+  description: string;
+  language: string;
+  difficulty: SkillLevel;
+  rewardPoints: number;
+}): Promise<{ ok: boolean; quests?: ClubQuest[]; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/quests', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok
+      ? { ok: true, quests: data.quests }
+      : { ok: false, error: data?.error || 'Görev eklenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminDeleteQuest(id: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch(`/api/admin/quests/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Görev silinemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminUpdateMotd(motd: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/motd', {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify({ motd }),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Güncellenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminChangePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/change-password', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Şifre değiştirilemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminExportBackup(): Promise<{ ok: boolean; backup?: unknown; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/export', { headers: adminHeaders() });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true, backup: data } : { ok: false, error: data?.error || 'Yedek alınamadı.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminImportBackup(backupJson: unknown): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/import', {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify(backupJson),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Yedek yüklenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }
 }

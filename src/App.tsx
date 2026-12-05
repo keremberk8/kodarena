@@ -33,6 +33,7 @@ import { ArduinoStudio } from './features/arduino/ArduinoStudio';
 import { GitHubStudioView } from './features/github/GitHubStudioView';
 import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
 import { LeaderboardView } from './features/leaderboard/LeaderboardView';
+import { AdminPanelView } from './features/admin/AdminPanelView';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>('home');
@@ -94,10 +95,12 @@ export function App() {
     profile.gameStars,
   ]);
 
-  const handleAuthenticated = (account: AuthAccount) => {
+  const handleAuthenticated = (account: AuthAccount, token?: string) => {
     const nextSession: AuthSession = {
       username: account.username,
       avatar: account.avatar,
+      role: account.role || 'member',
+      token,
       loggedInAt: new Date().toISOString(),
     };
     saveAuthSession(nextSession);
@@ -191,6 +194,7 @@ export function App() {
         onOpenAiSettings={() => setShowAiSettings(true)}
         onOpenInvite={() => setShowInviteModal(true)}
         authUsername={authSession?.username ?? null}
+        authRole={authSession?.role}
         onOpenLogin={() => setForceAuthScreen(true)}
         onLogout={handleLogout}
       />
@@ -205,6 +209,7 @@ export function App() {
             onOpenInvite={() => setShowInviteModal(true)}
             onOpenLogin={() => setForceAuthScreen(true)}
             authUsername={authSession?.username ?? null}
+            authRole={authSession?.role}
           />
         )}
 
@@ -273,6 +278,14 @@ export function App() {
             loggedInUsername={authSession?.username ?? null}
             onBack={handleBack}
             onOpenInvite={() => setShowInviteModal(true)}
+          />
+        )}
+
+        {route === 'admin' && (
+          <AdminPanelView
+            currentUsername={authSession?.username || ''}
+            currentRole={authSession?.role || 'member'}
+            onBack={handleBack}
           />
         )}
 

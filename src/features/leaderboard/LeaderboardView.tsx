@@ -8,7 +8,7 @@ import {
   syncLeaderboardScore,
 } from '../../utils/authClient';
 import { sound } from '../../utils/sound';
-import { Crown, RefreshCw, Share2, Trophy } from 'lucide-react';
+import { Crown, RefreshCw, Share2, Shield, Trophy } from 'lucide-react';
 
 interface LeaderboardViewProps {
   profile: PlayerProfile;
@@ -147,10 +147,20 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   <span>{medal}</span>
                 </div>
                 <div className="text-3xl">{entry.avatar}</div>
-                <div className="font-bold text-white text-base truncate">
-                  {entry.username}
+                <div className="font-bold text-white text-base flex items-center justify-center gap-1.5 flex-wrap">
+                  <span className="truncate max-w-[160px] sm:max-w-[200px]">{entry.username}</span>
+                  {entry.role === 'superadmin' && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                      👑 Baş Admin
+                    </span>
+                  )}
+                  {entry.role === 'admin' && (
+                    <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">
+                      🛡️ Admin
+                    </span>
+                  )}
                   {isMe && (
-                    <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
                       SEN
                     </span>
                   )}
@@ -184,6 +194,10 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           <div className="p-8 text-center text-sm text-slate-400">Sıralama yükleniyor...</div>
         ) : error ? (
           <div className="p-6 text-center text-sm text-rose-300">{error}</div>
+        ) : rows.length === 0 ? (
+          <div className="p-8 text-center text-sm text-slate-400">
+            Henüz sıralamaya katılan üye yok. İlk puanı toplayan sen ol!
+          </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
@@ -210,11 +224,23 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                     >
                       <td className="px-4 py-3 font-bold text-slate-300">#{r.rank}</td>
                       <td className="px-4 py-3">
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg">{r.avatar}</span>
-                          <span className="font-semibold text-white">{r.username}</span>
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="text-lg shrink-0">{r.avatar}</span>
+                          <span className="font-semibold text-white truncate max-w-[120px] sm:max-w-[200px]">
+                            {r.username}
+                          </span>
+                          {r.role === 'superadmin' && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">
+                              <Crown className="w-2.5 h-2.5" /> Baş Admin
+                            </span>
+                          )}
+                          {r.role === 'admin' && (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold shrink-0">
+                              <Shield className="w-2.5 h-2.5" /> Admin
+                            </span>
+                          )}
                           {isMe && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold shrink-0">
                               SEN
                             </span>
                           )}

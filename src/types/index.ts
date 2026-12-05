@@ -51,7 +51,10 @@ export type AppRoute =
   | 'sandbox'
   | 'github'
   | 'advisor'
-  | 'leaderboard';
+  | 'leaderboard'
+  | 'admin';
+
+export type UserRole = 'superadmin' | 'admin' | 'member';
 
 export type MascotOutfit =
   | 'auto'

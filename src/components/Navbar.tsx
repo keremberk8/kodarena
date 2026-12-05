@@ -7,6 +7,7 @@ import {
   PlayerProfile,
   SKILL_LEVELS,
   SkillLevel,
+  UserRole,
 } from '../types';
 import { ALL_CODE_LANGUAGES } from '../utils/langHelpers';
 import { AVATARS, BADGE_CATALOG, getRank } from '../utils/storage';
@@ -19,6 +20,7 @@ import {
   ChevronDown,
   ClipboardList,
   Cpu,
+  Crown,
   Gamepad2,
   Github,
   Home,
@@ -27,6 +29,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Shield,
   Shirt,
   Smartphone,
   Swords,
@@ -48,6 +51,7 @@ interface NavbarProps {
   onOpenAiSettings: () => void;
   onOpenInvite: () => void;
   authUsername: string | null;
+  authRole?: UserRole;
   onOpenLogin: () => void;
   onLogout: () => void;
 }
@@ -75,6 +79,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenAiSettings,
   onOpenInvite,
   authUsername,
+  authRole = 'member',
   onOpenLogin,
   onLogout,
 }) => {
@@ -96,6 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const activeLang = LANGUAGES[profile.preferredLanguage] ?? LANGUAGES.python;
   const activeLevelKey: SkillLevel = profile.skillLevel ?? 'baslangic';
   const activeLevelInfo = SKILL_LEVELS[activeLevelKey];
+  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
 
   const primaryNav: { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: <Home className="w-4 h-4" /> },
@@ -103,11 +109,11 @@ export const Navbar: React.FC<NavbarProps> = ({
     { id: 'practice', label: 'Pratik', icon: <Target className="w-4 h-4" /> },
     { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-4 h-4" />, matchPrefix: 'game' },
     { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-4 h-4" /> },
-    { id: 'github', label: 'GitHub', icon: <Github className="w-4 h-4" /> },
-    { id: 'advisor', label: 'Ödev', icon: <ClipboardList className="w-4 h-4" /> },
   ];
 
   const studioNav: { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[] = [
+    { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
+    { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
     { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
     { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
     { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
@@ -151,10 +157,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     setShowProfileModal(false);
   };
 
+  const displayName = authUsername || profile.name;
+
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#0B1220]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#0B1220]/95 backdrop-blur-md overflow-x-clip">
+        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2 min-w-0">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -172,24 +180,24 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => navigateAndClose('home')}
-              className="flex items-center gap-2.5 cursor-pointer"
+              className="flex items-center gap-2 cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center font-mono font-black text-xs shadow-sm">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center font-mono font-black text-xs shadow-sm shrink-0">
                 &lt;/&gt;
               </div>
               <div className="text-left leading-tight">
                 <div className="font-bold tracking-tight text-sm sm:text-base text-white">
                   KODARENA
                 </div>
-                <div className="text-[10px] font-medium text-slate-400 hidden sm:block">
+                <div className="text-[10px] font-medium text-slate-400 hidden xl:block">
                   Kodlama &amp; Kulüp Platformu
                 </div>
               </div>
             </button>
           </div>
 
-          {/* Center: Clean Desktop Nav */}
-          <nav className="hidden lg:flex items-center gap-1">
+          {/* Center: Clean Desktop Nav (Compact so PC never overflows) */}
+          <nav className="hidden lg:flex items-center gap-1 min-w-0">
             {primaryNav.map((item) => {
               const active = isNavActive(item);
               return (
@@ -209,7 +217,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               );
             })}
 
-            {/* Studios Dropdown */}
+            {/* Araçlar & Stüdyolar Dropdown */}
             <div className="relative">
               <button
                 type="button"
@@ -225,14 +233,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                     : 'text-slate-300 hover:text-white hover:bg-[#131C2E]'
                 }`}
               >
-                <span>Stüdyolar</span>
+                <span>Araçlar</span>
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
 
               {showStudioMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowStudioMenu(false)} />
-                  <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-slate-800 bg-[#131C2E] p-2 shadow-2xl z-50 animate-pop space-y-1">
+                  <div className="absolute left-0 mt-2 w-68 rounded-2xl border border-slate-800 bg-[#131C2E] p-2 shadow-2xl z-50 animate-pop space-y-1">
                     {studioNav.map((st) => {
                       const active = route === st.id;
                       return (
@@ -260,27 +268,42 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </>
               )}
             </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigateAndClose('admin')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap cursor-pointer ${
+                  route === 'admin'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'bg-amber-500/15 text-amber-300 border border-amber-500/35 hover:bg-amber-500/25'
+                }`}
+              >
+                <Crown className="w-3.5 h-3.5" />
+                <span>Admin</span>
+              </button>
+            )}
           </nav>
 
-          {/* Right Controls: Invite + APK + AI Key + Level + Lang + Sound + Profile */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          {/* Right Controls: Invite + APK + AI + Level + Lang + Sound + Profile */}
+          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
             <button
               type="button"
               onClick={() => {
                 sound.click();
                 onOpenInvite();
               }}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-sky-300 transition cursor-pointer"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-sky-300 transition cursor-pointer"
               title="Arkadaşını Davet Et"
             >
               <UserPlus className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Davet</span>
+              <span className="hidden 2xl:inline">Davet</span>
             </button>
 
             <a
               href="/downloads/KODARENA.apk"
               download="KODARENA.apk"
-              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition"
+              className="hidden xl:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition"
               title="Android APK İndir"
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -293,7 +316,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 onOpenAiSettings();
               }}
-              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+              className={`relative inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
                 userKeyActive
                   ? 'border-emerald-500/30 bg-[#131C2E] hover:bg-slate-800 text-slate-200'
                   : 'border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200'
@@ -319,11 +342,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowStudioMenu(false);
                   setShowLevelMenu((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
                 title="Seviyeni Seç"
               >
                 <span>{activeLevelInfo.emoji}</span>
-                <span className="hidden 2xl:inline">{activeLevelInfo.label}</span>
                 <ChevronDown className="w-3 h-3 opacity-75" />
               </button>
 
@@ -377,11 +399,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowStudioMenu(false);
                   setShowLangMenu((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-semibold text-slate-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-semibold text-slate-100 transition cursor-pointer"
                 title="Programlama Dili Seç"
               >
                 <span>{activeLang.icon}</span>
-                <span>{activeLang.short}</span>
+                <span className="hidden sm:inline">{activeLang.short}</span>
                 <ChevronDown className="w-3 h-3 opacity-75" />
               </button>
 
@@ -437,12 +459,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setNameInput(profile.name);
                 setShowProfileModal(true);
               }}
-              className="flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
-              title="Profil, Rozetler & Maskot Gardırobu"
+              className="flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 transition cursor-pointer min-w-0 max-w-[116px] sm:max-w-[148px]"
+              title={`${displayName} · Profil & Ayarlar`}
             >
-              <span className="text-base leading-none">{profile.avatar}</span>
-              <span className="hidden xl:inline text-xs font-semibold text-slate-200 max-w-[84px] truncate">
-                {authUsername || profile.name}
+              <span className="text-base leading-none shrink-0">{profile.avatar}</span>
+              <span className="hidden md:inline text-xs font-semibold text-slate-200 truncate">
+                {displayName}
               </span>
             </button>
           </div>
@@ -450,7 +472,38 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Clean Mobile Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-800 bg-[#131C2E] px-4 py-4 space-y-3 animate-pop">
+          <div className="lg:hidden border-t border-slate-800 bg-[#131C2E] px-4 py-4 space-y-3 animate-pop max-h-[82vh] overflow-y-auto">
+            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#0B1220] border border-slate-800">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xl shrink-0">{profile.avatar}</span>
+                <span className="text-xs font-bold text-white truncate">{displayName}</span>
+                {authRole === 'superadmin' && (
+                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">
+                    👑 Baş Admin
+                  </span>
+                )}
+                {authRole === 'admin' && (
+                  <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold shrink-0">
+                    🛡️ Admin
+                  </span>
+                )}
+              </div>
+              <span className="text-[11px] text-emerald-400 font-semibold shrink-0">
+                {profile.xp} XP
+              </span>
+            </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => navigateAndClose('admin')}
+                className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-amber-400 text-slate-950 cursor-pointer"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Baş Admin Paneli</span>
+              </button>
+            )}
+
             <div className="grid grid-cols-2 gap-2">
               {[...primaryNav, ...studioNav].map((item) => {
                 const active = route === item.id;
@@ -459,7 +512,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => navigateAndClose(item.id)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer min-w-0 ${
                       active
                         ? 'bg-emerald-500 text-slate-950 border-emerald-500'
                         : 'bg-[#0B1220] border-slate-800 text-slate-200'
@@ -532,14 +585,26 @@ export const Navbar: React.FC<NavbarProps> = ({
       {showProfileModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
           <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-[#131C2E] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <span className="text-3xl">{profile.avatar}</span>
-                <div>
-                  <h2 className="text-lg font-bold text-white">
-                    {authUsername ? `@${authUsername} · Profil` : 'Kodcu Profili & Gardırop'}
-                  </h2>
-                  <p className="text-xs text-slate-400">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="text-3xl shrink-0">{profile.avatar}</span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h2 className="text-lg font-bold text-white truncate">
+                      {authUsername ? `@${authUsername}` : 'Kodcu Profili'}
+                    </h2>
+                    {authRole === 'superadmin' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                        <Crown className="w-3 h-3" /> Baş Admin
+                      </span>
+                    )}
+                    {authRole === 'admin' && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">
+                        <Shield className="w-3 h-3" /> Admin
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400 truncate">
                     {rank.badge} {rank.title} · {profile.xp} XP · {activeLang.icon} {activeLang.name}
                   </p>
                 </div>
@@ -547,15 +612,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProfileModal(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileModal(false);
+                  onNavigate('admin');
+                }}
+                className="w-full py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Crown className="w-4 h-4" />
+                <span>Baş Admin Yönetim Panelini Aç</span>
+              </button>
+            )}
+
             <div className="space-y-2">
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                Takma Adın
+                Görünen İsim
               </label>
               <input
                 type="text"
