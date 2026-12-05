@@ -1,0 +1,240 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Outfit', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --font-display: 'Space Grotesk', 'Outfit', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  code, pre, textarea.code-font {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Custom sleek scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: rgba(15, 23, 42, 0.5);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.45);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.7);
+}
+
+/* Keyframe animations for game atmospheres */
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  15% { transform: translateX(-6px); }
+  30% { transform: translateX(6px); }
+  45% { transform: translateX(-4px); }
+  60% { transform: translateX(4px); }
+  75% { transform: translateX(-2px); }
+}
+
+@keyframes pulseGlow {
+  0%, 100% { box-shadow: 0 0 12px rgba(99, 102, 241, 0.35); }
+  50% { box-shadow: 0 0 28px rgba(99, 102, 241, 0.75); }
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(100vh); }
+}
+
+@keyframes popIn {
+  0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes conveyorMove {
+  0% { background-position: 0 0; }
+  100% { background-position: 48px 0; }
+}
+
+.animate-float {
+  animation: floatSlow 3.5s ease-in-out infinite;
+}
+
+.animate-shake {
+  animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlow 2.4s ease-in-out infinite;
+}
+
+.animate-pop {
+  animation: popIn 0.25s ease-out both;
+}
+
+.conveyor-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(250, 204, 21, 0.22),
+    rgba(250, 204, 21, 0.22) 12px,
+    rgba(30, 41, 59, 0.65) 12px,
+    rgba(30, 41, 59, 0.65) 24px
+  );
+  background-size: 48px 48px;
+  animation: conveyorMove 1.2s linear infinite;
+}
+
+/* CRT subtle scanline overlay for Bug Hunter noir terminal */
+.crt-overlay {
+  background: linear-gradient(
+    rgba(18, 16, 16, 0) 50%,
+    rgba(0, 0, 0, 0.18) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* PCB Grid for Logic Circuits */
+.pcb-grid {
+  background-color: #052e23;
+  background-image:
+    radial-gradient(rgba(52, 211, 153, 0.18) 1px, transparent 1px),
+    linear-gradient(to right, rgba(16, 185, 129, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(16, 185, 129, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px, 48px 48px, 48px 48px;
+}
+
+/* Mars Blueprint Grid for Robo-Rota */
+.mars-grid {
+  background-color: #1c120d;
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(234, 88, 12, 0.16), transparent 55%),
+    radial-gradient(circle at 80% 80%, rgba(245, 158, 11, 0.12), transparent 50%);
+}
+
+/* Arcane Starfield for Rule Bender */
+.arcane-bg {
+  background: radial-gradient(ellipse at top, #2e1065 0%, #13072e 55%, #090418 100%);
+}
+
+/* Synthwave Holo-Grid for Algo-Lab */
+.synth-grid {
+  background-color: #0b061d;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(236, 72, 153, 0.22), transparent 60%),
+    linear-gradient(to right, rgba(34, 211, 238, 0.08) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(34, 211, 238, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 36px 36px, 36px 36px;
+}
+
+/* Medieval-Cyber Castle for Tower Defense */
+.castle-bg {
+  background-color: #101727;
+  background-image:
+    radial-gradient(circle at 15% 20%, rgba(245, 158, 11, 0.14), transparent 50%),
+    radial-gradient(circle at 85% 80%, rgba(99, 102, 241, 0.16), transparent 55%);
+}
+
+/* Mascot Animations */
+@keyframes mascotBreathe {
+  0%, 100% { transform: translateY(0px) scale(1); }
+  50% { transform: translateY(-5px) scale(1.015); }
+}
+
+@keyframes mascotWave {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  20% { transform: rotate(-4deg) translateY(-4px); }
+  40% { transform: rotate(4deg) translateY(-6px); }
+  60% { transform: rotate(-3deg) translateY(-4px); }
+  80% { transform: rotate(2deg) translateY(-2px); }
+}
+
+@keyframes mascotJump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-18px) scale(1.06) rotate(-3deg); }
+  55% { transform: translateY(-4px) scale(0.97) rotate(2deg); }
+  75% { transform: translateY(-10px) scale(1.03); }
+}
+
+@keyframes mascotOops {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  20% { transform: translateX(-7px) rotate(-5deg); }
+  40% { transform: translateX(7px) rotate(5deg); }
+  60% { transform: translateX(-5px) rotate(-3deg); }
+  80% { transform: translateX(5px) rotate(3deg); }
+}
+
+@keyframes speechPop {
+  0% { opacity: 0; transform: scale(0.85) translateY(8px); }
+  70% { opacity: 1; transform: scale(1.03) translateY(-1px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.animate-mascot-breathe {
+  animation: mascotBreathe 3.2s ease-in-out infinite;
+}
+
+.animate-mascot-wave {
+  animation: mascotWave 1.4s ease-in-out 2;
+}
+
+.animate-mascot-jump {
+  animation: mascotJump 0.75s cubic-bezier(0.22, 1, 0.36, 1) 2;
+}
+
+.animate-mascot-oops {
+  animation: mascotOops 0.55s ease-in-out;
+}
+
+.animate-speech-pop {
+  animation: speechPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Articulated Mascot Arm Animations (pivoted from shoulder joint!) */
+@keyframes armWave {
+  0%, 100% { transform: rotate(0deg); }
+  15% { transform: rotate(-16deg) translateY(-2px); }
+  30% { transform: rotate(10deg); }
+  45% { transform: rotate(-15deg) translateY(-2px); }
+  60% { transform: rotate(8deg); }
+  75% { transform: rotate(-10deg); }
+}
+
+@keyframes armGesture {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(-9deg) translateY(-2px); }
+  50% { transform: rotate(5deg) translateY(1px); }
+  75% { transform: rotate(-6deg) translateY(-1px); }
+}
+
+@keyframes armCelebrate {
+  0%, 100% { transform: rotate(0deg) translateY(0px); }
+  25% { transform: rotate(-22deg) translateY(-4px); }
+  50% { transform: rotate(6deg) translateY(-1px); }
+  75% { transform: rotate(-18deg) translateY(-3px); }
+}
+
+.animate-arm-wave {
+  animation: armWave 1.8s ease-in-out infinite;
+}
+
+.animate-arm-gesture {
+  animation: armGesture 1.3s ease-in-out infinite;
+}
+
+.animate-arm-celebrate {
+  animation: armCelebrate 0.9s ease-in-out infinite;
+}
+
+

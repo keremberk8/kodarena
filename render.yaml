@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: kodarena
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/server-info
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: OPENROUTER_MODEL
+        value: openrouter/free
+      - key: AI_RATE_LIMIT_PER_5MIN
+        value: "25"
+      - key: AI_DAILY_LIMIT
+        value: "300"

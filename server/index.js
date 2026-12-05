@@ -1,0 +1,1976 @@
+import express from 'express';
+import http from 'http';
+import { Server } from 'socket.io';
+import cors from 'cors';
+import os from 'os';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import {
+  CLASH_CHALLENGES,
+  BOMB_WAVES,
+  KAHOOT_QUESTIONS,
+  RELAY_STAGES,
+  OUTPUT_BLITZ_ROUNDS,
+  BOT_POOL,
+  INITIAL_CLUB_SNIPPETS,
+} from './challenges.js';
+import { getAiStatus, handleAiChat, isAiConfigured } from './aiService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3001;
+const MAX_PLAYERS = 8;
+const VALID_MODES = new Set([
+  'clash',
+  'bomb-versus',
+  'bomb-coop',
+  'kahoot',
+  'relay',
+  'output-blitz',
+]);
+const VALID_CLASH_SUBMODES = new Set(['fastest', 'shortest', 'reverse']);
+const VALID_DIFFICULTIES = new Set(['baslangic', 'orta', 'ileri']);
+const VALID_SNIPPET_LANGS = new Set(['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript']);
+
+function filterByRoomDifficulty(list, room, minCount = 1) {
+  const diff = room?.difficulty;
+  if (!diff || !VALID_DIFFICULTIES.has(diff)) return list;
+  const matched = list.filter((item) => item.level === diff);
+  if (matched.length >= minCount) return matched;
+  if (diff === 'orta') {
+    const relaxed = list.filter((item) => item.level !== 'ileri');
+    if (relaxed.length >= minCount) return relaxed;
+  }
+  return matched.length ? matched : list;
+}
+
+const app = express();
+app.use(cors());
+app.use(express.json({ limit: '1mb' }));
+
+// Güvenlik: Gizli dosyaların (.env, server kaynakları, launcher) dışarıdan okunmasını engelle
+app.use((req, res, next) => {
+  const p = (req.path || '').toLowerCase();
+  if (
+    p.includes('.env') ||
+    p.startsWith('/server') ||
+    p.startsWith('/launcher') ||
+    p.startsWith('/.git') ||
+    p === '/package.json' ||
+    p === '/package-lock.json'
+  ) {
+    return res.status(404).end();
+  }
+  return next();
+});
+
+const server = http.createServer(app);
+const io = new Server(server, {
+  cors: {
+    origin: '*',
+    methods: ['GET', 'POST'],
+  },
+});
+
+// ============================================================================
+// IN-MEMORY STORES
+// ============================================================================
+
+const rooms = new Map(); // code -> Room
+const socketToRoom = new Map(); // socketId -> roomCode
+const clubSnippets = INITIAL_CLUB_SNIPPETS.map((s) => ({ ...s }));
+
+let uidCounter = 1;
+function nextUid(prefix = 'id') {
+  uidCounter += 1;
+  return `${prefix}-${Date.now().toString(36)}-${uidCounter}`;
+}
+
+function shuffle(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function getLanIps() {
+  const nets = os.networkInterfaces();
+  const ips = [];
+  for (const name of Object.keys(nets)) {
+    const entries = nets[name] || [];
+    for (const iface of entries) {
+      const isIPv4 = iface.family === 'IPv4' || iface.family === 4;
+      if (isIPv4 && !iface.internal && iface.address) {
+        if (!ips.includes(iface.address)) {
+          ips.push(iface.address);
+        }
+      }
+    }
+  }
+  return ips;
+}
+
+function getLanUrls() {
+  const ips = getLanIps();
+  if (ips.length === 0) return [`http://localhost:${PORT}`];
+  return ips.map((ip) => `http://${ip}:${PORT}`);
+}
+
+function generateRoomCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  for (let attempt = 0; attempt < 60; attempt++) {
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += chars[Math.floor(Math.random() * chars.length)];
+    }
+    if (!rooms.has(code)) return code;
+  }
+  return `K${Math.floor(100 + Math.random() * 899)}`;
+}
+
+// ============================================================================
+// REST ENDPOINTS
+// ============================================================================
+
+app.get('/api/server-info', (_req, res) => {
+  const lanIps = getLanIps();
+  res.json({
+    port: PORT,
+    lanIps,
+    lanUrls: getLanUrls(),
+    onlineRoomsCount: rooms.size,
+    aiConfigured: isAiConfigured(),
+    serverTime: new Date().toISOString(),
+  });
+});
+
+app.get('/api/ai/status', (_req, res) => {
+  res.json(getAiStatus());
+});
+
+app.post('/api/ai/chat', async (req, res) => {
+  try {
+    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    const result = await handleAiChat(req.body, clientIp);
+    return res.json(result);
+  } catch {
+    return res.status(500).json({
+      ok: false,
+      fallback: true,
+      error: 'AI isteği sırasında sunucu hatası oluştu.',
+    });
+  }
+});
+
+app.get('/api/snippets', (_req, res) => {
+  res.json(clubSnippets);
+});
+
+app.post('/api/snippets', (req, res) => {
+  try {
+    const { title, author, avatar, language, code, mode } = req.body || {};
+    const cleanTitle = typeof title === 'string' ? title.trim().slice(0, 80) : '';
+    const cleanCode = typeof code === 'string' ? code.slice(0, 12000) : '';
+    if (!cleanTitle || !cleanCode.trim()) {
+      return res.status(400).json({ error: 'Başlık ve kod alanı boş olamaz.' });
+    }
+    const snippet = {
+      id: nextUid('snip'),
+      title: cleanTitle,
+      author: typeof author === 'string' && author.trim() ? author.trim().slice(0, 32) : 'Kulüp Üyesi',
+      avatar: typeof avatar === 'string' && avatar.trim() ? avatar.trim().slice(0, 8) : '🦊',
+      language: VALID_SNIPPET_LANGS.has(language) ? language : 'python',
+      mode: mode === 'turtle' ? 'turtle' : 'console',
+      code: cleanCode,
+      likes: 0,
+      createdAt: new Date().toISOString(),
+    };
+    clubSnippets.unshift(snippet);
+    if (clubSnippets.length > 60) clubSnippets.length = 60;
+    return res.status(201).json(snippet);
+  } catch {
+    return res.status(500).json({ error: 'Kod panosuna kaydedilirken hata oluştu.' });
+  }
+});
+
+app.post('/api/snippets/:id/like', (req, res) => {
+  const item = clubSnippets.find((s) => s.id === req.params.id);
+  if (!item) return res.status(404).json({ error: 'Kod bulunamadı.' });
+  item.likes = (item.likes || 0) + 1;
+  return res.json(item);
+});
+
+// ============================================================================
+// ROOM HELPERS & SERIALIZATION
+// ============================================================================
+
+function clearRoomTimers(room) {
+  if (!room || !Array.isArray(room.timers)) return;
+  for (const t of room.timers) {
+    clearTimeout(t);
+    clearInterval(t);
+  }
+  room.timers = [];
+}
+
+function addRoomTimeout(room, fn, ms) {
+  const id = setTimeout(() => {
+    room.timers = room.timers.filter((h) => h !== id);
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[Room ${room.code}] Timeout error:`, err);
+    }
+  }, ms);
+  room.timers.push(id);
+  return id;
+}
+
+function addRoomInterval(room, fn, ms) {
+  const id = setInterval(() => {
+    try {
+      fn();
+    } catch (err) {
+      console.error(`[Room ${room.code}] Interval error:`, err);
+    }
+  }, ms);
+  room.timers.push(id);
+  return id;
+}
+
+function pushChat(room, { senderName, senderAvatar, text, isSystem = false }) {
+  const msg = {
+    id: nextUid('msg'),
+    senderName,
+    senderAvatar,
+    text,
+    isSystem,
+    timestamp: Date.now(),
+  };
+  room.chat.push(msg);
+  if (room.chat.length > 45) room.chat.shift();
+  io.to(room.code).emit('chat_message', msg);
+  return msg;
+}
+
+function serializePlayer(p) {
+  return {
+    id: p.id,
+    name: p.name,
+    avatar: p.avatar,
+    isBot: Boolean(p.isBot),
+    isHost: Boolean(p.isHost),
+    ready: Boolean(p.ready),
+    score: p.score || 0,
+    streak: p.streak || 0,
+    progress: p.progress || 0,
+    totalTests: p.totalTests,
+    finished: Boolean(p.finished),
+    codeLength: p.codeLength,
+    lives: p.lives,
+    eliminated: Boolean(p.eliminated),
+    elapsedMs: p.elapsedMs ?? null,
+  };
+}
+
+function serializeRoom(room) {
+  return {
+    code: room.code,
+    hostId: room.hostId,
+    mode: room.mode,
+    clashSubMode: room.clashSubMode,
+    difficulty: room.difficulty || 'baslangic',
+    status: room.status,
+    players: room.players.map(serializePlayer),
+    chat: room.chat,
+  };
+}
+
+function getOpenRoomsSummary() {
+  const list = [];
+  for (const room of rooms.values()) {
+    const host = room.players.find((p) => p.id === room.hostId) || room.players[0];
+    list.push({
+      code: room.code,
+      hostName: host ? host.name : 'Bilinmiyor',
+      hostAvatar: host ? host.avatar : '🦊',
+      mode: room.mode,
+      clashSubMode: room.clashSubMode,
+      difficulty: room.difficulty || 'baslangic',
+      status: room.status,
+      playerCount: room.players.length,
+      maxPlayers: MAX_PLAYERS,
+    });
+  }
+  return list;
+}
+
+function emitRoomUpdate(room) {
+  io.to(room.code).emit('room_update', serializeRoom(room));
+}
+
+function broadcastOpenRooms() {
+  io.emit('rooms_list', getOpenRoomsSummary());
+}
+
+function resetPlayersForMatch(room, extra = {}) {
+  for (const p of room.players) {
+    p.score = 0;
+    p.streak = 0;
+    p.progress = 0;
+    p.totalTests = undefined;
+    p.finished = false;
+    p.codeLength = 0;
+    p.elapsedMs = null;
+    p.lives = extra.lives;
+    p.eliminated = false;
+  }
+}
+
+function removePlayerFromRoom(socket) {
+  const code = socketToRoom.get(socket.id);
+  if (!code) return;
+  socketToRoom.delete(socket.id);
+  socket.leave(code);
+
+  const room = rooms.get(code);
+  if (!room) return;
+
+  const leaving = room.players.find((p) => p.id === socket.id);
+  room.players = room.players.filter((p) => p.id !== socket.id);
+
+  const remainingHumans = room.players.filter((p) => !p.isBot);
+  if (remainingHumans.length === 0) {
+    clearRoomTimers(room);
+    rooms.delete(code);
+    broadcastOpenRooms();
+    return;
+  }
+
+  if (room.hostId === socket.id) {
+    const newHost = remainingHumans[0];
+    room.hostId = newHost.id;
+    for (const p of room.players) {
+      p.isHost = p.id === newHost.id;
+    }
+    pushChat(room, {
+      senderName: 'Sistem',
+      senderAvatar: '👑',
+      text: `${newHost.name} yeni oda kaptanı oldu!`,
+      isSystem: true,
+    });
+  }
+
+  if (leaving) {
+    pushChat(room, {
+      senderName: 'Sistem',
+      senderAvatar: '🚪',
+      text: `${leaving.name} odadan ayrıldı.`,
+      isSystem: true,
+    });
+  }
+
+  emitRoomUpdate(room);
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// GAME ENGINE 1: CLASH OF CODE
+// ============================================================================
+
+function startClashGame(room) {
+  clearRoomTimers(room);
+  const diffPool = filterByRoomDifficulty(CLASH_CHALLENGES, room, 1);
+  const pool = diffPool.filter((c) => c.id !== room.lastClashId);
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || diffPool[0] || CLASH_CHALLENGES[0];
+  room.lastClashId = chosen.id;
+
+  const timeLimit = 90;
+  resetPlayersForMatch(room);
+  for (const p of room.players) {
+    p.totalTests = chosen.tests.length;
+  }
+
+  room.status = 'playing';
+  room.gameState = {
+    type: 'clash',
+    subMode: room.clashSubMode,
+    challenge: chosen,
+    startedAt: Date.now(),
+    timeLimit,
+    timeLeft: timeLimit,
+  };
+
+  pushChat(room, {
+    senderName: 'Arena',
+    senderAvatar: '🔥',
+    text: `Clash of Code başladı! Görev: ${chosen.title} (${timeLimit} sn)`,
+    isSystem: true,
+  });
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('clash_start', {
+    challenge: chosen,
+    subMode: room.clashSubMode,
+    timeLimit,
+    startedAt: room.gameState.startedAt,
+  });
+
+  // Countdown tick
+  addRoomInterval(
+    room,
+    () => {
+      if (!room.gameState || room.gameState.type !== 'clash') return;
+      room.gameState.timeLeft = Math.max(0, room.gameState.timeLeft - 1);
+      io.to(room.code).emit('game_tick', { timeLeft: room.gameState.timeLeft });
+      if (room.gameState.timeLeft <= 0) {
+        finishClashGame(room);
+      }
+    },
+    1000
+  );
+
+  // Schedule realistic AI Bot solving
+  const totalTests = chosen.tests.length;
+  for (const bot of room.players.filter((p) => p.isBot)) {
+    const skill = bot.skill || 0.78;
+    const willFinish = Math.random() < Math.min(0.95, skill + 0.12);
+    const stepsToReach = willFinish ? totalTests : Math.max(1, totalTests - 1);
+    const totalSolveSec = Math.round(24 + (1 - skill) * 44 + Math.random() * 18);
+
+    for (let step = 1; step <= stepsToReach; step++) {
+      const delayMs = Math.round(((totalSolveSec * step) / stepsToReach) * 1000);
+      addRoomTimeout(
+        room,
+        () => {
+          if (room.status !== 'playing' || room.gameState?.type !== 'clash') return;
+          if (bot.finished) return;
+          bot.progress = step;
+          if (step === totalTests) {
+            bot.finished = true;
+            bot.elapsedMs = Date.now() - room.gameState.startedAt;
+            bot.codeLength = Math.round(
+              (room.clashSubMode === 'shortest' ? 34 : 58) + (1 - skill) * 55 + Math.random() * 24
+            );
+            bot.score = computeClashScore(room.clashSubMode, bot.elapsedMs, bot.codeLength, timeLimit);
+            pushChat(room, {
+              senderName: bot.name,
+              senderAvatar: bot.avatar,
+              text:
+                room.clashSubMode === 'shortest'
+                  ? `Bitti! Sadece ${bot.codeLength} karakter! ✂️`
+                  : 'Tüm testler yeşil! 😎',
+            });
+          }
+          emitRoomUpdate(room);
+          checkAllClashFinished(room);
+        },
+        delayMs
+      );
+    }
+  }
+}
+
+function computeClashScore(subMode, elapsedMs, codeLength, timeLimit) {
+  if (subMode === 'shortest') {
+    return Math.max(250, Math.round(1250 - Math.min(850, (codeLength || 80) * 5)));
+  }
+  const ratio = Math.min(1, Math.max(0, (elapsedMs || 0) / (timeLimit * 1000)));
+  return Math.max(250, Math.round(1050 - ratio * 650));
+}
+
+function checkAllClashFinished(room) {
+  if (room.status !== 'playing' || room.gameState?.type !== 'clash') return;
+  if (room.players.length > 0 && room.players.every((p) => p.finished)) {
+    addRoomTimeout(room, () => finishClashGame(room), 1100);
+  }
+}
+
+function finishClashGame(room) {
+  if (room.status !== 'playing' || room.gameState?.type !== 'clash') return;
+  clearRoomTimers(room);
+  const subMode = room.gameState.subMode;
+  const challengeTitle = room.gameState.challenge.title;
+
+  for (const p of room.players) {
+    if (!p.finished) {
+      const total = Math.max(1, p.totalTests || 1);
+      p.score = Math.round(((p.progress || 0) / total) * 280);
+    }
+  }
+
+  const sorted = [...room.players].sort((a, b) => {
+    if (Boolean(a.finished) !== Boolean(b.finished)) return a.finished ? -1 : 1;
+    if (a.finished && b.finished) {
+      if (subMode === 'shortest') {
+        const lenDiff = (a.codeLength || 9999) - (b.codeLength || 9999);
+        if (lenDiff !== 0) return lenDiff;
+      }
+      return (a.elapsedMs || 999999) - (b.elapsedMs || 999999);
+    }
+    return (b.progress || 0) - (a.progress || 0);
+  });
+
+  if (sorted[0]?.finished) sorted[0].score += 120;
+  if (sorted[1]?.finished) sorted[1].score += 60;
+
+  room.status = 'finished';
+  room.gameState = null;
+
+  const podium = sorted.map((p, idx) => ({
+    ...serializePlayer(p),
+    rank: idx + 1,
+    metricLabel: p.finished
+      ? subMode === 'shortest'
+        ? `${p.codeLength} karakter`
+        : `${((p.elapsedMs || 0) / 1000).toFixed(1)} sn`
+      : `${p.progress}/${p.totalTests || 0} test`,
+  }));
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('game_over', {
+    mode: 'clash',
+    subMode,
+    podium,
+    summary: `Clash of Code (${challengeTitle}) tamamlandı!`,
+  });
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// GAME ENGINE 2: BOMB BATTLE (VERSUS & CO-OP)
+// ============================================================================
+
+function makeBombInstance(waveTemplate, options = {}) {
+  const fuseTotal = options.fuseTotal ?? (options.isSabotage ? 24 : 32);
+  return {
+    uid: nextUid('bomb'),
+    id: waveTemplate.id,
+    targetOutput: waveTemplate.targetOutput,
+    hint: waveTemplate.hint,
+    presetVars: waveTemplate.presetVars || {},
+    ruleTag: options.isSabotage ? 'Sabotaj' : waveTemplate.ruleTag,
+    points: (waveTemplate.points || 100) + (options.isSabotage ? 60 : 0),
+    fuseTotal,
+    fuseLeft: fuseTotal,
+    isSabotage: Boolean(options.isSabotage),
+    fromPlayerName: options.fromPlayerName || null,
+  };
+}
+
+function pickRandomBomb(excludeIds = [], room = null) {
+  const base = filterByRoomDifficulty(BOMB_WAVES, room, 3);
+  const filtered = base.filter((b) => !excludeIds.includes(b.id));
+  const pool = filtered.length ? filtered : base;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function emitBombState(room) {
+  const gs = room.gameState;
+  if (!gs || (gs.type !== 'bomb-versus' && gs.type !== 'bomb-coop')) return;
+  io.to(room.code).emit('bomb_state', {
+    mode: gs.type,
+    timeLeft: gs.timeLeft,
+    wave: gs.wave,
+    sharedShield: gs.sharedShield,
+    maxShield: gs.maxShield,
+    sharedBombs: gs.sharedBombs || [],
+    playerBombs: gs.playerBombs || {},
+    players: room.players.map(serializePlayer),
+  });
+}
+
+function startBombGame(room) {
+  clearRoomTimers(room);
+  const isCoop = room.mode === 'bomb-coop';
+  const timeLimit = 75;
+
+  resetPlayersForMatch(room, { lives: isCoop ? undefined : 3 });
+  room.status = 'playing';
+
+  const gs = {
+    type: room.mode,
+    timeLimit,
+    timeLeft: timeLimit,
+    wave: 1,
+    sharedShield: 5,
+    maxShield: 5,
+    sharedBombs: [],
+    playerBombs: {},
+    resolvedBombs: new Set(),
+  };
+
+  const bombPool = filterByRoomDifficulty(BOMB_WAVES, room, 3);
+  const fuseBonus = room.difficulty === 'baslangic' ? 8 : room.difficulty === 'ileri' ? -4 : 0;
+
+  if (isCoop) {
+    const initial = shuffle(bombPool).slice(0, 3);
+    gs.sharedBombs = initial.map((w) => makeBombInstance(w, { fuseTotal: 36 + fuseBonus }));
+  } else {
+    for (const p of room.players) {
+      const initial = shuffle(bombPool).slice(0, 2);
+      gs.playerBombs[p.id] = initial.map((w) => makeBombInstance(w, { fuseTotal: 34 + fuseBonus }));
+    }
+  }
+
+  room.gameState = gs;
+
+  pushChat(room, {
+    senderName: 'Arena',
+    senderAvatar: isCoop ? '🛡️' : '💣',
+    text: isCoop
+      ? 'Bomba Savaşı (Co-op) başladı! Takım kalkanını birlikte koruyun!'
+      : 'Bomba Savaşı (Versus) başladı! İmha ettiğin her bomba rakibe SABOTAJ yollar!',
+    isSystem: true,
+  });
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('bomb_start', {
+    mode: room.mode,
+    timeLimit,
+  });
+  emitBombState(room);
+
+  // Main 1-second game loop
+  addRoomInterval(
+    room,
+    () => {
+      if (room.status !== 'playing' || !room.gameState) return;
+      const state = room.gameState;
+      state.timeLeft = Math.max(0, state.timeLeft - 1);
+
+      if (state.type === 'bomb-coop') {
+        const exploded = [];
+        for (const bomb of state.sharedBombs) {
+          bomb.fuseLeft -= 1;
+          if (bomb.fuseLeft <= 0) exploded.push(bomb);
+        }
+        for (const bomb of exploded) {
+          handleBombExplosion(room, null, bomb.uid);
+        }
+      } else {
+        for (const p of room.players) {
+          if (p.eliminated) continue;
+          const queue = state.playerBombs[p.id] || [];
+          const exploded = [];
+          for (const bomb of queue) {
+            bomb.fuseLeft -= 1;
+            if (bomb.fuseLeft <= 0) exploded.push(bomb);
+          }
+          for (const bomb of exploded) {
+            handleBombExplosion(room, p.id, bomb.uid);
+          }
+        }
+      }
+
+      if (room.status !== 'playing') return;
+      emitBombState(room);
+      io.to(room.code).emit('game_tick', { timeLeft: state.timeLeft });
+
+      if (state.timeLeft <= 0) {
+        finishBombGame(room);
+      }
+    },
+    1000
+  );
+
+  // Bot AI for Bomb Battle
+  for (const bot of room.players.filter((p) => p.isBot)) {
+    const skill = bot.skill || 0.78;
+    const cadenceMs = Math.round((12.5 - skill * 5) * 1000);
+    addRoomInterval(
+      room,
+      () => {
+        if (room.status !== 'playing' || !room.gameState) return;
+        const state = room.gameState;
+        if (bot.eliminated) return;
+
+        if (state.type === 'bomb-coop') {
+          if (state.sharedBombs.length > 0 && Math.random() < skill) {
+            const urgent = [...state.sharedBombs].sort((a, b) => a.fuseLeft - b.fuseLeft)[0];
+            handleBombDefused(room, bot.id, urgent.uid);
+          }
+        } else {
+          const queue = state.playerBombs[bot.id] || [];
+          if (queue.length > 0 && Math.random() < skill) {
+            const urgent = [...queue].sort((a, b) => a.fuseLeft - b.fuseLeft)[0];
+            handleBombDefused(room, bot.id, urgent.uid);
+          }
+        }
+      },
+      cadenceMs
+    );
+  }
+}
+
+function handleBombDefused(room, playerId, bombUid) {
+  const gs = room.gameState;
+  if (!gs || (gs.type !== 'bomb-versus' && gs.type !== 'bomb-coop')) return;
+  if (gs.resolvedBombs.has(bombUid)) return;
+
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player || player.eliminated) return;
+
+  if (gs.type === 'bomb-coop') {
+    const idx = gs.sharedBombs.findIndex((b) => b.uid === bombUid);
+    if (idx === -1) return;
+    const [bomb] = gs.sharedBombs.splice(idx, 1);
+    gs.resolvedBombs.add(bombUid);
+
+    player.streak = (player.streak || 0) + 1;
+    const gained = bomb.points + Math.min(120, (player.streak - 1) * 20);
+    player.score = (player.score || 0) + gained;
+    player.progress = (player.progress || 0) + 1;
+
+    io.to(room.code).emit('bomb_defused_broadcast', {
+      playerId: player.id,
+      playerName: player.name,
+      playerAvatar: player.avatar,
+      bombUid,
+      points: gained,
+    });
+
+    if (gs.sharedBombs.length === 0) {
+      advanceCoopWave(room);
+    }
+    emitBombState(room);
+    return;
+  }
+
+  // Versus mode
+  const queue = gs.playerBombs[playerId] || [];
+  const idx = queue.findIndex((b) => b.uid === bombUid);
+  if (idx === -1) return;
+  const [bomb] = queue.splice(idx, 1);
+  gs.resolvedBombs.add(bombUid);
+
+  player.streak = (player.streak || 0) + 1;
+  const gained = bomb.points + Math.min(150, (player.streak - 1) * 25);
+  player.score = (player.score || 0) + gained;
+  player.progress = (player.progress || 0) + 1;
+
+  // Refill player's queue up to 2 normal bombs
+  const existingIds = queue.map((b) => b.id);
+  const fuseBonus = room.difficulty === 'baslangic' ? 8 : room.difficulty === 'ileri' ? -4 : 0;
+  while (queue.length < 2) {
+    const nextWave = pickRandomBomb(existingIds, room);
+    existingIds.push(nextWave.id);
+    queue.push(
+      makeBombInstance(nextWave, {
+        fuseTotal: Math.max(18, 32 + fuseBonus - Math.floor(player.progress / 2)),
+      })
+    );
+  }
+
+  // Send Sabotage bomb to a random living rival!
+  const rivals = room.players.filter((p) => p.id !== playerId && !p.eliminated);
+  if (rivals.length > 0) {
+    const target = rivals[Math.floor(Math.random() * rivals.length)];
+    const targetQueue = gs.playerBombs[target.id] || [];
+    if (targetQueue.length < 4) {
+      const saboTemplate = pickRandomBomb(
+        targetQueue.map((b) => b.id),
+        room
+      );
+      const saboBomb = makeBombInstance(saboTemplate, {
+        isSabotage: true,
+        fromPlayerName: player.name,
+        fuseTotal: 24,
+      });
+      targetQueue.push(saboBomb);
+      gs.playerBombs[target.id] = targetQueue;
+
+      io.to(room.code).emit('sabotage_alert', {
+        fromId: player.id,
+        fromName: player.name,
+        fromAvatar: player.avatar,
+        toId: target.id,
+        toName: target.name,
+        bomb: saboBomb,
+      });
+    }
+  }
+
+  emitBombState(room);
+}
+
+function advanceCoopWave(room) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'bomb-coop') return;
+  gs.wave += 1;
+  for (const p of room.players) {
+    p.score = (p.score || 0) + 100;
+  }
+  const count = Math.min(5, 2 + gs.wave);
+  const fuseTotal = Math.max(22, 38 - gs.wave * 2);
+  gs.sharedBombs = shuffle(filterByRoomDifficulty(BOMB_WAVES, room, count))
+    .slice(0, count)
+    .map((w) => makeBombInstance(w, { fuseTotal }));
+
+  pushChat(room, {
+    senderName: 'Komuta',
+    senderAvatar: '🛡️',
+    text: `Dalga ${gs.wave - 1} temizlendi! (+100 takım bonusu) — Dalga ${gs.wave} başlıyor!`,
+    isSystem: true,
+  });
+}
+
+function handleBombExplosion(room, playerId, bombUid) {
+  const gs = room.gameState;
+  if (!gs || (gs.type !== 'bomb-versus' && gs.type !== 'bomb-coop')) return;
+  if (gs.resolvedBombs.has(bombUid)) return;
+
+  if (gs.type === 'bomb-coop') {
+    const idx = gs.sharedBombs.findIndex((b) => b.uid === bombUid);
+    if (idx === -1) return;
+    gs.sharedBombs.splice(idx, 1);
+    gs.resolvedBombs.add(bombUid);
+    gs.sharedShield = Math.max(0, gs.sharedShield - 1);
+
+    io.to(room.code).emit('bomb_exploded', {
+      playerId: null,
+      playerName: 'Takım Kalkanı',
+      bombUid,
+      sharedShield: gs.sharedShield,
+    });
+
+    if (gs.sharedShield <= 0) {
+      finishBombGame(room);
+      return;
+    }
+    if (gs.sharedBombs.length === 0) {
+      advanceCoopWave(room);
+    }
+    return;
+  }
+
+  // Versus mode
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player || player.eliminated) return;
+  const queue = gs.playerBombs[playerId] || [];
+  const idx = queue.findIndex((b) => b.uid === bombUid);
+  if (idx === -1) return;
+  queue.splice(idx, 1);
+  gs.resolvedBombs.add(bombUid);
+
+  player.streak = 0;
+  player.lives = Math.max(0, (player.lives ?? 3) - 1);
+  if (player.lives <= 0) {
+    player.eliminated = true;
+    gs.playerBombs[playerId] = [];
+    pushChat(room, {
+      senderName: 'Arena',
+      senderAvatar: '💥',
+      text: `${player.name} elendi!`,
+      isSystem: true,
+    });
+  } else if (queue.length === 0) {
+    queue.push(makeBombInstance(pickRandomBomb([], room), { fuseTotal: 30 }));
+  }
+
+  io.to(room.code).emit('bomb_exploded', {
+    playerId: player.id,
+    playerName: player.name,
+    bombUid,
+    livesLeft: player.lives,
+  });
+
+  const alive = room.players.filter((p) => !p.eliminated);
+  if ((room.players.length > 1 && alive.length <= 1) || alive.length === 0) {
+    finishBombGame(room);
+  }
+}
+
+function finishBombGame(room) {
+  if (room.status !== 'playing' || !room.gameState) return;
+  const gs = room.gameState;
+  clearRoomTimers(room);
+
+  const isCoop = gs.type === 'bomb-coop';
+  const sorted = [...room.players].sort((a, b) => {
+    if (!isCoop && Boolean(a.eliminated) !== Boolean(b.eliminated)) {
+      return a.eliminated ? 1 : -1;
+    }
+    return (b.score || 0) - (a.score || 0);
+  });
+
+  room.status = 'finished';
+  room.gameState = null;
+
+  const podium = sorted.map((p, idx) => ({
+    ...serializePlayer(p),
+    rank: idx + 1,
+    metricLabel: `${p.progress || 0} bomba imha`,
+  }));
+
+  const summary = isCoop
+    ? gs.sharedShield > 0
+      ? `Takım zaferi! Dalga ${gs.wave}'e ulaşıldı (Kalkan: ${gs.sharedShield}/${gs.maxShield})`
+      : `Takım kalkanı düştü! Dalga ${gs.wave}'e kadar direnildi.`
+    : `Bomba Savaşı (Versus) sona erdi!`;
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('game_over', {
+    mode: gs.type,
+    podium,
+    summary,
+    coopWave: isCoop ? gs.wave : undefined,
+    coopShield: isCoop ? gs.sharedShield : undefined,
+  });
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// GAME ENGINE 3: KOD KAHOOT
+// ============================================================================
+
+function startKahootGame(room) {
+  clearRoomTimers(room);
+  const questions = shuffle(filterByRoomDifficulty(KAHOOT_QUESTIONS, room, 6)).slice(0, 6);
+  resetPlayersForMatch(room);
+  room.status = 'playing';
+
+  room.gameState = {
+    type: 'kahoot',
+    questions,
+    currentIndex: -1,
+    phase: 'starting',
+    answers: new Map(),
+    questionStartedAt: 0,
+    timeLeft: 15,
+  };
+
+  pushChat(room, {
+    senderName: 'Sunucu',
+    senderAvatar: '⚡',
+    text: `Kod Kahoot başladı! ${questions.length} hızlı soru geliyor, hazır ol!`,
+    isSystem: true,
+  });
+
+  emitRoomUpdate(room);
+  nextKahootQuestion(room);
+}
+
+function nextKahootQuestion(room) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'kahoot' || room.status !== 'playing') return;
+
+  clearRoomTimers(room);
+  gs.currentIndex += 1;
+
+  if (gs.currentIndex >= gs.questions.length) {
+    finishKahootGame(room);
+    return;
+  }
+
+  const q = gs.questions[gs.currentIndex];
+  const timeLimit = q.timeLimit || 15;
+  gs.phase = 'question';
+  gs.answers = new Map();
+  gs.questionStartedAt = Date.now();
+  gs.timeLeft = timeLimit;
+
+  io.to(room.code).emit('kahoot_question', {
+    index: gs.currentIndex,
+    total: gs.questions.length,
+    category: q.category,
+    question: q.question,
+    code: q.code,
+    options: q.options,
+    timeLimit,
+    startedAt: gs.questionStartedAt,
+  });
+
+  // Countdown
+  addRoomInterval(
+    room,
+    () => {
+      if (!room.gameState || room.gameState.phase !== 'question') return;
+      room.gameState.timeLeft = Math.max(0, room.gameState.timeLeft - 1);
+      io.to(room.code).emit('game_tick', { timeLeft: room.gameState.timeLeft });
+      if (room.gameState.timeLeft <= 0) {
+        revealKahootQuestion(room);
+      }
+    },
+    1000
+  );
+
+  // Schedule AI bot answers
+  for (const bot of room.players.filter((p) => p.isBot)) {
+    const skill = bot.skill || 0.78;
+    const delayMs = Math.round(1800 + Math.random() * 8800);
+    addRoomTimeout(
+      room,
+      () => {
+        if (!room.gameState || room.gameState.phase !== 'question') return;
+        const isRight = Math.random() < skill;
+        let choice = q.correctIndex;
+        if (!isRight) {
+          const wrongs = [0, 1, 2, 3].filter((i) => i !== q.correctIndex);
+          choice = wrongs[Math.floor(Math.random() * wrongs.length)];
+        }
+        recordKahootAnswer(room, bot.id, choice);
+      },
+      delayMs
+    );
+  }
+}
+
+function recordKahootAnswer(room, playerId, optionIndex) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'kahoot' || gs.phase !== 'question') return;
+  if (gs.answers.has(playerId)) return;
+
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) return;
+
+  const idx = Number(optionIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx > 3) return;
+
+  const q = gs.questions[gs.currentIndex];
+  const elapsedMs = Math.max(0, Date.now() - gs.questionStartedAt);
+  const timeLimitMs = (q.timeLimit || 15) * 1000;
+  const correct = idx === q.correctIndex;
+
+  let delta = 0;
+  if (correct) {
+    player.streak = (player.streak || 0) + 1;
+    const speedScore = Math.round(500 + 500 * Math.max(0, 1 - elapsedMs / timeLimitMs));
+    const streakBonus = Math.min(300, (player.streak - 1) * 75);
+    delta = speedScore + streakBonus;
+    player.score = (player.score || 0) + delta;
+    player.progress = (player.progress || 0) + 1;
+  } else {
+    player.streak = 0;
+  }
+
+  gs.answers.set(playerId, {
+    optionIndex: idx,
+    correct,
+    delta,
+    elapsedMs,
+    streak: player.streak,
+    totalScore: player.score,
+  });
+
+  io.to(room.code).emit('kahoot_answered_count', {
+    answeredCount: gs.answers.size,
+    totalPlayers: room.players.length,
+    playerId,
+  });
+
+  if (gs.answers.size >= room.players.length) {
+    addRoomTimeout(room, () => revealKahootQuestion(room), 450);
+  }
+}
+
+function revealKahootQuestion(room) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'kahoot' || gs.phase !== 'question') return;
+
+  clearRoomTimers(room);
+  gs.phase = 'reveal';
+
+  const q = gs.questions[gs.currentIndex];
+  const optionCounts = [0, 0, 0, 0];
+  const playerResults = {};
+
+  for (const p of room.players) {
+    const ans = gs.answers.get(p.id);
+    if (ans) {
+      optionCounts[ans.optionIndex] += 1;
+      playerResults[p.id] = ans;
+    } else {
+      p.streak = 0;
+      playerResults[p.id] = {
+        optionIndex: -1,
+        correct: false,
+        delta: 0,
+        elapsedMs: (q.timeLimit || 15) * 1000,
+        streak: 0,
+        totalScore: p.score || 0,
+      };
+    }
+  }
+
+  const leaderboard = [...room.players]
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .map(serializePlayer);
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('kahoot_reveal', {
+    index: gs.currentIndex,
+    total: gs.questions.length,
+    correctIndex: q.correctIndex,
+    explanation: q.explanation,
+    optionCounts,
+    playerResults,
+    leaderboard,
+  });
+
+  addRoomTimeout(room, () => nextKahootQuestion(room), 4600);
+}
+
+function finishKahootGame(room) {
+  clearRoomTimers(room);
+  const totalQ = room.gameState?.questions?.length || 6;
+  const sorted = [...room.players].sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  room.status = 'finished';
+  room.gameState = null;
+
+  const podium = sorted.map((p, idx) => ({
+    ...serializePlayer(p),
+    rank: idx + 1,
+    metricLabel: `${p.progress || 0}/${totalQ} doğru`,
+  }));
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('game_over', {
+    mode: 'kahoot',
+    podium,
+    summary: `Kod Kahoot (${totalQ} soru) tamamlandı!`,
+  });
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// GAME ENGINE 4: BUG RÖLESİ / BAYRAK YARIŞI (5-STAGE ROCKET RELAY)
+// ============================================================================
+
+const RELAY_BOT_QUIPS = [
+  'Bug avlandı, roket tam gaz! 🚀',
+  'Bir noktalı virgül müydü o?! Neyse geçtik 😎',
+  'Roket irtifa kazanıyor, beni yakalayamazsınız! ⚡',
+  'Kod tertemiz, sonraki istasyona uçuyorum! 🛸',
+];
+
+function startRelayGame(room) {
+  clearRoomTimers(room);
+  const stages = shuffle(filterByRoomDifficulty(RELAY_STAGES, room, 4)).slice(0, 5);
+  const timeLimit = 150;
+
+  resetPlayersForMatch(room);
+  for (const p of room.players) {
+    p.totalTests = stages.length;
+    p.progress = 0; // 0..5 stages cleared (each = +20%)
+  }
+
+  room.status = 'playing';
+  room.gameState = {
+    type: 'relay',
+    stages,
+    startedAt: Date.now(),
+    timeLimit,
+    timeLeft: timeLimit,
+    finishCount: 0,
+  };
+
+  pushChat(room, {
+    senderName: 'Arena',
+    senderAvatar: '🚀',
+    text: `Bug Rölesi başladı! 5 hatalı kodu en hızlı düzelten roket zafere uçar! (${timeLimit} sn)`,
+    isSystem: true,
+  });
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('relay_start', {
+    stages,
+    timeLimit,
+    startedAt: room.gameState.startedAt,
+  });
+
+  // Countdown tick
+  addRoomInterval(
+    room,
+    () => {
+      if (!room.gameState || room.gameState.type !== 'relay') return;
+      room.gameState.timeLeft = Math.max(0, room.gameState.timeLeft - 1);
+      io.to(room.code).emit('game_tick', { timeLeft: room.gameState.timeLeft });
+      if (room.gameState.timeLeft <= 0) {
+        finishRelayGame(room);
+      }
+    },
+    1000
+  );
+
+  // Schedule realistic AI Bot stage clearing (every 10-22 seconds per stage)
+  for (const bot of room.players.filter((p) => p.isBot)) {
+    const skill = bot.skill || 0.78;
+    const scheduleNextBotStage = (stageIdx) => {
+      if (stageIdx >= stages.length) return;
+      const delaySec = Math.max(
+        10,
+        Math.min(22, 10 + (1 - skill) * 8 + Math.random() * 7.5)
+      );
+      addRoomTimeout(
+        room,
+        () => {
+          if (room.status !== 'playing' || room.gameState?.type !== 'relay') return;
+          if (bot.finished) return;
+          handleRelayStageCleared(room, bot.id, stageIdx);
+          if (stageIdx + 1 < stages.length && room.status === 'playing') {
+            scheduleNextBotStage(stageIdx + 1);
+          }
+        },
+        Math.round(delaySec * 1000)
+      );
+    };
+    scheduleNextBotStage(0);
+  }
+}
+
+function handleRelayStageCleared(room, playerId, stageIndex) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'relay' || room.status !== 'playing') return;
+
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player || player.finished) return;
+
+  const totalStages = gs.stages.length;
+  const idx = Number(stageIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= totalStages) return;
+
+  // Must match current stage (idempotent guard against double-submits)
+  if (idx !== (player.progress || 0)) return;
+
+  player.progress = idx + 1;
+  player.streak = (player.streak || 0) + 1;
+
+  const timeRatio = Math.max(0, Math.min(1, (gs.timeLeft || 0) / Math.max(1, gs.timeLimit)));
+  let gained = Math.round(180 + timeRatio * 120 + Math.min(80, (player.streak - 1) * 20));
+
+  if (player.progress >= totalStages) {
+    player.finished = true;
+    player.elapsedMs = Math.max(100, Date.now() - gs.startedAt);
+    gs.finishCount = (gs.finishCount || 0) + 1;
+    const finishBonus =
+      gs.finishCount === 1 ? 260 : gs.finishCount === 2 ? 150 : gs.finishCount === 3 ? 80 : 30;
+    gained += finishBonus;
+
+    pushChat(room, {
+      senderName: 'Arena',
+      senderAvatar: '🏁',
+      text: `${player.avatar} ${player.name} tüm 5 aşamayı ${(player.elapsedMs / 1000).toFixed(1)} sn'de temizleyip finişe uçtu!`,
+      isSystem: true,
+    });
+  } else if (player.isBot && Math.random() < 0.35) {
+    const quip = RELAY_BOT_QUIPS[Math.floor(Math.random() * RELAY_BOT_QUIPS.length)];
+    pushChat(room, {
+      senderName: player.name,
+      senderAvatar: player.avatar,
+      text: quip,
+    });
+  }
+
+  player.score = (player.score || 0) + gained;
+
+  io.to(room.code).emit('relay_progress', {
+    playerId: player.id,
+    playerName: player.name,
+    playerAvatar: player.avatar,
+    stageIndex: idx,
+    progress: player.progress,
+    totalStages,
+    pointsGained: gained,
+    finished: player.finished,
+  });
+
+  emitRoomUpdate(room);
+
+  if (room.players.length > 0 && room.players.every((p) => p.finished)) {
+    addRoomTimeout(room, () => finishRelayGame(room), 1100);
+  }
+}
+
+function finishRelayGame(room) {
+  if (room.status !== 'playing' || room.gameState?.type !== 'relay') return;
+  const totalStages = room.gameState.stages.length || 5;
+  clearRoomTimers(room);
+
+  const sorted = [...room.players].sort((a, b) => {
+    if (Boolean(a.finished) !== Boolean(b.finished)) return a.finished ? -1 : 1;
+    if ((b.progress || 0) !== (a.progress || 0)) return (b.progress || 0) - (a.progress || 0);
+    if (a.finished && b.finished) {
+      return (a.elapsedMs || 999999) - (b.elapsedMs || 999999);
+    }
+    return (b.score || 0) - (a.score || 0);
+  });
+
+  room.status = 'finished';
+  room.gameState = null;
+
+  const podium = sorted.map((p, idx) => ({
+    ...serializePlayer(p),
+    rank: idx + 1,
+    metricLabel: p.finished
+      ? `${totalStages}/${totalStages} · ${((p.elapsedMs || 0) / 1000).toFixed(1)} sn`
+      : `${p.progress || 0}/${totalStages} aşama (%${Math.round(((p.progress || 0) / totalStages) * 100)})`,
+  }));
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('game_over', {
+    mode: 'relay',
+    podium,
+    summary: `🚀 Bug Rölesi (${totalStages} aşama) tamamlandı!`,
+  });
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// GAME ENGINE 5: HIZLI DERLEYİCİ / ÇIKTI TAHMİN DÜELLOSU (OUTPUT BLITZ)
+// ============================================================================
+
+function normalizeBlitzAnswer(val) {
+  return String(val ?? '')
+    .replace(/\r\n/g, '\n')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+}
+
+function generateFunnyBotTypo(expectedOutput) {
+  const trimmed = String(expectedOutput ?? '').trim();
+  const num = Number(trimmed);
+  const jokes = ['SyntaxError', 'NaN', 'undefined', '42', 'HATA?', 'null'];
+  if (!Number.isNaN(num) && trimmed !== '' && !trimmed.includes(' ')) {
+    const variants = [
+      String(num + 1),
+      String(num - 1),
+      String(num * 2),
+      `${num}.5`,
+      jokes[Math.floor(Math.random() * jokes.length)],
+    ];
+    return variants[Math.floor(Math.random() * variants.length)];
+  }
+  const strVariants = [
+    trimmed.slice(0, Math.max(1, trimmed.length - 1)) + '?',
+    trimmed + '!',
+    jokes[Math.floor(Math.random() * jokes.length)],
+  ];
+  return strVariants[Math.floor(Math.random() * strVariants.length)];
+}
+
+function startOutputBlitzGame(room) {
+  clearRoomTimers(room);
+  const rounds = shuffle(filterByRoomDifficulty(OUTPUT_BLITZ_ROUNDS, room, 5)).slice(0, 6);
+  resetPlayersForMatch(room);
+  room.status = 'playing';
+
+  room.gameState = {
+    type: 'output-blitz',
+    rounds,
+    currentIndex: -1,
+    phase: 'starting',
+    answers: new Map(),
+    roundStartedAt: 0,
+    timeLeft: 15,
+  };
+
+  pushChat(room, {
+    senderName: 'Derleyici',
+    senderAvatar: '🧠',
+    text: `Hızlı Derleyici başladı! ${rounds.length} kod parçacığının çıktısını 15 saniyede tahmin et!`,
+    isSystem: true,
+  });
+
+  emitRoomUpdate(room);
+  nextBlitzRound(room);
+}
+
+function nextBlitzRound(room) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'output-blitz' || room.status !== 'playing') return;
+
+  clearRoomTimers(room);
+  gs.currentIndex += 1;
+
+  if (gs.currentIndex >= gs.rounds.length) {
+    finishBlitzGame(room);
+    return;
+  }
+
+  const r = gs.rounds[gs.currentIndex];
+  const timeLimit = r.timeLimit || 15;
+  gs.phase = 'round';
+  gs.answers = new Map();
+  gs.roundStartedAt = Date.now();
+  gs.timeLeft = timeLimit;
+
+  io.to(room.code).emit('blitz_round', {
+    index: gs.currentIndex,
+    total: gs.rounds.length,
+    id: r.id,
+    language: r.language,
+    title: r.title,
+    code: r.code,
+    timeLimit,
+    startedAt: gs.roundStartedAt,
+  });
+
+  // Countdown tick
+  addRoomInterval(
+    room,
+    () => {
+      if (!room.gameState || room.gameState.phase !== 'round') return;
+      room.gameState.timeLeft = Math.max(0, room.gameState.timeLeft - 1);
+      io.to(room.code).emit('game_tick', { timeLeft: room.gameState.timeLeft });
+      if (room.gameState.timeLeft <= 0) {
+        revealBlitzRound(room);
+      }
+    },
+    1000
+  );
+
+  // Schedule AI bot submissions (smart with occasional hilarious typos!)
+  for (const bot of room.players.filter((p) => p.isBot)) {
+    const skill = bot.skill || 0.78;
+    const delayMs = Math.round(2200 + Math.random() * 8800);
+    addRoomTimeout(
+      room,
+      () => {
+        if (!room.gameState || room.gameState.phase !== 'round') return;
+        const isRight = Math.random() < skill;
+        const botAnswer = isRight ? r.expectedOutput : generateFunnyBotTypo(r.expectedOutput);
+        recordBlitzAnswer(room, bot.id, botAnswer);
+      },
+      delayMs
+    );
+  }
+}
+
+function recordBlitzAnswer(room, playerId, rawAnswer) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'output-blitz' || gs.phase !== 'round') return;
+  if (gs.answers.has(playerId)) return;
+
+  const player = room.players.find((p) => p.id === playerId);
+  if (!player) return;
+
+  const answerText = typeof rawAnswer === 'string' ? rawAnswer.slice(0, 120) : String(rawAnswer ?? '').slice(0, 120);
+  const r = gs.rounds[gs.currentIndex];
+  const elapsedMs = Math.max(0, Date.now() - gs.roundStartedAt);
+  const timeLimitMs = (r.timeLimit || 15) * 1000;
+  const correct =
+    normalizeBlitzAnswer(answerText) === normalizeBlitzAnswer(r.expectedOutput);
+
+  let delta = 0;
+  if (correct) {
+    player.streak = (player.streak || 0) + 1;
+    const speedScore = Math.round(500 + 500 * Math.max(0, 1 - elapsedMs / timeLimitMs));
+    const streakBonus = Math.min(350, (player.streak - 1) * 80);
+    delta = speedScore + streakBonus;
+    player.score = (player.score || 0) + delta;
+    player.progress = (player.progress || 0) + 1;
+  } else {
+    player.streak = 0;
+  }
+
+  gs.answers.set(playerId, {
+    answer: answerText.trim(),
+    correct,
+    delta,
+    elapsedMs,
+    streak: player.streak,
+    totalScore: player.score,
+  });
+
+  io.to(room.code).emit('blitz_answered_count', {
+    answeredCount: gs.answers.size,
+    totalPlayers: room.players.length,
+    playerId,
+  });
+
+  if (gs.answers.size >= room.players.length) {
+    addRoomTimeout(room, () => revealBlitzRound(room), 450);
+  }
+}
+
+function revealBlitzRound(room) {
+  const gs = room.gameState;
+  if (!gs || gs.type !== 'output-blitz' || gs.phase !== 'round') return;
+
+  clearRoomTimers(room);
+  gs.phase = 'reveal';
+
+  const r = gs.rounds[gs.currentIndex];
+  const playerResults = {};
+
+  for (const p of room.players) {
+    const ans = gs.answers.get(p.id);
+    if (ans) {
+      playerResults[p.id] = ans;
+    } else {
+      p.streak = 0;
+      playerResults[p.id] = {
+        answer: '',
+        correct: false,
+        delta: 0,
+        elapsedMs: (r.timeLimit || 15) * 1000,
+        streak: 0,
+        totalScore: p.score || 0,
+      };
+    }
+  }
+
+  const leaderboard = [...room.players]
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .map(serializePlayer);
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('blitz_reveal', {
+    index: gs.currentIndex,
+    total: gs.rounds.length,
+    expectedOutput: r.expectedOutput,
+    explanation: r.explanation,
+    language: r.language,
+    playerResults,
+    leaderboard,
+  });
+
+  addRoomTimeout(room, () => nextBlitzRound(room), 4000);
+}
+
+function finishBlitzGame(room) {
+  clearRoomTimers(room);
+  const totalR = room.gameState?.rounds?.length || 6;
+  const sorted = [...room.players].sort((a, b) => (b.score || 0) - (a.score || 0));
+
+  room.status = 'finished';
+  room.gameState = null;
+
+  const podium = sorted.map((p, idx) => ({
+    ...serializePlayer(p),
+    rank: idx + 1,
+    metricLabel: `${p.progress || 0}/${totalR} doğru`,
+  }));
+
+  emitRoomUpdate(room);
+  io.to(room.code).emit('game_over', {
+    mode: 'output-blitz',
+    podium,
+    summary: `🧠 Hızlı Derleyici (${totalR} tur) tamamlandı!`,
+  });
+  broadcastOpenRooms();
+}
+
+// ============================================================================
+// SOCKET.IO CONNECTION HANDLERS
+// ============================================================================
+
+io.on('connection', (socket) => {
+  socket.emit('rooms_list', getOpenRoomsSummary());
+
+  socket.on('list_rooms', (cb) => {
+    const list = getOpenRoomsSummary();
+    socket.emit('rooms_list', list);
+    if (typeof cb === 'function') cb(list);
+  });
+
+  socket.on('create_room', (payload, cb) => {
+    try {
+      removePlayerFromRoom(socket);
+      const name = typeof payload?.name === 'string' && payload.name.trim()
+        ? payload.name.trim().slice(0, 24)
+        : 'Oyuncu';
+      const avatar = typeof payload?.avatar === 'string' && payload.avatar.trim()
+        ? payload.avatar.trim().slice(0, 8)
+        : '🦊';
+      const mode = VALID_MODES.has(payload?.mode) ? payload.mode : 'clash';
+      const clashSubMode = VALID_CLASH_SUBMODES.has(payload?.clashSubMode)
+        ? payload.clashSubMode
+        : 'fastest';
+      const difficulty = VALID_DIFFICULTIES.has(payload?.difficulty)
+        ? payload.difficulty
+        : 'baslangic';
+
+      const code = generateRoomCode();
+      const hostPlayer = {
+        id: socket.id,
+        name,
+        avatar,
+        isBot: false,
+        isHost: true,
+        ready: true,
+        score: 0,
+        streak: 0,
+        progress: 0,
+      };
+
+      const room = {
+        code,
+        hostId: socket.id,
+        mode,
+        clashSubMode,
+        difficulty,
+        status: 'lobby',
+        players: [hostPlayer],
+        chat: [],
+        timers: [],
+        gameState: null,
+        lastClashId: null,
+        createdAt: Date.now(),
+      };
+
+      rooms.set(code, room);
+      socketToRoom.set(socket.id, code);
+      socket.join(code);
+
+      pushChat(room, {
+        senderName: 'Sistem',
+        senderAvatar: '⚔️',
+        text: `${name} odayı oluşturdu! Oda kodu: ${code}`,
+        isSystem: true,
+      });
+
+      emitRoomUpdate(room);
+      broadcastOpenRooms();
+      if (typeof cb === 'function') cb({ ok: true, room: serializeRoom(room) });
+    } catch (err) {
+      console.error('create_room error:', err);
+      if (typeof cb === 'function') cb({ ok: false, error: 'Oda oluşturulamadı.' });
+    }
+  });
+
+  socket.on('join_room', (payload, cb) => {
+    try {
+      const code = typeof payload?.code === 'string' ? payload.code.trim().toUpperCase() : '';
+      const room = rooms.get(code);
+      if (!room) {
+        if (typeof cb === 'function') cb({ ok: false, error: `"${code}" kodlu oda bulunamadı.` });
+        return;
+      }
+      if (room.status === 'playing') {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Bu odada şu an maç devam ediyor.' });
+        return;
+      }
+      if (room.players.length >= MAX_PLAYERS) {
+        if (typeof cb === 'function') cb({ ok: false, error: 'Oda dolu (maksimum 8 oyuncu).' });
+        return;
+      }
+
+      removePlayerFromRoom(socket);
+
+      const name = typeof payload?.name === 'string' && payload.name.trim()
+        ? payload.name.trim().slice(0, 24)
+        : 'Oyuncu';
+      const avatar = typeof payload?.avatar === 'string' && payload.avatar.trim()
+        ? payload.avatar.trim().slice(0, 8)
+        : '🦊';
+
+      const player = {
+        id: socket.id,
+        name,
+        avatar,
+        isBot: false,
+        isHost: false,
+        ready: true,
+        score: 0,
+        streak: 0,
+        progress: 0,
+      };
+
+      room.players.push(player);
+      socketToRoom.set(socket.id, code);
+      socket.join(code);
+
+      pushChat(room, {
+        senderName: 'Sistem',
+        senderAvatar: '✨',
+        text: `${name} odaya katıldı!`,
+        isSystem: true,
+      });
+
+      emitRoomUpdate(room);
+      broadcastOpenRooms();
+      if (typeof cb === 'function') cb({ ok: true, room: serializeRoom(room) });
+    } catch (err) {
+      console.error('join_room error:', err);
+      if (typeof cb === 'function') cb({ ok: false, error: 'Odaya katılınamadı.' });
+    }
+  });
+
+  socket.on('leave_room', () => {
+    removePlayerFromRoom(socket);
+  });
+
+  socket.on('add_bot', () => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.hostId !== socket.id || room.status !== 'lobby') return;
+    if (room.players.length >= MAX_PLAYERS) return;
+
+    const usedNames = new Set(room.players.map((p) => p.name));
+    const candidate = BOT_POOL.find((b) => !usedNames.has(b.name)) || {
+      name: `KodBot_${room.players.length + 1}`,
+      avatar: '🤖',
+      skill: 0.76,
+    };
+
+    const bot = {
+      id: nextUid('bot'),
+      name: candidate.name,
+      avatar: candidate.avatar,
+      skill: candidate.skill,
+      isBot: true,
+      isHost: false,
+      ready: true,
+      score: 0,
+      streak: 0,
+      progress: 0,
+    };
+
+    room.players.push(bot);
+    pushChat(room, {
+      senderName: bot.name,
+      senderAvatar: bot.avatar,
+      text: 'Selam kulüp! Kapışmaya hazırım! ⚡',
+    });
+    emitRoomUpdate(room);
+    broadcastOpenRooms();
+  });
+
+  socket.on('remove_bot', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.hostId !== socket.id || room.status !== 'lobby') return;
+    const botId = payload?.botId;
+    const before = room.players.length;
+    room.players = room.players.filter((p) => !(p.id === botId && p.isBot));
+    if (room.players.length !== before) {
+      emitRoomUpdate(room);
+      broadcastOpenRooms();
+    }
+  });
+
+  socket.on('update_settings', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.hostId !== socket.id || room.status !== 'lobby') return;
+
+    if (VALID_MODES.has(payload?.mode)) {
+      room.mode = payload.mode;
+    }
+    if (VALID_CLASH_SUBMODES.has(payload?.clashSubMode)) {
+      room.clashSubMode = payload.clashSubMode;
+    }
+    if (VALID_DIFFICULTIES.has(payload?.difficulty)) {
+      room.difficulty = payload.difficulty;
+    }
+
+    emitRoomUpdate(room);
+    broadcastOpenRooms();
+  });
+
+  socket.on('chat_message', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room) return;
+    const player = room.players.find((p) => p.id === socket.id);
+    if (!player) return;
+
+    const text = typeof payload?.text === 'string' ? payload.text.trim().slice(0, 180) : '';
+    if (!text) return;
+
+    pushChat(room, {
+      senderName: player.name,
+      senderAvatar: player.avatar,
+      text,
+    });
+  });
+
+  socket.on('start_game', () => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.hostId !== socket.id) return;
+    if (room.status === 'playing') return;
+
+    if (room.mode === 'clash') {
+      startClashGame(room);
+    } else if (room.mode === 'bomb-versus' || room.mode === 'bomb-coop') {
+      startBombGame(room);
+    } else if (room.mode === 'kahoot') {
+      startKahootGame(room);
+    } else if (room.mode === 'relay') {
+      startRelayGame(room);
+    } else if (room.mode === 'output-blitz') {
+      startOutputBlitzGame(room);
+    }
+    broadcastOpenRooms();
+  });
+
+  socket.on('return_lobby', () => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.hostId !== socket.id) return;
+
+    clearRoomTimers(room);
+    room.status = 'lobby';
+    room.gameState = null;
+    resetPlayersForMatch(room);
+    emitRoomUpdate(room);
+    broadcastOpenRooms();
+  });
+
+  // Clash of Code progress
+  socket.on('clash_progress', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing' || room.gameState?.type !== 'clash') return;
+
+    const player = room.players.find((p) => p.id === socket.id);
+    if (!player) return;
+
+    const passed = Math.max(0, Number(payload?.passed) || 0);
+    const total = Math.max(1, Number(payload?.total) || player.totalTests || 1);
+    const finished = Boolean(payload?.finished);
+    const codeLength = Math.max(0, Number(payload?.codeLength) || 0);
+    const elapsedMs = Math.max(0, Number(payload?.elapsedMs) || Date.now() - room.gameState.startedAt);
+
+    player.totalTests = total;
+    player.progress = Math.max(player.progress || 0, Math.min(passed, total));
+
+    if (finished) {
+      const isFirstFinish = !player.finished;
+      const improvedGolf =
+        room.clashSubMode === 'shortest' &&
+        player.finished &&
+        codeLength > 0 &&
+        codeLength < (player.codeLength || Infinity);
+
+      if (isFirstFinish) {
+        player.finished = true;
+        player.progress = total;
+        player.elapsedMs = elapsedMs;
+        player.codeLength = codeLength;
+        player.score = computeClashScore(
+          room.clashSubMode,
+          player.elapsedMs,
+          player.codeLength,
+          room.gameState.timeLimit
+        );
+        pushChat(room, {
+          senderName: 'Arena',
+          senderAvatar: '🏁',
+          text: `${player.name} tüm testleri ${(player.elapsedMs / 1000).toFixed(1)} sn'de geçti!`,
+          isSystem: true,
+        });
+      } else if (improvedGolf) {
+        player.codeLength = codeLength;
+        player.score = computeClashScore(
+          room.clashSubMode,
+          player.elapsedMs,
+          player.codeLength,
+          room.gameState.timeLimit
+        );
+        pushChat(room, {
+          senderName: 'Arena',
+          senderAvatar: '✂️',
+          text: `${player.name} kodunu ${codeLength} karaktere indirdi!`,
+          isSystem: true,
+        });
+      }
+    }
+
+    emitRoomUpdate(room);
+    if (room.clashSubMode !== 'shortest') {
+      checkAllClashFinished(room);
+    } else if (room.players.every((p) => p.finished)) {
+      // In shortest mode, give a short 10s final polish window if > 15s left
+      if (room.gameState.timeLeft > 12) {
+        room.gameState.timeLeft = 12;
+        pushChat(room, {
+          senderName: 'Arena',
+          senderAvatar: '⏱️',
+          text: 'Herkes bitirdi! Kodu kısaltmak için son 12 saniye!',
+          isSystem: true,
+        });
+      }
+    }
+  });
+
+  // Bomb Battle events
+  socket.on('bomb_defused', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing') return;
+    if (typeof payload?.bombUid === 'string') {
+      handleBombDefused(room, socket.id, payload.bombUid);
+    }
+  });
+
+  socket.on('bomb_hit', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing') return;
+    if (typeof payload?.bombUid === 'string') {
+      handleBombExplosion(room, socket.id, payload.bombUid);
+      emitBombState(room);
+    }
+  });
+
+  // Kod Kahoot events
+  socket.on('kahoot_answer', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing') return;
+    recordKahootAnswer(room, socket.id, payload?.optionIndex);
+  });
+
+  // Bug Rölesi events
+  socket.on('relay_stage_cleared', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing' || room.gameState?.type !== 'relay') return;
+    handleRelayStageCleared(room, socket.id, payload?.stageIndex);
+  });
+
+  // Hızlı Derleyici (Output Blitz) events
+  socket.on('blitz_answer', (payload) => {
+    const code = socketToRoom.get(socket.id);
+    const room = code ? rooms.get(code) : null;
+    if (!room || room.status !== 'playing' || room.gameState?.type !== 'output-blitz') return;
+    recordBlitzAnswer(room, socket.id, payload?.answer);
+  });
+
+  socket.on('disconnect', () => {
+    removePlayerFromRoom(socket);
+  });
+});
+
+// ============================================================================
+// PRODUCTION STATIC SERVING (if dist/ exists)
+// ============================================================================
+
+const distDir = path.resolve(__dirname, '..', 'dist');
+if (fs.existsSync(distDir)) {
+  app.use(express.static(distDir));
+  app.get('*', (req, res, next) => {
+    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
+      return next();
+    }
+    return res.sendFile(path.join(distDir, 'index.html'));
+  });
+}
+
+server.on('error', (err) => {
+  if (err && err.code === 'EADDRINUSE') {
+    console.error(`\n[HATA] Port ${PORT} baska bir islem tarafindan kullaniliyor (EADDRINUSE).`);
+    console.error(`Cozum: Eski acik terminali kapatin, KODARENA.exe kullanin veya "PORT=3002 npm start" ile farkli portta baslatin.\n`);
+    process.exit(1);
+  }
+  console.error('\n[SUNUCU HATASI]', err?.message || err);
+  process.exit(1);
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const urls = getLanUrls();
+  console.log(`\n⚔️  KODARENA Çok Oyunculu Sunucusu hazır: http://localhost:${PORT}`);
+  if (urls.length) {
+    console.log(`📡 Kulüp LAN Adresleri: ${urls.join('  |  ')}\n`);
+  }
+});
