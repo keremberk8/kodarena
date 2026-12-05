@@ -6,6 +6,7 @@ import { Navbar } from './components/Navbar';
 import { HomeHub } from './components/HomeHub';
 import { MascotCompanion } from './components/MascotCompanion';
 import { PageHeaderBar } from './components/PageHeaderBar';
+import { AiSettingsModal } from './components/AiSettingsModal';
 import { AcademyView } from './features/academy/AcademyView';
 import { PracticeView } from './features/practice/PracticeView';
 import { GamesHub } from './features/games/GamesHub';
@@ -19,10 +20,13 @@ import { MultiplayerArena } from './features/multiplayer/MultiplayerArena';
 import { SandboxView } from './features/sandbox/SandboxView';
 import { WinFormsStudio } from './features/winforms/WinFormsStudio';
 import { ArduinoStudio } from './features/arduino/ArduinoStudio';
+import { GitHubStudioView } from './features/github/GitHubStudioView';
+import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>('home');
-  const [routeHistory, setRouteHistory] = useState<AppRoute[]>([]);
+  const [, setRouteHistory] = useState<AppRoute[]>([]);
+  const [showAiSettings, setShowAiSettings] = useState(false);
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const loaded = loadProfile();
     sound.setEnabled(loaded.soundEnabled);
@@ -32,6 +36,12 @@ export function App() {
   useEffect(() => {
     saveProfile(profile);
   }, [profile]);
+
+  useEffect(() => {
+    const handler = () => setShowAiSettings(true);
+    window.addEventListener('kodarena:open-ai-settings', handler);
+    return () => window.removeEventListener('kodarena:open-ai-settings', handler);
+  }, []);
 
   const handleUpdateProfile = (updater: (p: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -64,12 +74,13 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B101B] text-slate-100">
+    <div className="min-h-screen flex flex-col bg-[#09090B] text-zinc-100">
       <Navbar
         route={route}
         onNavigate={handleNavigate}
         profile={profile}
         onUpdateProfile={handleUpdateProfile}
+        onOpenAiSettings={() => setShowAiSettings(true)}
       />
 
       <main className="flex-1">
@@ -78,6 +89,7 @@ export function App() {
             profile={profile}
             onNavigate={handleNavigate}
             onUpdateProfile={handleUpdateProfile}
+            onOpenAiSettings={() => setShowAiSettings(true)}
           />
         )}
 
@@ -119,6 +131,24 @@ export function App() {
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
             onBack={handleBack}
+          />
+        )}
+
+        {route === 'github' && (
+          <GitHubStudioView
+            profile={profile}
+            onUpdateProfile={handleUpdateProfile}
+            onBack={handleBack}
+            onOpenAiSettings={() => setShowAiSettings(true)}
+          />
+        )}
+
+        {route === 'advisor' && (
+          <ProjectAdvisorView
+            profile={profile}
+            onNavigate={handleNavigate}
+            onBack={handleBack}
+            onOpenAiSettings={() => setShowAiSettings(true)}
           />
         )}
 
@@ -194,7 +224,9 @@ export function App() {
         )}
       </main>
 
-      {/* Global Interactive Kod Hoca Mascot & OpenRouter AI Mentor */}
+      <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
+
+      {/* Global Interactive Kod Hoca Mascot & AI Mentor */}
       <MascotCompanion
         route={route}
         profile={profile}

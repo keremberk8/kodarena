@@ -7,6 +7,7 @@ import {
 } from '../../types';
 import { CodeEditor } from '../../components/CodeEditor';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
+import { AnimatedMascot } from '../../components/AnimatedMascot';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
@@ -692,7 +693,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
       const rankMeta = DIFFICULTY_META[rank];
       emitMascotEvent({
-        mood: 'celebrate',
+        mood: weightedPercent >= 40 ? 'celebrate' : 'oops',
         message: `Tebrikler ${profile.name}! Kulüp Seviye Karnen hazır: ${rankMeta.emoji} ${rankMeta.label} (%${weightedPercent})! +${xpEarned} XP kazandın! 📜`,
         contextTopic: 'Seviye Tespit Sınavı',
       });
@@ -1982,12 +1983,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-lg space-y-6">
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="relative shrink-0">
-                  <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-violet-500/20 to-indigo-500/10 border border-violet-400/40 p-2 flex items-center justify-center shadow-xl">
-                    <img
-                      src="/mascot/teacher.png"
-                      alt="Kod Hoca Öğretmen"
-                      className="w-full h-full object-contain animate-mascot-breathe"
-                    />
+                  <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-zinc-900 border border-zinc-800 p-2 flex items-center justify-center">
+                    <AnimatedMascot outfit="teacher" mood="wave" size="lg" />
                   </div>
                   <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-black shadow-lg whitespace-nowrap">
                     Kod Hoca · Sınav Gözetmeni

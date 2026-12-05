@@ -1,6 +1,7 @@
 import { CodeLanguage, SkillLevel } from '../types';
+import { loadUserAiSettings, UserAiSettings } from './aiSettings';
 
-export type AiAssistMode = 'chat' | 'explain' | 'review' | 'hint' | 'generate';
+export type AiAssistMode = 'chat' | 'explain' | 'review' | 'hint' | 'generate' | 'advisor' | 'github';
 
 export interface AiChatTurn {
   role: 'user' | 'assistant';
@@ -55,11 +56,26 @@ export async function fetchAiStatus(): Promise<AiStatusResponse> {
   }
 }
 
-export async function askKodHocaAI(payload: AiChatRequest): Promise<AiChatResponse> {
+export async function askKodHocaAI(
+  payload: AiChatRequest,
+  overrideSettings?: UserAiSettings
+): Promise<AiChatResponse> {
   try {
+    const settings = overrideSettings ?? loadUserAiSettings();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (settings.provider !== 'server' && settings.apiKey.trim()) {
+      headers['X-User-Api-Key'] = settings.apiKey.trim();
+      headers['X-User-Ai-Provider'] = settings.provider;
+      headers['X-User-Ai-Model'] = settings.model.trim();
+    } else if (settings.model.trim()) {
+      headers['X-User-Ai-Model'] = settings.model.trim();
+    }
+
     const resp = await fetch('/api/ai/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
     });
     const data = await resp.json().catch(() => null);
@@ -70,6 +86,16 @@ export async function askKodHocaAI(payload: AiChatRequest): Promise<AiChatRespon
   } catch {
     return { ok: false, fallback: true, error: 'Sunucuya bağlanılamadı.' };
   }
+}
+
+export async function testUserAiConnection(settings: UserAiSettings): Promise<AiChatResponse> {
+  return askKodHocaAI(
+    {
+      messages: [{ role: 'user', content: 'Sadece "Hazırım" yaz.' }],
+      context: { mode: 'chat', skillLevel: 'baslangic' },
+    },
+    settings
+  );
 }
 
 /**

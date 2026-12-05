@@ -3,9 +3,11 @@ import {
   Check,
   Copy,
   Dices,
+  KeyRound,
   Lightbulb,
   MessageCircleQuestion,
   Minimize2,
+  PlaySquare,
   Send,
   Shirt,
   Sparkles,
@@ -16,6 +18,8 @@ import { AppRoute, CodeLanguage, LANGUAGES, MascotMood, MascotOutfit, PlayerProf
 import { awardXp, BADGE_CATALOG } from '../utils/storage';
 import { sound } from '../utils/sound';
 import { AnimatedMascot } from './AnimatedMascot';
+import { MascotAnimState, MascotAnimator } from './MascotAnimator';
+import { hasUserApiKey } from '../utils/aiSettings';
 import {
   AiAssistMode,
   AiChatTurn,
@@ -164,20 +168,6 @@ const SyntaxCodeBlock: React.FC<{ code: string; lang: CodeLanguage }> = ({ code,
   );
 };
 
-function getAnimationClass(mood: MascotMood): string {
-  switch (mood) {
-    case 'wave':
-      return 'animate-mascot-wave';
-    case 'celebrate':
-    case 'happy':
-      return 'animate-mascot-jump';
-    case 'oops':
-      return 'animate-mascot-oops';
-    default:
-      return 'animate-mascot-breathe';
-  }
-}
-
 function getAuraClass(mood: MascotMood): string {
   switch (mood) {
     case 'celebrate':
@@ -207,7 +197,13 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   const [bubbleHovered, setBubbleHovered] = useState<boolean>(false);
   const [minimized, setMinimized] = useState<boolean>(false);
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
-  const [drawerTab, setDrawerTab] = useState<'chat' | 'wardrobe'>('chat');
+  const [drawerTab, setDrawerTab] = useState<'chat' | 'wardrobe' | 'studio'>('chat');
+  const [studioState, setStudioState] = useState<MascotAnimState>('idle');
+  const [studioSrc, setStudioSrc] = useState<string>('/mascot/casual.png');
+  const [studioMsg, setStudioMsg] = useState<string>(
+    'Selam! Ben Duolingo fiziğiyle çalışan yeni MascotAnimator motoruyum!'
+  );
+  const [hasByok, setHasByok] = useState<boolean>(() => hasUserApiKey());
   const [wardrobeReaction, setWardrobeReaction] = useState<string>(
     OUTFIT_REACTIONS[profile.mascotOutfit] ?? OUTFIT_REACTIONS.auto
   );
@@ -274,14 +270,19 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
     };
   }, [bubbleHovered, showBubble]);
 
-  // Cleanup all timers on unmount + probe OpenRouter AI availability
+  // Cleanup all timers on unmount + probe OpenRouter AI availability & BYOK settings
   useEffect(() => {
     let active = true;
     fetchAiStatus().then((st) => {
       if (active) setAiConfigured(st.configured);
     });
+    const onSettingsChanged = () => {
+      setHasByok(hasUserApiKey());
+    };
+    window.addEventListener('kodarena:ai-settings-changed', onSettingsChanged);
     return () => {
       active = false;
+      window.removeEventListener('kodarena:ai-settings-changed', onSettingsChanged);
       if (moodTimerRef.current) window.clearTimeout(moodTimerRef.current);
       if (bubbleTimerRef.current) window.clearTimeout(bubbleTimerRef.current);
       if (tempOutfitTimerRef.current) window.clearTimeout(tempOutfitTimerRef.current);
@@ -459,7 +460,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         },
       ]);
 
-      triggerMood(isFirstQuestion || usedAi ? 'happy' : 'idle', 1800);
+      triggerMood(isFirstQuestion || usedAi ? 'wave' : 'idle', 2400);
     },
     [isThinking, triggerMood]
   );
@@ -526,7 +527,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
 
   const langMeta = LANGUAGES[profile.preferredLanguage];
 
-  const handleOpenDrawer = (tab: 'chat' | 'wardrobe') => {
+  const handleOpenDrawer = (tab: 'chat' | 'wardrobe' | 'studio') => {
     sound.click();
     setMinimized(false);
     setUnreadPulse(false);
@@ -581,22 +582,32 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   // ============================================================================
   if (drawerOpen) {
     const curiousBadge = BADGE_CATALOG.curious_mind;
+    const isAiReady = hasByok || aiConfigured;
     return (
-      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[440px] h-[min(84vh,660px)] flex flex-col rounded-2xl bg-[#111827] border border-slate-700/80 shadow-2xl overflow-hidden animate-pop">
+      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[440px] h-[min(84vh,660px)] flex flex-col rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden animate-pop">
         {/* Header */}
-        <div className="relative px-4 py-3 bg-[#0f172a] border-b border-slate-800">
+        <div className="relative px-4 py-3 bg-zinc-900 border-b border-zinc-800">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative shrink-0 w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden">
-                <img
-                  key={`hdr-${animNonce}-${spriteUrl}`}
-                  src={spriteUrl}
-                  alt="Kod Hoca"
-                  className={`w-11 h-11 object-contain ${getAnimationClass(mood)}`}
+              <div className="relative shrink-0 w-12 h-12 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center overflow-hidden">
+                <MascotAnimator
+                  characterSrc={spriteUrl}
+                  state={
+                    isThinking
+                      ? 'thinking'
+                      : mood === 'celebrate' || mood === 'happy'
+                      ? 'success'
+                      : mood === 'oops'
+                      ? 'error'
+                      : 'idle'
+                  }
+                  size="sm"
+                  showBubble={false}
+                  className="scale-[0.58]"
                 />
                 <span
-                  className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900 ${
-                    aiConfigured ? 'bg-emerald-400' : 'bg-amber-400'
+                  className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-zinc-950 ${
+                    isAiReady ? 'bg-emerald-400' : 'bg-amber-400'
                   }`}
                 />
               </div>
@@ -607,20 +618,15 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                   </h3>
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${
-                      aiConfigured
+                      isAiReady
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                        : 'bg-slate-800 text-slate-300 border-slate-700'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-700'
                     }`}
-                    title={
-                      aiConfigured
-                        ? 'OpenRouter Yapay Zeka aktif'
-                        : '.env dosyasına OpenRouter API key ekleyince AI tam güç çalışır'
-                    }
                   >
-                    {aiConfigured ? 'AI Aktif' : 'Yerel Mod'}
+                    {hasByok ? 'Kendi AI Anahtarın' : isAiReady ? 'AI Aktif' : 'Yerel Mod'}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 truncate">
+                <p className="text-[11px] text-zinc-400 truncate">
                   {profile.mascotOutfit === 'auto'
                     ? `Otomatik · ${resolvedOutfitMeta.label}`
                     : resolvedOutfitMeta.label}
@@ -631,17 +637,29 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
+                onClick={() => {
+                  sound.click();
+                  window.dispatchEvent(new CustomEvent('kodarena:open-ai-settings'));
+                }}
+                title="API Anahtarı & Model Seç"
+                className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition cursor-pointer"
+                aria-label="AI Ayarları"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={handleCycleLanguage}
                 title="Örnek kod dilini değiştir"
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold transition-transform active:scale-95 cursor-pointer ${langMeta.badgeClass}`}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-xs font-semibold transition-transform active:scale-95 cursor-pointer ${langMeta.badgeClass}`}
               >
                 <span>{langMeta.icon}</span>
-                <span>{langMeta.name}</span>
+                <span>{langMeta.short}</span>
               </button>
               <button
                 type="button"
                 onClick={handleCloseDrawer}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
                 aria-label="Mentor penceresini kapat"
               >
                 <X className="w-4 h-4" />
@@ -650,21 +668,21 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           </div>
 
           {/* Drawer Tabs */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950/70 border border-slate-800/90">
+          <div className="mt-3 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
             <button
               type="button"
               onClick={() => {
                 sound.click();
                 setDrawerTab('chat');
               }}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'chat'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/60'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  ? 'bg-white text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
               }`}
             >
               <MessageCircleQuestion className="w-3.5 h-3.5" />
-              <span>Bu Neden Böyle?</span>
+              <span>Sohbet</span>
             </button>
             <button
               type="button"
@@ -672,14 +690,29 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                 sound.click();
                 setDrawerTab('wardrobe');
               }}
-              className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'wardrobe'
-                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/60'
-                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+                  ? 'bg-white text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
               }`}
             >
               <Shirt className="w-3.5 h-3.5" />
-              <span>👔 Gardırop (9)</span>
+              <span>Gardırop</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setDrawerTab('studio');
+              }}
+              className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                drawerTab === 'studio'
+                  ? 'bg-white text-zinc-950'
+                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+              }`}
+            >
+              <PlaySquare className="w-3.5 h-3.5" />
+              <span>Stüdyo</span>
             </button>
           </div>
         </div>
@@ -999,6 +1032,103 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             </div>
           </div>
         )}
+        {/* TAB 3: MascotAnimator Interactive Test Studio */}
+        {drawerTab === 'studio' && (
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 pt-20 flex flex-col items-center justify-end min-h-[250px]">
+              <MascotAnimator
+                characterSrc={studioSrc}
+                state={studioState}
+                message={studioState === 'talking' || studioState === 'error' ? studioMsg : undefined}
+                size="lg"
+                onClick={() => sound.click()}
+                title="Jöle zıplama testi için maskota tıkla!"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                5 Animasyon Durumu (Tek Tıkla Test Et)
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { id: 'idle', label: 'Idle' },
+                    { id: 'thinking', label: 'Think' },
+                    { id: 'success', label: 'Success' },
+                    { id: 'error', label: 'Error' },
+                    { id: 'talking', label: 'Talk' },
+                  ] as { id: MascotAnimState; label: string }[]
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setStudioState(st.id);
+                      if (st.id === 'success') sound.correct();
+                      if (st.id === 'error') sound.wrong();
+                    }}
+                    className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      studioState === st.id
+                        ? 'bg-white text-zinc-950 border-white'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Karakter Görseli (`characterSrc`)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {MASCOT_OUTFITS.slice(0, 6).map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setStudioSrc(o.src);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                      studioSrc === o.src
+                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={studioSrc}
+                onChange={(e) => setStudioSrc(e.target.value)}
+                placeholder="/mascot/yeni-karakter.png"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-mono text-zinc-200 focus:border-zinc-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Konuşma Balonu Metni (Daktilo Efekti)
+              </div>
+              <input
+                type="text"
+                value={studioMsg}
+                onChange={(e) => setStudioMsg(e.target.value)}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
+              />
+              <p className="text-[11px] text-zinc-500">
+                İpucu: Karakterin üzerine gelince büyür, tıklayınca jöle gibi yaylanır!
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1039,6 +1169,103 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         >
           Göster
         </button>
+        {/* TAB 3: MascotAnimator Interactive Test Studio */}
+        {drawerTab === 'studio' && (
+          <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
+            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 pt-20 flex flex-col items-center justify-end min-h-[250px]">
+              <MascotAnimator
+                characterSrc={studioSrc}
+                state={studioState}
+                message={studioState === 'talking' || studioState === 'error' ? studioMsg : undefined}
+                size="lg"
+                onClick={() => sound.click()}
+                title="Jöle zıplama testi için maskota tıkla!"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                5 Animasyon Durumu (Tek Tıkla Test Et)
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {(
+                  [
+                    { id: 'idle', label: 'Idle' },
+                    { id: 'thinking', label: 'Think' },
+                    { id: 'success', label: 'Success' },
+                    { id: 'error', label: 'Error' },
+                    { id: 'talking', label: 'Talk' },
+                  ] as { id: MascotAnimState; label: string }[]
+                ).map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setStudioState(st.id);
+                      if (st.id === 'success') sound.correct();
+                      if (st.id === 'error') sound.wrong();
+                    }}
+                    className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                      studioState === st.id
+                        ? 'bg-white text-zinc-950 border-white'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
+                  >
+                    {st.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Karakter Görseli (`characterSrc`)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {MASCOT_OUTFITS.slice(0, 6).map((o) => (
+                  <button
+                    key={o.id}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setStudioSrc(o.src);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
+                      studioSrc === o.src
+                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
+                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                    }`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+              </div>
+              <input
+                type="text"
+                value={studioSrc}
+                onChange={(e) => setStudioSrc(e.target.value)}
+                placeholder="/mascot/yeni-karakter.png"
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-mono text-zinc-200 focus:border-zinc-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                Konuşma Balonu Metni (Daktilo Efekti)
+              </div>
+              <input
+                type="text"
+                value={studioMsg}
+                onChange={(e) => setStudioMsg(e.target.value)}
+                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
+              />
+              <p className="text-[11px] text-zinc-500">
+                İpucu: Karakterin üzerine gelince büyür, tıklayınca jöle gibi yaylanır!
+              </p>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -1111,7 +1338,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           <button
             type="button"
             onClick={() => handleOpenDrawer('chat')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold shadow-lg shadow-indigo-950/70 border border-indigo-300/30 transition-all cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold shadow-lg border border-zinc-200 transition-all cursor-pointer active:scale-95"
           >
             <span>💬 Hoca'ya Sor</span>
           </button>
@@ -1119,8 +1346,16 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           <div className="flex items-center gap-1">
             <button
               type="button"
+              onClick={() => handleOpenDrawer('studio')}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[11px] font-semibold border border-zinc-800 shadow-md transition-all cursor-pointer active:scale-95"
+              title="Animasyon Stüdyosu (5 Durum Testi)"
+            >
+              <span>🎬 Test</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleOpenDrawer('wardrobe')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700/90 hover:border-indigo-400/50 shadow-md transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[11px] font-semibold border border-zinc-800 shadow-md transition-all cursor-pointer active:scale-95"
               title="Kod Hoca'nın kostümünü değiştir"
             >
               <span>👔 Kostüm</span>

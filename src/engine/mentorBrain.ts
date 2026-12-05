@@ -248,6 +248,14 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
     'Bozmaktan korkma! Sandbox bunun için var: Deneme-yanılma en güçlü öğretmendir.',
     'Kaplumbağaya bir `for` döngüsü ve 144 derece dönüş ver, bakalım nasıl bir yıldız çizecek! ⭐',
   ],
+  github: [
+    'GitHub Stüdyosu açıldı! Kullanıcı adını yazıp repolarını getir ya da bir proje linki yapıştır.',
+    'Karmaşık görünen bir repoyu dosya dosya birlikte inceleyip sade Türkçe ile çözelim.',
+  ],
+  advisor: [
+    'Hangi konuda pratik yapmak istersin? Arduino, C# veya Python ödevini adım adım hazırlayalım!',
+    'Konu boş bıraksan bile seviyene göre tam sana uygun bir kulüp projesi seçerim.',
+  ],
 };
 
 const LANGUAGE_QUIPS: Record<CodeLanguage, string[]> = {

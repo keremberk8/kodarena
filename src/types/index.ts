@@ -48,7 +48,9 @@ export type AppRoute =
   | 'game-factory'
   | 'game-tower'
   | 'multiplayer'
-  | 'sandbox';
+  | 'sandbox'
+  | 'github'
+  | 'advisor';
 
 export type MascotOutfit =
   | 'auto'
@@ -222,6 +224,7 @@ export interface PlayerProfile {
   dailyXp: number;
   dailyGoal: number;
   savedSnippets: SavedSnippet[];
+  githubUsername?: string;
 }
 
 export interface RankInfo {

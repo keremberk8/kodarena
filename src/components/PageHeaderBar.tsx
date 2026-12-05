@@ -15,7 +15,7 @@ interface PageHeaderBarProps {
 }
 
 /**
- * Her sayfada tek tip, temiz ust navigasyon & geri donus cubugu.
+ * Her sayfada sade, siyah-beyaz uyumlu üst navigasyon & geri dönüş çubuğu.
  */
 export const PageHeaderBar: React.FC<PageHeaderBarProps> = ({
   title,
@@ -28,7 +28,7 @@ export const PageHeaderBar: React.FC<PageHeaderBarProps> = ({
   rightSlot,
 }) => {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] px-4 py-3">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-zinc-800 bg-zinc-950 px-4 py-3">
       <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
@@ -36,15 +36,15 @@ export const PageHeaderBar: React.FC<PageHeaderBarProps> = ({
             sound.click();
             onBack();
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>{backLabel}</span>
         </button>
 
         <div className="min-w-0">
-          <h1 className="text-base sm:text-lg font-bold text-slate-100 truncate">{title}</h1>
-          {subtitle && <p className="text-xs text-slate-400 truncate">{subtitle}</p>}
+          <h1 className="text-base sm:text-lg font-bold text-white truncate">{title}</h1>
+          {subtitle && <p className="text-xs text-zinc-400 truncate">{subtitle}</p>}
         </div>
       </div>
 
@@ -64,7 +64,7 @@ export const PageHeaderBar: React.FC<PageHeaderBarProps> = ({
                 aiMode: 'explain',
               });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-500/35 bg-indigo-500/15 hover:bg-indigo-500/25 text-xs font-semibold text-indigo-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-100 transition cursor-pointer"
           >
             <Bot className="w-3.5 h-3.5" />
             <span>Kod Hoca AI&apos;a Sor</span>

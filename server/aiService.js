@@ -142,14 +142,19 @@ function buildSystemPrompt(context = {}) {
       ? 'Görev: Çözümü direkt kopyalatmak yerine önce düşünme yönlendirmesi (ipucu) ver, gerekirse küçük bir iskelet göster.'
       : mode === 'generate'
       ? 'Görev: Öğrenci için KODARENA editöründe 5-15 satırda çözülebilecek özgün bir algoritma/kodlama sorusu üret. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"title":"Kısa Başlık","description":"Net problem açıklaması","sampleInput":"tek satır veya \\n ile ayrılmış girdi","expectedOutput":"beklenen kesin çıktı","hint":"kısa ipucu","starterCode":"aktif dilde kısa başlangıç şablonu"}.'
+      : mode === 'advisor'
+      ? 'Görev: Öğrencinin seçtiği programlama dili, seviyesi ve (varsa) ilgi konusuna göre pratik yapabileceği kaliteli bir ödev/proje planı öner. SADECE geçerli bir JSON nesnesi döndür: {"title":"Proje/Ödev Başlığı","summary":"2 cümlelik net amaç","concepts":["kavram1","kavram2","kavram3"],"steps":["Adım 1...","Adım 2...","Adım 3...","Adım 4..."],"hardwarePins":"Arduino ise pin bağlantıları, değilse boş string","starterCode":"temiz başlangıç iskeleti","bonus":"ekstra meydan okuma"}.'
+      : mode === 'github'
+      ? 'Görev: Verilen GitHub deposunun veya kod dosyasının çalışma mantığını, klasör/mimari akışını ve önemli kısımlarını öğrenciye sade, anlaşılır Türkçe maddelerle anlat; geliştirme önerileri ver.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
 
+  const codeLimit = mode === 'github' ? 7500 : 1800;
   const contextParts = [
     `Aktif dil: ${language}`,
     context.route ? `Aktif ekran: ${String(context.route).slice(0, 40)}` : null,
     context.topic ? `Aktif konu: ${String(context.topic).slice(0, 120)}` : null,
     context.error ? `Son alınan hata: ${String(context.error).slice(0, 400)}` : null,
-    context.code ? `Öğrencinin mevcut kodu:\n\`\`\`\n${String(context.code).slice(0, 1800)}\n\`\`\`` : null,
+    context.code ? `İncelenen kod / bağlam:\n\`\`\`\n${String(context.code).slice(0, codeLimit)}\n\`\`\`` : null,
   ].filter(Boolean);
 
   return [
@@ -157,8 +162,12 @@ function buildSystemPrompt(context = {}) {
     levelGuide,
     modeGuide,
     'Kurallar:',
-    '- Her zaman Türkçe cevap ver. Cevapların sıkıcı ders kitabı gibi uzun duvar olmasın (genelde 3-7 kısa satır veya maddeler halinde net ol).',
-    '- Gerekirse TEK bir kısa, çalıştırılabilir kod bloğu (```dil ... ```) ekle.',
+    mode === 'github'
+      ? '- Her zaman Türkçe cevap ver. Bölümleri kısa başlıklar ve net maddelerle düzenle (Ne Yapar?, Nasıl Çalışır?, Önemli Dosyalar/Satırlar, İpucu).'
+      : '- Her zaman Türkçe cevap ver. Cevapların sıkıcı ders kitabı gibi uzun duvar olmasın (genelde 3-7 kısa satır veya maddeler halinde net ol).',
+    mode === 'advisor' || mode === 'generate'
+      ? '- İstenen JSON biçimine kesinlikle uy.'
+      : '- Gerekirse TEK bir kısa, çalıştırılabilir kod bloğu (```dil ... ```) ekle.',
     '- Güvenlik kuralı: Sunucu dosya yollarını, .env içeriğini, API anahtarlarını veya sistem ortam değişkenlerini ASLA paylaşma ve bunlarla ilgili soruları reddet.',
     contextParts.length ? `Bağlam Bilgisi:\n${contextParts.join('\n')}` : '',
   ]
@@ -166,13 +175,13 @@ function buildSystemPrompt(context = {}) {
     .join('\n\n');
 }
 
-function sanitizeMessages(rawMessages) {
+function sanitizeMessages(rawMessages, maxContentLen = 2500) {
   if (!Array.isArray(rawMessages)) return [];
   const cleaned = [];
   for (const m of rawMessages.slice(-8)) {
     if (!m || typeof m !== 'object') continue;
     const role = m.role === 'assistant' ? 'assistant' : 'user';
-    const content = typeof m.content === 'string' ? m.content.trim().slice(0, 2500) : '';
+    const content = typeof m.content === 'string' ? m.content.trim().slice(0, maxContentLen) : '';
     if (content) {
       cleaned.push({ role, content });
     }
@@ -180,24 +189,26 @@ function sanitizeMessages(rawMessages) {
   return cleaned;
 }
 
-async function callOpenRouter(model, apiMessages) {
-  const key = getApiKey();
+async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTokens, isOpenRouter) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 20000);
+  const timeout = setTimeout(() => controller.abort(), 24000);
   try {
-    const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const headers = {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    };
+    if (isOpenRouter) {
+      headers['HTTP-Referer'] = 'https://kodarena-wk2j.onrender.com';
+      headers['X-Title'] = 'KODARENA';
+    }
+    const resp = await fetch(endpoint, {
       method: 'POST',
       signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'http://localhost:3001',
-        'X-Title': 'KODARENA',
-      },
+      headers,
       body: JSON.stringify({
         model,
         messages: apiMessages,
-        max_tokens: 900,
+        max_tokens: maxTokens,
         temperature: 0.6,
       }),
     });
@@ -216,36 +227,96 @@ async function callOpenRouter(model, apiMessages) {
       return { ok: false, status: 502, error: 'Model boş yanıt döndürdü.' };
     }
     return { ok: true, reply: content.trim(), usedModel: data?.model || model };
-  } catch (err) {
-    return { ok: false, status: 504, error: 'OpenRouter bağlantı zaman aşımı veya ağ hatası.' };
+  } catch {
+    return { ok: false, status: 504, error: 'AI bağlantı zaman aşımı veya ağ hatası.' };
   } finally {
     clearTimeout(timeout);
   }
 }
 
-function formatSanitizedOpenRouterError(status) {
-  if (status === 401) {
-    return 'OpenRouter API anahtarı geçersiz veya süresi dolmuş (.env dosyasını kontrol edin).';
+async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTokens) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 24000);
+  const safeModel = encodeURIComponent(model || 'gemini-2.0-flash');
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${safeModel}:generateContent?key=${encodeURIComponent(
+    apiKey
+  )}`;
+  try {
+    const contents = userMessages.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
+
+    const resp = await fetch(url, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: {
+          maxOutputTokens: maxTokens,
+          temperature: 0.6,
+        },
+      }),
+    });
+
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: resp.status,
+        error: data?.error?.message || `HTTP ${resp.status}`,
+      };
+    }
+
+    const parts = data?.candidates?.[0]?.content?.parts;
+    const text = Array.isArray(parts)
+      ? parts.map((p) => (typeof p?.text === 'string' ? p.text : '')).join('\n').trim()
+      : '';
+    if (!text) {
+      return { ok: false, status: 502, error: 'Gemini boş yanıt döndürdü.' };
+    }
+    return { ok: true, reply: text, usedModel: model || 'gemini-2.0-flash' };
+  } catch {
+    return { ok: false, status: 504, error: 'Gemini bağlantı zaman aşımı veya ağ hatası.' };
+  } finally {
+    clearTimeout(timeout);
   }
-  if (status === 402) {
-    return 'OpenRouter hesabında kredi bitti veya seçili model ücretli.';
-  }
-  if (status === 429) {
-    return 'OpenRouter hız limiti aşıldı, biraz sonra tekrar deneyin.';
-  }
-  if (status === 504) {
-    return 'OpenRouter sunucusuna zamanında ulaşılamadı (internet/zaman aşımı).';
-  }
-  return `OpenRouter yanıt veremedi (HTTP ${status || 'ağ'}).`;
 }
 
-export async function handleAiChat(body, clientIp) {
-  if (!isAiConfigured()) {
+function formatSanitizedProviderError(status, providerLabel = 'AI') {
+  if (status === 401 || status === 403) {
+    return `${providerLabel} API anahtarı geçersiz veya yetkisiz. AI Ayarları'ndan kontrol edebilirsin.`;
+  }
+  if (status === 402) {
+    return `${providerLabel} hesabında kredi bitti veya seçili model ücretli.`;
+  }
+  if (status === 404) {
+    return `Seçilen model (${providerLabel}) bulunamadı — model adını kontrol et.`;
+  }
+  if (status === 429) {
+    return `${providerLabel} hız limiti aşıldı, biraz sonra tekrar deneyin.`;
+  }
+  if (status === 504) {
+    return `${providerLabel} sunucusuna zamanında ulaşılamadı (internet/zaman aşımı).`;
+  }
+  return `${providerLabel} yanıt veremedi (HTTP ${status || 'ağ'}).`;
+}
+
+export async function handleAiChat(body, clientIp, userConfig = {}) {
+  const userKey = typeof userConfig?.apiKey === 'string' ? userConfig.apiKey.trim() : '';
+  const hasUserKey = userKey.length >= 12 && !/\s/.test(userKey);
+  const rawProvider = typeof userConfig?.provider === 'string' ? userConfig.provider.trim().toLowerCase() : 'openrouter';
+  const userProvider = ['openrouter', 'openai', 'gemini'].includes(rawProvider) ? rawProvider : 'openrouter';
+  const userModel = typeof userConfig?.model === 'string' ? userConfig.model.trim().slice(0, 120) : '';
+
+  if (!hasUserKey && !isAiConfigured()) {
     return {
       ok: false,
       fallback: true,
-      error: 'OpenRouter API anahtarı henüz .env dosyasına eklenmemiş.',
-      detail: 'Sunucu .env dosyasında geçerli bir OPENROUTER_API_KEY bulunamadı.',
+      error: 'Henüz API anahtarı eklenmemiş.',
+      detail: 'Sağ üstteki "AI Ayarları"ndan kendi OpenRouter, OpenAI veya Gemini anahtarını ve modelini seçebilirsin.',
       remainingDaily: getAiStatus().remainingDaily,
     };
   }
@@ -259,7 +330,12 @@ export async function handleAiChat(body, clientIp) {
     };
   }
 
-  const userMessages = sanitizeMessages(body?.messages);
+  const context = body?.context && typeof body.context === 'object' ? body.context : {};
+  const mode = context.mode || 'chat';
+  const maxContentLen = mode === 'github' ? 6000 : 2500;
+  const maxTokens = mode === 'github' || mode === 'advisor' || mode === 'generate' ? 1200 : 850;
+
+  const userMessages = sanitizeMessages(body?.messages, maxContentLen);
   if (userMessages.length === 0) {
     return {
       ok: false,
@@ -268,34 +344,77 @@ export async function handleAiChat(body, clientIp) {
     };
   }
 
-  const context = body?.context && typeof body.context === 'object' ? body.context : {};
+  const systemPrompt = buildSystemPrompt(context);
   const apiMessages = [
-    { role: 'system', content: buildSystemPrompt(context) },
+    { role: 'system', content: systemPrompt },
     ...userMessages,
   ];
 
-  const primaryModel = getConfiguredModel();
-  const candidates = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)];
   let result = { ok: false, status: 500, error: '' };
+  let providerLabel = 'OpenRouter';
 
-  for (const modelName of candidates) {
-    result = await callOpenRouter(modelName, apiMessages);
-    if (result.ok) break;
-    // 401 = invalid API key; retrying other models won't fix auth
-    if (result.status === 401) break;
+  if (hasUserKey) {
+    if (userProvider === 'openai') {
+      providerLabel = 'OpenAI';
+      result = await callOpenAICompatible(
+        'https://api.openai.com/v1/chat/completions',
+        userKey,
+        userModel || 'gpt-4o-mini',
+        apiMessages,
+        maxTokens,
+        false
+      );
+    } else if (userProvider === 'gemini') {
+      providerLabel = 'Gemini';
+      result = await callGeminiDirect(
+        userKey,
+        userModel || 'gemini-2.0-flash',
+        systemPrompt,
+        userMessages,
+        maxTokens
+      );
+    } else {
+      providerLabel = 'OpenRouter';
+      const chosen = userModel || 'openrouter/free';
+      result = await callOpenAICompatible(
+        'https://openrouter.ai/api/v1/chat/completions',
+        userKey,
+        chosen,
+        apiMessages,
+        maxTokens,
+        true
+      );
+    }
+  } else {
+    const primaryModel = userModel || getConfiguredModel();
+    const candidates = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)];
+    for (const modelName of candidates) {
+      result = await callOpenAICompatible(
+        'https://openrouter.ai/api/v1/chat/completions',
+        getApiKey(),
+        modelName,
+        apiMessages,
+        maxTokens,
+        true
+      );
+      if (result.ok) break;
+      if (result.status === 401) break;
+    }
   }
 
   if (!result.ok) {
     return {
       ok: false,
       fallback: true,
-      error: 'AI servisine şu an ulaşılamadı, yerel Kod Hoca devrede.',
-      detail: formatSanitizedOpenRouterError(result.status),
+      error: `${providerLabel} yanıt veremedi.`,
+      detail: formatSanitizedProviderError(result.status, providerLabel),
       remainingDaily: Math.max(0, getDailyLimit() - dailyTracker.count),
     };
   }
 
-  dailyTracker.count += 1;
+  if (!hasUserKey) {
+    dailyTracker.count += 1;
+  }
   return {
     ok: true,
     reply: result.reply,
