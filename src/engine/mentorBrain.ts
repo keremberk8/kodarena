@@ -267,6 +267,9 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
   admin: [
     'Baş Admin Komuta Merkezi aktif! Buradan üyeleri, duyuruları ve kulüp görevlerini yönetebilirsin. 👑🛡️',
   ],
+  settings: [
+    'Ayarlar açıldı! Tema tonu, yazı boyutu, AI anahtarı, ses ve maskot her şey elinin altında. ⚙️✨',
+  ],
 };
 
 const LANGUAGE_QUIPS: Record<CodeLanguage, string[]> = {

@@ -558,6 +558,9 @@ function loadClubConfig() {
           announcements: Array.isArray(parsed.announcements) ? parsed.announcements : [],
           quests: Array.isArray(parsed.quests) ? parsed.quests : [],
           motd: typeof parsed.motd === 'string' ? parsed.motd : '',
+          siteName: typeof parsed.siteName === 'string' && parsed.siteName.trim() ? parsed.siteName.trim() : 'KODARENA',
+          allowRegistration: parsed.allowRegistration !== false,
+          allowGuest: parsed.allowGuest !== false,
         };
       }
     }
@@ -578,6 +581,9 @@ function loadClubConfig() {
     ],
     quests: [],
     motd: 'Kodla, yarış, arkadaşını davet et ve kulüp sıralamasında yüksel!',
+    siteName: 'KODARENA',
+    allowRegistration: true,
+    allowGuest: true,
   };
 }
 
@@ -643,6 +649,12 @@ function requireAdmin(req, res, next) {
 }
 
 app.post('/api/auth/register', (req, res) => {
+  if (clubConfig.allowRegistration === false) {
+    return res.status(403).json({
+      ok: false,
+      error: 'Yeni üye kayıtları yönetici tarafından geçici olarak kapatıldı.',
+    });
+  }
   const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const avatar = typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊';
@@ -766,13 +778,16 @@ app.post('/api/leaderboard/sync', (req, res) => {
   });
 });
 
-// Public Club Config (Duyurular, Haftanın Görevleri, Karşılama Mesajı)
+// Public Club Config (Duyurular, Haftanın Görevleri, Karşılama Mesajı & Site Ayarları)
 app.get('/api/club/config', (_req, res) => {
   return res.json({
     ok: true,
     announcements: clubConfig.announcements,
     quests: clubConfig.quests,
     motd: clubConfig.motd,
+    siteName: clubConfig.siteName || 'KODARENA',
+    allowRegistration: clubConfig.allowRegistration !== false,
+    allowGuest: clubConfig.allowGuest !== false,
   });
 });
 
@@ -799,6 +814,9 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     announcements: clubConfig.announcements,
     quests: clubConfig.quests,
     motd: clubConfig.motd,
+    siteName: clubConfig.siteName || 'KODARENA',
+    allowRegistration: clubConfig.allowRegistration !== false,
+    allowGuest: clubConfig.allowGuest !== false,
   });
 });
 
@@ -996,6 +1014,29 @@ app.patch('/api/admin/motd', requireAdmin, (req, res) => {
   clubConfig.motd = motd;
   saveClubConfig();
   return res.json({ ok: true, motd: clubConfig.motd });
+});
+
+app.patch('/api/admin/site-settings', requireAdmin, (req, res) => {
+  if (typeof req.body?.siteName === 'string' && req.body.siteName.trim()) {
+    clubConfig.siteName = req.body.siteName.trim().slice(0, 32);
+  }
+  if (typeof req.body?.motd === 'string') {
+    clubConfig.motd = req.body.motd.trim().slice(0, 240);
+  }
+  if (typeof req.body?.allowRegistration === 'boolean') {
+    clubConfig.allowRegistration = req.body.allowRegistration;
+  }
+  if (typeof req.body?.allowGuest === 'boolean') {
+    clubConfig.allowGuest = req.body.allowGuest;
+  }
+  saveClubConfig();
+  return res.json({
+    ok: true,
+    siteName: clubConfig.siteName || 'KODARENA',
+    motd: clubConfig.motd || '',
+    allowRegistration: clubConfig.allowRegistration !== false,
+    allowGuest: clubConfig.allowGuest !== false,
+  });
 });
 
 app.post('/api/admin/change-password', requireAdmin, (req, res) => {

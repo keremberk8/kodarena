@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
+import { AppSettings, applyAppSettingsToDom, loadAppSettings } from './utils/appSettings';
 import { sound } from './utils/sound';
 import {
   AuthAccount,
@@ -34,6 +35,7 @@ import { GitHubStudioView } from './features/github/GitHubStudioView';
 import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
 import { LeaderboardView } from './features/leaderboard/LeaderboardView';
 import { AdminPanelView } from './features/admin/AdminPanelView';
+import { SettingsView } from './features/settings/SettingsView';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>('home');
@@ -66,9 +68,21 @@ export function App() {
     return loaded;
   });
 
+  const [appSettings, setAppSettings] = useState<AppSettings>(() => {
+    const initial = loadAppSettings();
+    applyAppSettingsToDom(initial);
+    return initial;
+  });
+
   useEffect(() => {
     saveProfile(profile);
   }, [profile]);
+
+  useEffect(() => {
+    const onAppSettings = () => setAppSettings(loadAppSettings());
+    window.addEventListener('kodarena:app-settings-changed', onAppSettings);
+    return () => window.removeEventListener('kodarena:app-settings-changed', onAppSettings);
+  }, []);
 
   useEffect(() => {
     const handler = () => setShowAiSettings(true);
@@ -185,7 +199,11 @@ export function App() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#0B1220] text-slate-100">
+    <div
+      className={`min-h-screen flex flex-col text-slate-100 ${
+        appSettings.themeTone === 'midnight' ? 'bg-[#0B1220]' : 'bg-transparent'
+      }`}
+    >
       <Navbar
         route={route}
         onNavigate={handleNavigate}
@@ -289,6 +307,21 @@ export function App() {
           />
         )}
 
+        {route === 'settings' && (
+          <SettingsView
+            profile={profile}
+            onUpdateProfile={handleUpdateProfile}
+            onNavigate={handleNavigate}
+            onBack={handleBack}
+            onOpenAiSettings={() => setShowAiSettings(true)}
+            onOpenInvite={() => setShowInviteModal(true)}
+            authUsername={authSession?.username ?? null}
+            authRole={authSession?.role}
+            onOpenLogin={() => setForceAuthScreen(true)}
+            onLogout={handleLogout}
+          />
+        )}
+
         {route === 'game-bomb' && (
           <BombDefusalGame
             profile={profile}
@@ -382,11 +415,13 @@ export function App() {
       />
 
       {/* Global Interactive Kod Hoca Mascot & AI Mentor */}
-      <MascotCompanion
-        route={route}
-        profile={profile}
-        onUpdateProfile={handleUpdateProfile}
-      />
+      {appSettings.showMascot && (
+        <MascotCompanion
+          route={route}
+          profile={profile}
+          onUpdateProfile={handleUpdateProfile}
+        />
+      )}
     </div>
   );
 }

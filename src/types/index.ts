@@ -52,7 +52,8 @@ export type AppRoute =
   | 'github'
   | 'advisor'
   | 'leaderboard'
-  | 'admin';
+  | 'admin'
+  | 'settings';
 
 export type UserRole = 'superadmin' | 'admin' | 'member';
 

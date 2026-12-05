@@ -52,6 +52,9 @@ export interface ClubConfig {
   announcements: ClubAnnouncement[];
   quests: ClubQuest[];
   motd: string;
+  siteName?: string;
+  allowRegistration?: boolean;
+  allowGuest?: boolean;
 }
 
 export interface AdminOverview {
@@ -252,12 +255,22 @@ export async function fetchClubConfig(): Promise<ClubConfig> {
         announcements: Array.isArray(data.announcements) ? data.announcements : [],
         quests: Array.isArray(data.quests) ? data.quests : [],
         motd: typeof data.motd === 'string' ? data.motd : '',
+        siteName: typeof data.siteName === 'string' ? data.siteName : 'KODARENA',
+        allowRegistration: data.allowRegistration !== false,
+        allowGuest: data.allowGuest !== false,
       };
     }
   } catch {
     // ignore
   }
-  return { announcements: [], quests: [], motd: '' };
+  return {
+    announcements: [],
+    quests: [],
+    motd: '',
+    siteName: 'KODARENA',
+    allowRegistration: true,
+    allowGuest: true,
+  };
 }
 
 function adminHeaders(): Record<string, string> {
@@ -438,6 +451,25 @@ export async function adminUpdateMotd(motd: string): Promise<{ ok: boolean; erro
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Güncellenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminUpdateSiteSettings(payload: {
+  siteName?: string;
+  motd?: string;
+  allowRegistration?: boolean;
+  allowGuest?: boolean;
+}): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/site-settings', {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Site ayarları kaydedilemedi.' };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }

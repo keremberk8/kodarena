@@ -29,6 +29,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  Settings,
   Shield,
   Shirt,
   Smartphone,
@@ -454,6 +455,20 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             <button
               type="button"
+              onClick={() => navigateAndClose('settings')}
+              className={`p-2 rounded-lg border transition cursor-pointer ${
+                route === 'settings'
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                  : 'bg-[#131C2E] hover:bg-slate-800 border-slate-800 text-slate-300 hover:text-white'
+              }`}
+              title="Ayarlar"
+              aria-label="Ayarlar"
+            >
+              <Settings className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 sound.click();
                 setNameInput(profile.name);
@@ -546,6 +561,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>APK İndir</span>
               </a>
             </div>
+
+            <button
+              type="button"
+              onClick={() => navigateAndClose('settings')}
+              className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                route === 'settings'
+                  ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                  : 'bg-[#0B1220] border-slate-800 text-slate-200'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+              <span>Tüm Ayarlar</span>
+            </button>
 
             <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
               <div className="flex items-center gap-1.5">
