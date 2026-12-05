@@ -1049,7 +1049,7 @@ const MODE_META: Record<
     short: 'Bomba VS',
     desc: 'Bombaları 4 dilde imha et, her imhada rakiplere SABOTAJ bombası yolla!',
     icon: '💣',
-    gradient: 'from-rose-600/25 via-fuchsia-600/15 to-slate-900 border-rose-500/40',
+    gradient: 'from-rose-600/20 to-slate-900 border-rose-500/35',
     badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
   },
   'bomb-coop': {
@@ -1081,7 +1081,7 @@ const MODE_META: Record<
     short: 'Hızlı Derleyici',
     desc: '15 sn\'de kafadan derle! Python, C#, JS ve C++ çıktısını ışık hızında yaz, seriyi yakala!',
     icon: '🧠',
-    gradient: 'from-violet-600/25 via-fuchsia-600/15 to-slate-900 border-violet-400/45',
+    gradient: 'from-indigo-600/20 to-slate-900 border-indigo-400/35',
     badgeClass: 'bg-violet-500/20 text-violet-300 border-violet-400/40',
   },
 };
@@ -1115,7 +1115,7 @@ const FIVE_MODE_CARDS: ShowcaseModeCard[] = [
     desc: 'Versus Sabotaj & Co-op Takım Kalkanı — 4 dilde hızlı kod yazarak bombaları imha et!',
     icon: '💣',
     tag: '4 Dil · VS & Co-op',
-    gradient: 'from-rose-600/25 via-fuchsia-600/15 to-slate-900 border-rose-500/45',
+    gradient: 'from-rose-600/20 to-slate-900 border-rose-500/35',
     isSelected: (m) => m === 'bomb-versus' || m === 'bomb-coop',
     targetMode: (cur) => (cur === 'bomb-coop' ? 'bomb-coop' : 'bomb-versus'),
   },
@@ -1145,7 +1145,7 @@ const FIVE_MODE_CARDS: ShowcaseModeCard[] = [
     desc: '6 hızlı 15 sn tur! Ekrandaki Python, C#, JS veya C++ kodunun çıktısını kafadan derle, Enter\'a bas!',
     icon: '🧠',
     tag: 'YENİ · 15 sn/Tur',
-    gradient: 'from-violet-600/25 via-fuchsia-600/15 to-slate-900 border-violet-400/50',
+    gradient: 'from-indigo-600/20 to-slate-900 border-indigo-400/35',
     isSelected: (m) => m === 'output-blitz',
     targetMode: () => 'output-blitz',
     spanTwo: true,
@@ -1159,7 +1159,7 @@ const SUBMODE_LABELS: Record<ClashSubMode, { label: string; icon: string; desc: 
 };
 
 const KAHOOT_TILE_STYLES = [
-  { shape: '▲', label: 'A', bg: 'from-rose-600 to-pink-600 border-rose-400/50 hover:brightness-110' },
+  { shape: '▲', label: 'A', bg: 'from-rose-600 to-rose-700 border-rose-400/50 hover:brightness-110' },
   { shape: '◆', label: 'B', bg: 'from-sky-600 to-blue-600 border-sky-400/50 hover:brightness-110' },
   { shape: '●', label: 'C', bg: 'from-amber-500 to-orange-600 border-amber-300/50 hover:brightness-110' },
   { shape: '■', label: 'D', bg: 'from-emerald-600 to-teal-600 border-emerald-400/50 hover:brightness-110' },
@@ -3327,7 +3327,7 @@ export const MultiplayerArena: React.FC<{
         <div className="relative overflow-hidden rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-slate-900 to-slate-950 p-6 sm:p-10 text-center shadow-2xl">
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <div className="absolute -top-12 left-1/4 w-64 h-64 bg-amber-400/15 blur-3xl rounded-full" />
-            <div className="absolute -bottom-16 right-1/4 w-64 h-64 bg-fuchsia-500/15 blur-3xl rounded-full" />
+            <div className="absolute -bottom-16 right-1/4 w-64 h-64 bg-indigo-500/10 blur-3xl rounded-full" />
           </div>
 
           <div className="relative space-y-4">
@@ -3348,8 +3348,8 @@ export const MultiplayerArena: React.FC<{
                   <Sparkles className="w-4 h-4 text-emerald-300" />+{awardedXpInfo.xp} XP Kazandın!
                 </div>
                 {badgeInfo && (
-                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-fuchsia-500/20 border border-fuchsia-400/40 text-fuchsia-200 font-bold text-sm">
-                    <Award className="w-4 h-4 text-fuchsia-300" />
+                  <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 font-bold text-sm">
+                    <Award className="w-4 h-4 text-indigo-300" />
                     <span>
                       {badgeInfo.icon} {badgeInfo.title}{' '}
                       {awardedXpInfo.unlockedBadge ? '(Yeni Rozet!)' : 'Rozeti Aktif'}
@@ -3470,7 +3470,7 @@ export const MultiplayerArena: React.FC<{
             <button
               type="button"
               onClick={handleReturnLobby}
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 hover:brightness-110 active:scale-95 transition shadow-lg shadow-fuchsia-500/25 cursor-pointer"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition cursor-pointer"
             >
               <RotateCcw className="w-4 h-4" />
               {isOfflineMatch ? 'Tekrar Oyna (Yeni Tur)' : 'Tekrar Oyna (Oda Lobisi)'}
@@ -3515,7 +3515,7 @@ export const MultiplayerArena: React.FC<{
               {LANGUAGES[clashLang].icon} {LANGUAGES[clashLang].name}
             </span>
             {isOfflineMatch && (
-              <span className="px-2.5 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-300 text-xs font-bold border border-fuchsia-500/30">
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-bold border border-indigo-500/30">
                 🤖 Bot Arenası
               </span>
             )}
@@ -3558,12 +3558,12 @@ export const MultiplayerArena: React.FC<{
                   {isReverse ? '🔮 Gizemli Görev (Ters Mühendislik)' : clashChallenge.title}
                 </h2>
                 {isReverse ? (
-                  <div className="mt-3 rounded-xl border border-fuchsia-500/40 bg-fuchsia-500/10 p-3.5 text-sm text-fuchsia-200 space-y-1">
+                  <div className="mt-3 rounded-xl border border-indigo-500/40 bg-indigo-500/10 p-3.5 text-sm text-indigo-200 space-y-1">
                     <div className="font-bold flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-fuchsia-300" />
+                      <Sparkles className="w-4 h-4 text-indigo-300" />
                       Açıklama gizli! Aşağıdaki Girdi → Çıktı örneklerinden kuralı çöz!
                     </div>
-                    <p className="text-xs text-fuchsia-200/80">İpucu: {clashChallenge.reverseHint}</p>
+                    <p className="text-xs text-indigo-200/80">İpucu: {clashChallenge.reverseHint}</p>
                   </div>
                 ) : (
                   <p className="mt-2 text-sm text-slate-300 leading-relaxed">
@@ -3671,8 +3671,8 @@ export const MultiplayerArena: React.FC<{
                             p.finished
                               ? 'bg-gradient-to-r from-emerald-400 to-cyan-400'
                               : isMe
-                              ? 'bg-gradient-to-r from-indigo-500 to-fuchsia-500'
-                              : 'bg-gradient-to-r from-orange-500 to-amber-400'
+                              ? 'bg-indigo-500'
+                              : 'bg-amber-500'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -3908,8 +3908,8 @@ export const MultiplayerArena: React.FC<{
                             urgent
                               ? 'bg-rose-500'
                               : bomb.isSabotage
-                              ? 'bg-gradient-to-r from-fuchsia-500 to-rose-500'
-                              : 'bg-gradient-to-r from-emerald-400 to-cyan-400'
+                              ? 'bg-rose-500'
+                              : 'bg-emerald-500'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
@@ -4093,7 +4093,7 @@ export const MultiplayerArena: React.FC<{
               className={`h-full transition-all duration-700 ${
                 timeLeft <= 5
                   ? 'bg-rose-500'
-                  : 'bg-gradient-to-r from-indigo-400 via-fuchsia-400 to-cyan-400'
+                  : 'bg-indigo-500'
               }`}
               style={{ width: `${pctTime}%` }}
             />
@@ -4249,7 +4249,7 @@ export const MultiplayerArena: React.FC<{
               {LANGUAGES[relayLang].icon} {LANGUAGES[relayLang].name}
             </span>
             {isOfflineMatch && (
-              <span className="px-2.5 py-1 rounded-lg bg-fuchsia-500/20 text-fuchsia-300 text-xs font-bold border border-fuchsia-500/30">
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-xs font-bold border border-indigo-500/30">
                 🤖 Bot Arenası
               </span>
             )}
@@ -4371,8 +4371,8 @@ export const MultiplayerArena: React.FC<{
                         p.finished
                           ? 'bg-gradient-to-r from-emerald-500/50 via-teal-400/60 to-emerald-300/70'
                           : isMe
-                          ? 'bg-gradient-to-r from-cyan-500/40 via-indigo-500/55 to-fuchsia-500/65'
-                          : 'bg-gradient-to-r from-orange-500/35 to-amber-400/50'
+                          ? 'bg-indigo-500/50'
+                          : 'bg-amber-500/40'
                       }`}
                       style={{ width: `${Math.max(5, pct)}%` }}
                     />
@@ -4590,7 +4590,7 @@ export const MultiplayerArena: React.FC<{
               className={`h-full transition-all duration-700 ${
                 timeLeft <= 5
                   ? 'bg-rose-500'
-                  : 'bg-gradient-to-r from-violet-400 via-fuchsia-400 to-cyan-400'
+                  : 'bg-indigo-500'
               }`}
               style={{ width: `${pctTime}%` }}
             />
@@ -4645,7 +4645,7 @@ export const MultiplayerArena: React.FC<{
                 <button
                   type="submit"
                   disabled={blitzSubmitted !== null || !blitzInput.trim()}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-cyan-500 hover:brightness-110 active:scale-[0.98] disabled:opacity-45 transition shadow-lg shadow-violet-500/25 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl font-bold text-sm sm:text-base text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.98] disabled:opacity-45 transition cursor-pointer"
                 >
                   <CornerDownLeft className="w-4 h-4" />
                   Gönder
@@ -4765,9 +4765,9 @@ export const MultiplayerArena: React.FC<{
         {renderKodHocaSpiker('lobby', room.mode)}
 
         {/* Room Header Banner */}
-        <div className="rounded-3xl border border-fuchsia-500/35 bg-gradient-to-r from-slate-900 via-fuchsia-950/35 to-slate-900 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-xl">
+        <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">
           <div className="space-y-1">
-            <div className="text-xs font-bold uppercase tracking-wider text-fuchsia-300">
+            <div className="text-xs font-bold uppercase tracking-wider text-indigo-400">
               ⚔️ Çok Oyunculu Oda Lobisi
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -5001,11 +5001,10 @@ export const MultiplayerArena: React.FC<{
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-3xl border border-fuchsia-500/35 bg-gradient-to-br from-slate-900 via-fuchsia-950/40 to-indigo-950/50 p-6 sm:p-8 shadow-2xl">
-        <div className="absolute -right-20 -top-20 w-72 h-72 rounded-full bg-fuchsia-500/15 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 shadow-lg">
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-fuchsia-500/15 border border-fuchsia-400/35 text-fuchsia-200 text-xs font-extrabold">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 text-xs font-bold">
               <Swords className="w-3.5 h-3.5" />
               5 CANLI MOD · 4 PROGRAMLAMA DİLİ (PY · C# · JS · C++)
             </div>
@@ -5113,7 +5112,7 @@ export const MultiplayerArena: React.FC<{
             onClick={handleCreateRoom}
             className={`w-full py-3.5 rounded-2xl font-extrabold text-sm text-white transition flex items-center justify-center gap-2 ${
               connected
-                ? 'bg-gradient-to-r from-indigo-500 via-fuchsia-500 to-rose-500 hover:brightness-110 active:scale-[0.99] shadow-lg shadow-fuchsia-500/25 cursor-pointer'
+                ? 'bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] cursor-pointer'
                 : 'bg-slate-800 text-slate-500 cursor-not-allowed'
             }`}
           >
@@ -5336,7 +5335,7 @@ export const MultiplayerArena: React.FC<{
             <button
               type="button"
               onClick={startOfflineKahoot}
-              className="w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-gradient-to-r from-indigo-500 to-fuchsia-500 hover:brightness-110 active:scale-[0.99] transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition cursor-pointer"
             >
               ⚡ Hemen Kod Kahoot Başlat
             </button>
@@ -5382,7 +5381,7 @@ export const MultiplayerArena: React.FC<{
             <button
               type="button"
               onClick={startOfflineBlitz}
-              className="w-full py-2.5 rounded-xl font-extrabold text-xs sm:text-sm text-white bg-gradient-to-r from-violet-500 to-fuchsia-500 hover:brightness-110 active:scale-[0.99] transition cursor-pointer"
+              className="w-full py-2.5 rounded-xl font-bold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition cursor-pointer"
             >
               🧠 Hemen Hızlı Derleyici Başlat
             </button>

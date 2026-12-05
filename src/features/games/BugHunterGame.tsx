@@ -22,6 +22,7 @@ import {
 import { CodeLanguage, PlayerProfile, SKILL_LEVELS, SkillLevel } from '../../types';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { CodeEditor } from '../../components/CodeEditor';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { sound } from '../../utils/sound';
 import { awardXp } from '../../utils/storage';
 import { ALL_CODE_LANGUAGES, getLevelRangeForIndex } from '../../utils/langHelpers';
@@ -775,6 +776,16 @@ export const BugHunterGame: React.FC<{
         </div>
 
         {/* Level Filter Strip */}
+        <GameHowToPlayBar
+          title="Böcek Avı — Nasıl Oynanır?"
+          steps={[
+            'Vaka dosyasındaki kırmızı "Belirti" kutusunda hatanın ne olduğunu oku.',
+            'Editördeki bozuk satırı bulup mantık veya sözdizimi hatasını düzelt.',
+            '"Testleri Çalıştır"a bas; tüm test senaryoları yeşil olunca vakayı kapat!',
+          ]}
+          exampleCode={currentCase.symptom}
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0a130e]/90 border border-emerald-900/70 rounded-xl px-3.5 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-emerald-300/80 mr-1">Seviye:</span>

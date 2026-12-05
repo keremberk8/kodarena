@@ -389,6 +389,7 @@ export function transpileCpp(code: string): { jsCode: string; topLevelVars: stri
   src = src.replace(/^\s*#\s*include\b.*$/gm, '');
   src = src.replace(/^\s*using\s+namespace\s+\w+\s*;/gm, '');
   src = src.replace(/\bstd::/g, '');
+  src = src.replace(/\bthis->/g, 'this.');
 
   // Clean access specifiers inside C++ classes
   src = src.replace(/^\s*(?:public|private|protected)\s*:/gm, '');

@@ -20,6 +20,7 @@ import {
 import { CodeLanguage, PlayerProfile, SKILL_LEVELS, SkillLevel } from '../../types';
 import { runCode } from '../../engine/codeRunner';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { sound } from '../../utils/sound';
 import { awardXp } from '../../utils/storage';
 import {
@@ -675,6 +676,26 @@ export const DataFactoryGame: React.FC<{
         </div>
 
         {/* Level Filter Strip */}
+        <GameHowToPlayBar
+          title="Veri Bandı — Nasıl Oynanır?"
+          steps={[
+            'Giriş bandındaki `girdi` listesine ve hedef `cikti`ya bak.',
+            'Editörde `for` ve `if` kullanarak istenen elemanları `cikti`ya ekle.',
+            '"Bandı Çalıştır"a bas; gizli sevkiyat testini de geçince yıldız kazan!',
+          ]}
+          exampleCode={language === 'python' ? 'for x in girdi: ...' : 'for (const x of girdi) { ... }'}
+          exampleLabel="Örnek İpucu Kodunu Doldur"
+          onInsertExample={() =>
+            setCodeByLang((prev) => ({
+              ...prev,
+              [language]:
+                language === 'python'
+                  ? shift.hintPy
+                  : adaptStarterForAllLangs(shift.hintPy, shift.hintJs, language),
+            }))
+          }
+        />
+
         <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900/75 border border-slate-800 rounded-xl px-3.5 py-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold text-slate-400 mr-1">Seviye Filtresi:</span>

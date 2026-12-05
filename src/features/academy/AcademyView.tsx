@@ -752,7 +752,7 @@ const MemoryTraceVisualizer: React.FC<{
             }}
             className={`h-2 flex-1 rounded-full transition-all cursor-pointer ${
               idx === safeIdx
-                ? 'bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.7)]'
+                ? 'bg-sky-400'
                 : idx < safeIdx
                 ? 'bg-emerald-500/60'
                 : 'bg-slate-800 hover:bg-slate-700'
@@ -1832,6 +1832,24 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                         </p>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        emitMascotEvent({
+                          openChat: true,
+                          mood: 'thinking',
+                          question: `Bu ${LANGUAGES[activeLang].name} kodunu satır satır, mantığıyla açıklar mısın?`,
+                          contextTopic: lesson.title,
+                          contextCode: tryCode,
+                          aiMode: 'explain',
+                        });
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-indigo-300 transition cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>📖 Satır Satır Anlat</span>
+                    </button>
                   </div>
 
                   <CodeEditor
@@ -2529,10 +2547,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                           <span
                             className={`inline-flex items-center justify-center min-w-[64px] px-3 py-0.5 mx-1 rounded-lg border-2 font-black transition-all ${
                               feedback?.status === 'correct'
-                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200 shadow-[0_0_18px_rgba(16,185,129,0.5)]'
+                                ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                                 : selectedOption
-                                ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-[0_0_18px_rgba(34,211,238,0.45)]'
-                                : 'bg-indigo-500/20 border-indigo-400/70 border-dashed text-indigo-300 animate-pulse'
+                                ? 'bg-indigo-500/25 border-indigo-400 text-indigo-100'
+                                : 'bg-indigo-500/20 border-indigo-400/70 border-dashed text-indigo-300'
                             }`}
                           >
                             {selectedOption ?? '___'}
@@ -2567,8 +2585,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                           isCorrectLocked
                             ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
                             : isSelected
-                            ? 'bg-cyan-500/25 border-cyan-400 text-cyan-100 shadow-lg shadow-cyan-500/20'
-                            : 'bg-slate-950 border-slate-700 hover:border-cyan-400/60 text-slate-200'
+                            ? 'bg-indigo-500/25 border-indigo-400 text-indigo-100'
+                            : 'bg-slate-950 border-slate-700 hover:border-indigo-400/60 text-slate-200'
                         }`}
                       >
                         {opt}
@@ -3018,7 +3036,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                 : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white'
             }`}
           >
-            Tümü (8)
+            Tümü ({ACADEMY_UNITS.length})
           </button>
           {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lv) => {
             const m = SKILL_LEVELS[lv];
@@ -3139,7 +3157,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                 }}
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
                   profile.hearts === 0
-                    ? 'bg-gradient-to-r from-rose-500 to-amber-500 text-white shadow-lg shadow-rose-500/30 animate-pulse'
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
                     : 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200'
                 }`}
               >

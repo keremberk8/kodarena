@@ -291,7 +291,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({ profile, onNavigate, onUpdateP
               <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                 <div className="rounded-lg bg-slate-950 border border-slate-800 p-2 text-center">
                   <div className="text-sm font-bold text-white">
-                    {profile.completedLessons.length}/31
+                    {profile.completedLessons.length}/33
                   </div>
                   <div className="text-[10px] text-slate-400">Ders</div>
                 </div>
@@ -480,7 +480,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({ profile, onNavigate, onUpdateP
           <div className="w-9 h-9 rounded-lg bg-slate-800 text-emerald-400 flex items-center justify-center mb-2.5">
             <BookOpen className="w-4 h-4" />
           </div>
-          <h3 className="text-sm font-bold text-white">Akademi (31 Ders)</h3>
+          <h3 className="text-sm font-bold text-white">Akademi (33 Ders)</h3>
           <p className="text-xs text-slate-400 mt-1 leading-relaxed">
             Video kurs tadında sade anlatım, RAM izleyici ve AI destekli açıklamalar.
           </p>

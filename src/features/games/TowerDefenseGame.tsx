@@ -26,6 +26,7 @@ import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { LevelTierFilterBar } from '../../components/LevelTierFilterBar';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { ALL_CODE_LANGUAGES, getLevelRangeForIndex, resolveLangCode } from '../../utils/langHelpers';
 import { sound } from '../../utils/sound';
 import { awardXp } from '../../utils/storage';
@@ -120,8 +121,8 @@ const ENEMY_VISUALS: Record<
   ejderha: {
     emoji: '🐉',
     label: 'Ejderha',
-    pillClass: 'bg-fuchsia-500/20 border-fuchsia-400/50 text-fuchsia-200',
-    hpBarClass: 'bg-fuchsia-400',
+    pillClass: 'bg-rose-500/20 border-rose-400/50 text-rose-200',
+    hpBarClass: 'bg-rose-400',
   },
 };
 
@@ -1142,6 +1143,23 @@ export const TowerDefenseGame: React.FC<{
         </div>
 
         {/* 8-Wave Selector Strip */}
+        <GameHowToPlayBar
+          title="Kod Kalesi — Nasıl Oynanır?"
+          steps={[
+            'Soldan kaleye yürüyen canavarların tipini, canını ve mesafesini kontrol et.',
+            'Editörde if/elif yazıp hedef = "okcu" | "topcu" | "buz" | "lazer" ata.',
+            '"Dalga Başlat"a bas; doğru kule ateş etsin, kaleyi savun!',
+          ]}
+          exampleCode={language === 'python' ? 'if tip == "zirhli": hedef = "topcu"' : 'if (tip == "zirhli") hedef = "topcu";'}
+          exampleLabel="Dalga İpucunu Doldur"
+          onInsertExample={() =>
+            setCodeByLang((prev) => ({
+              ...prev,
+              [language]: wave.hintByLang[language],
+            }))
+          }
+        />
+
         <LevelTierFilterBar
           value={levelFilter}
           onChange={setLevelFilter}
@@ -1728,7 +1746,7 @@ export const TowerDefenseGame: React.FC<{
                 type="button"
                 disabled={battlePhase === 'fighting'}
                 onClick={handleStartWave}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-black text-sm text-white bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-95 disabled:opacity-50 transition shadow-lg shadow-amber-500/25 cursor-pointer"
+                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-white bg-amber-600 hover:bg-amber-500 active:scale-95 disabled:opacity-50 transition cursor-pointer"
               >
                 {battlePhase === 'fighting' ? (
                   <>

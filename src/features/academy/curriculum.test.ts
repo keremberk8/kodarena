@@ -8,9 +8,9 @@ const LANGS: CodeLanguage[] = ['python', 'csharp', 'javascript', 'cpp'];
 describe('Academy curriculum integrity', () => {
   const lessons = ACADEMY_UNITS.flatMap((u) => u.lessons);
 
-  it('has 8 units and 31 lessons with full course content', () => {
+  it('has 8 units and 33 lessons with full course content', () => {
     expect(ACADEMY_UNITS.length).toBe(8);
-    expect(lessons.length).toBe(31);
+    expect(lessons.length).toBe(33);
     for (const l of lessons) {
       expect(l.lectureSlides && l.lectureSlides.length > 0, `${l.id} lectureSlides`).toBe(true);
       expect(l.faq && l.faq.length > 0, `${l.id} faq`).toBe(true);

@@ -186,9 +186,9 @@ function getAuraClass(mood: MascotMood): string {
     case 'oops':
       return 'from-rose-500/60 via-orange-400/40 to-transparent';
     case 'cool':
-      return 'from-fuchsia-500/55 via-cyan-400/40 to-transparent';
+      return 'from-indigo-400/40 via-slate-400/20 to-transparent';
     default:
-      return 'from-indigo-500/55 via-cyan-400/35 to-transparent';
+      return 'from-indigo-500/35 via-slate-500/20 to-transparent';
   }
 }
 
@@ -674,7 +674,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               }}
               className={`flex items-center justify-center gap-1.5 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'wardrobe'
-                  ? 'bg-fuchsia-600 text-white shadow-md shadow-fuchsia-950/60'
+                  ? 'bg-indigo-600 text-white shadow-md shadow-indigo-950/60'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
@@ -760,7 +760,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     />
                     <div className="flex-1 min-w-0 space-y-2.5">
                       {msg.unlockedBadge && (
-                        <div className="rounded-xl px-3 py-2 bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-indigo-500/20 border border-amber-400/40 flex items-center gap-2 text-xs text-amber-200 font-semibold shadow-md">
+                        <div className="rounded-xl px-3 py-2 bg-amber-500/15 border border-amber-400/40 flex items-center gap-2 text-xs text-amber-200 font-semibold">
                           <span className="text-base">{curiousBadge.icon}</span>
                           <span>
                             Yeni Rozet: <strong className="text-white">{curiousBadge.title}</strong> (+20 XP)
@@ -903,7 +903,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         {drawerTab === 'wardrobe' && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
             {/* Live Preview Stage */}
-            <div className="relative rounded-2xl bg-gradient-to-br from-indigo-950/80 via-slate-900 to-fuchsia-950/60 border border-indigo-400/25 p-3.5 flex items-center gap-3.5 overflow-hidden">
+            <div className="relative rounded-2xl bg-slate-900 border border-slate-700 p-3.5 flex items-center gap-3.5 overflow-hidden">
               <div className="relative shrink-0 w-24 h-24 flex items-center justify-center">
                 <div
                   className={`absolute bottom-1 w-16 h-4 rounded-full bg-gradient-to-t ${getAuraClass(
@@ -938,7 +938,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               onClick={() => handleSelectOutfit('auto')}
               className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border transition-all cursor-pointer ${
                 profile.mascotOutfit === 'auto'
-                  ? 'bg-cyan-500/15 border-cyan-400/60 text-white shadow-md shadow-cyan-950/40'
+                  ? 'bg-indigo-600/20 border-indigo-400 text-white'
                   : 'bg-slate-800/60 border-slate-700/80 text-slate-300 hover:bg-slate-800 hover:border-slate-600'
               }`}
             >
@@ -970,7 +970,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     title={outfit.vibe}
                     className={`group relative flex flex-col items-center p-2.5 rounded-xl border text-center transition-all cursor-pointer active:scale-95 ${
                       isSelected
-                        ? 'bg-gradient-to-b from-indigo-600/30 to-fuchsia-600/20 border-indigo-400 ring-1 ring-indigo-400/60 shadow-lg shadow-indigo-950/60'
+                        ? 'bg-indigo-600/20 border-indigo-400 ring-1 ring-indigo-400/60'
                         : 'bg-slate-800/55 border-slate-700/75 hover:bg-slate-800 hover:border-indigo-400/40'
                     }`}
                   >
@@ -1120,7 +1120,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             <button
               type="button"
               onClick={() => handleOpenDrawer('wardrobe')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700/90 hover:border-fuchsia-400/50 shadow-md transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-900/90 hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700/90 hover:border-indigo-400/50 shadow-md transition-all cursor-pointer active:scale-95"
               title="Kod Hoca'nın kostümünü değiştir"
             >
               <span>👔 Kostüm</span>
@@ -1163,6 +1163,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             outfit={resolvedOutfitId}
             mood={mood}
             talking={showBubble}
+            thinking={isThinking}
             size="md"
             className="relative transition-transform duration-200 group-hover/sprite:scale-105"
           />

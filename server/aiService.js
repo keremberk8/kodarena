@@ -135,11 +135,13 @@ function buildSystemPrompt(context = {}) {
 
   const modeGuide =
     mode === 'explain'
-      ? 'Görev: Kullanıcının sorduğu konuyu veya dersi YouTube’da sıfırdan anlatır gibi anlaşılır, mantığıyla ve kısa bir örnekle anlat.'
+      ? 'Görev: Kullanıcının sorduğu konuyu veya kodu satır satır, YouTube’da sıfırdan anlatır gibi anlaşılır ve kısa örneklerle anlat.'
       : mode === 'review'
       ? 'Görev: Kullanıcının gönderdiği kodu incele; varsa hatayı/mantık açığını nazikçe göster ve daha temiz nasıl yazılacağını söyle.'
       : mode === 'hint'
       ? 'Görev: Çözümü direkt kopyalatmak yerine önce düşünme yönlendirmesi (ipucu) ver, gerekirse küçük bir iskelet göster.'
+      : mode === 'generate'
+      ? 'Görev: Öğrenci için KODARENA editöründe 5-15 satırda çözülebilecek özgün bir algoritma/kodlama sorusu üret. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"title":"Kısa Başlık","description":"Net problem açıklaması","sampleInput":"tek satır veya \\n ile ayrılmış girdi","expectedOutput":"beklenen kesin çıktı","hint":"kısa ipucu","starterCode":"aktif dilde kısa başlangıç şablonu"}.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
 
   const contextParts = [
@@ -195,7 +197,7 @@ async function callOpenRouter(model, apiMessages) {
       body: JSON.stringify({
         model,
         messages: apiMessages,
-        max_tokens: 750,
+        max_tokens: 900,
         temperature: 0.6,
       }),
     });

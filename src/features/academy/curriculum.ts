@@ -2115,7 +2115,7 @@ if (can > 0 || kalkan) {
     level: 'baslangic',
     title: 'Bölüm 3: Sonsuz Çark',
     subtitle: 'Aynı işi 100 kez elle yazma! Döngülerle bilgisayarı çalıştır.',
-    themeColor: 'from-indigo-500 via-violet-500 to-fuchsia-500',
+    themeColor: 'from-indigo-600 to-slate-700',
     accentHex: '#8b5cf6',
     badgeId: 'unit_3',
     lessons: [
@@ -4403,7 +4403,7 @@ vector<int> gecenler;
     level: 'orta',
     title: 'Bölüm 5: Süper Güçler',
     subtitle: 'Kendi komutlarını icat et! Fonksiyonlar, hata avcılığı ve algoritmalar.',
-    themeColor: 'from-fuchsia-500 via-purple-500 to-pink-500',
+    themeColor: 'from-indigo-600 to-slate-700',
     accentHex: '#d946ef',
     badgeId: 'unit_5',
     lessons: [
@@ -8435,12 +8435,222 @@ cout << ortalama(veriler) << endl;`,
     id: 'unit-8',
     order: 8,
     level: 'ileri',
-    title: 'Bölüm 8: C# OOP & Form Uygulamaları',
-    subtitle: 'Kulübün gözdesi! Sınıflar, Kalıtım, Butonlar, TextBox ile Hesap Makinesi & E-Okul!',
-    themeColor: 'from-violet-600 via-fuchsia-600 to-purple-700',
-    accentHex: '#8b5cf6',
+    title: 'Bölüm 8: C# Konsol & Nesne Yönelimli Programlama (OOP)',
+    subtitle: 'Sıfırdan C# Konsol (ReadLine, Convert, Döngü) + Derin OOP (Sınıf, Kapsülleme, Kalıtım, Polimorfizm) ve WinForms!',
+    themeColor: 'from-indigo-600 to-slate-700',
+    accentHex: '#4f46e5',
     badgeId: 'unit_8',
     lessons: [
+      {
+        id: 'u8-l0',
+        unitId: 'unit-8',
+        title: 'C# Konsol Temelleri (ReadLine, Convert, $"")',
+        subtitle: 'Kullanıcıdan veri alma, tür dönüşümü ve List<T> / foreach',
+        icon: '💻',
+        xpReward: 90,
+        durationMin: 7,
+        conceptSummary:
+          'C# Konsol uygulamalarında `Console.WriteLine()` ekrana yazar, `Console.ReadLine()` ise klavyeden her zaman metin (`string`) okur! Sayıyla işlem yapmak için `Convert.ToInt32()` veya `Convert.ToDouble()` ile dönüştürür, `$"{degisken}"` (String Interpolation) ile şık çıktılar basarız. Çoklu veriler için `List<T>` ve `foreach` döngüsü harikadır!',
+        cheatCode: `Console.Write("Adın: ");
+string ad = Console.ReadLine();
+int puan = Convert.ToInt32(Console.ReadLine());
+List<int> notlar = new List<int> { puan, 90, 100 };
+foreach (int n in notlar) {
+    Console.WriteLine($"{ad} -> {n}");
+}`,
+        cheatCodeByLang: {
+          python: `ad = input()
+puan = int(input())
+notlar = [puan, 90, 100]
+for n in notlar:
+    print(f"{ad} -> {n}")`,
+          csharp: `string ad = Console.ReadLine();
+int puan = Convert.ToInt32(Console.ReadLine());
+List<int> notlar = new List<int> { puan, 90, 100 };
+foreach (int n in notlar) {
+    Console.WriteLine($"{ad} -> {n}");
+}`,
+          javascript: `const ad = input();
+const puan = Number(input());
+const notlar = [puan, 90, 100];
+for (const n of notlar) {
+    console.log(\`\${ad} -> \${n}\`);
+}`,
+          cpp: `string ad; int puan;
+cin >> ad >> puan;
+vector<int> notlar = { puan, 90, 100 };
+for (int n : notlar) {
+    cout << ad << " -> " << n << endl;
+}`,
+          java: `String ad = input();
+int puan = Integer.parseInt(input());
+int[] notlar = { puan, 90, 100 };
+for (int n : notlar) {
+    System.out.println(ad + " -> " + n);
+}`,
+          typescript: `const ad: string = input();
+const puan: number = Number(input());
+const notlar: number[] = [puan, 90, 100];
+for (const n of notlar) {
+    console.log(\`\${ad} -> \${n}\`);
+}`,
+        },
+        lectureSlides: [
+          {
+            title: 'Console.ReadLine() Neden Her Zaman String Verir?',
+            emoji: '⌨️',
+            story:
+              'Klavyeden "15" yazdığında bilgisayar bunu harf gibi ("15") okur. Eğer dönüştürmeden "15" + 5 yaparsan sonuç 20 değil "155" olur! C# bu hatayı önlemek için tip güvenlidir; `Convert.ToInt32()` veya `int.TryParse()` ile metni güvenle sayıya çeviririz.',
+            analogy:
+              'Posta kutusundan çıkan her mektup kağıt zarftır; içinde fatura tutarı yazsa bile hesap makinesine girmeden önce sayı olarak okuman gerekir!',
+            hocaQuote:
+              'Gerçek kulüp projelerinde kullanıcı sayı yerine harf yazarsa program çökmesin diye `int.TryParse(girdi, out int sayi)` da çok sık kullanılır!',
+            codeByLang: {
+              python: `yas = int(input())
+print(f"5 yıl sonra: {yas + 5}")`,
+              csharp: `int yas = Convert.ToInt32(Console.ReadLine());
+Console.WriteLine($"5 yıl sonra: {yas + 5}");`,
+              javascript: `const yas = Number(input());
+console.log(\`5 yıl sonra: \${yas + 5}\`);`,
+              cpp: `int yas;
+cin >> yas;
+cout << "5 yil sonra: " << (yas + 5) << endl;`,
+            },
+            memoryTrace: [
+              {
+                stepLabel: '1. Konsoldan Metin Okundu',
+                codeLine: 'string ham = Console.ReadLine();',
+                vars: { ham: '"16"' },
+                output: '',
+                note: 'ReadLine daima tırnak içinde metin (string) döndürür.',
+              },
+              {
+                stepLabel: '2. Tam Sayıya Dönüştürüldü',
+                codeLine: 'int yas = Convert.ToInt32(ham);',
+                vars: { ham: '"16"', yas: '16' },
+                output: '',
+                note: 'Artık matematiksel toplama yapılabilir.',
+              },
+              {
+                stepLabel: '3. String Interpolation ($"")',
+                codeLine: 'Console.WriteLine($"5 yıl sonra: {yas + 5}");',
+                vars: { yas: '16' },
+                output: '5 yıl sonra: 21',
+                note: '$"" içindeki {yas + 5} otomatik hesaplanıp metne gömülür.',
+              },
+            ],
+          },
+          {
+            title: 'List<T> ve foreach ile Temiz Konsol Döngüleri',
+            emoji: '📋',
+            story:
+              'Sabit boyutlu diziler (`int[]`) bazen yetmez; kulüp listesine sürekli yeni üye eklemek isteriz. C#\'ta `List<string>` sınırsız büyür ve `foreach` döngüsü indeks hatası yapmadan tüm elemanları gezer!',
+            analogy:
+              'Normal dizi 5 kişilik sabit koltuk gibidir; `List<T>` ise yeni arkadaş geldikçe sandalye eklenen esnek bir masa!',
+            hocaQuote:
+              '`list.Add(...)` ile ekle, `list.Count` ile sayıyı öğren, `foreach` ile tek tek gez. Hem Konsol hem WinForms\'ta hep bunu kullanacağız!',
+            codeByLang: {
+              python: `uyeler = ["Ada", "Kerem"]
+uyeler.append("Deniz")
+for u in uyeler:
+    print("Üye:", u)`,
+              csharp: `List<string> uyeler = new List<string> { "Ada", "Kerem" };
+uyeler.Add("Deniz");
+foreach (string u in uyeler) {
+    Console.WriteLine($"Üye: {u}");
+}`,
+              javascript: `const uyeler = ["Ada", "Kerem"];
+uyeler.push("Deniz");
+for (const u of uyeler) {
+    console.log("Üye:", u);
+}`,
+              cpp: `vector<string> uyeler = {"Ada", "Kerem"};
+uyeler.push_back("Deniz");
+for (string u : uyeler) {
+    cout << "Uye: " << u << endl;
+}`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `adet = int(input())
+notlar = [80, 95, 100]
+toplam = 0
+for n in notlar:
+    toplam += n
+print(f"Kayıt: {adet} | Toplam Puan: {toplam}")`,
+          csharp: `int adet = Convert.ToInt32(Console.ReadLine());
+List<int> notlar = new List<int> { 80, 95, 100 };
+int toplam = 0;
+foreach (int n in notlar) {
+    toplam += n;
+}
+Console.WriteLine($"Kayıt: {adet} | Toplam Puan: {toplam}");`,
+          javascript: `const adet = Number(input());
+const notlar = [80, 95, 100];
+let toplam = 0;
+for (const n of notlar) {
+    toplam += n;
+}
+console.log(\`Kayıt: \${adet} | Toplam Puan: \${toplam}\`);`,
+          cpp: `int adet;
+cin >> adet;
+vector<int> notlar = { 80, 95, 100 };
+int toplam = 0;
+for (int n : notlar) {
+    toplam += n;
+}
+cout << "Kayit: " << adet << " | Toplam Puan: " << toplam << endl;`,
+        },
+        faq: [
+          {
+            q: 'Console.Write() ile Console.WriteLine() arasındaki fark nedir?',
+            a: '`Console.Write()` yazdıktan sonra aynı satırda bekler (soru sorarken süperdir: `Adın: `). `Console.WriteLine()` ise yazıp alt satıra geçer!',
+          },
+          {
+            q: 'Convert.ToInt32() yerine ne zaman int.TryParse() kullanılır?',
+            a: 'Kullanıcı sayı yerine yanlışlıkla `"abc"` yazabilirse `Convert.ToInt32` hata fırlatır; `if (int.TryParse(metin, out int sayi))` ise program çökmeden `false` döndürerek güvenli kontrol sağlar!',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u8-l0-e1',
+            type: 'predict',
+            prompt: 'C# Konsol mantığına göre `girdi = "12"` geldiğinde çıktı ne olur?',
+            codeSnippet: `girdi = "12"
+sayi = int(girdi)
+print(f"Sonuç: {sayi + 8}")`,
+            options: ['Sonuç: 20', 'Sonuç: 128', 'Sonuç: 12', 'Hata verir'],
+            correctAnswer: 'Sonuç: 20',
+            hint: '"12" metni önce tam sayı 12 değerine çevrildi, ardından 8 ile toplandı.',
+            explanation: 'Tür dönüşümü (`Convert.ToInt32` / `int()`) yapıldığı için 12 + 8 = 20 olur!',
+          },
+          {
+            id: 'u8-l0-e2',
+            type: 'code',
+            storyNote: 'Konsoldan iki sayı okuyup toplamını yazdır!',
+            prompt:
+              'Kullanıcıdan `Console.ReadLine()` (Python\'da `input()`) ile 2 tam sayı oku ve toplamlarını ekrana yazdır.',
+            starterCode: `# İki sayıyı oku, tam sayıya çevir ve toplamını yazdır
+a = int(input())
+b = int(input())
+`,
+            starterCodeByLang: {
+              python: `# İki sayıyı oku, tam sayıya çevir ve toplamını yazdır\na = int(input())\nb = int(input())\n`,
+              csharp: `// İki sayıyı oku, tam sayıya çevir ve toplamını yazdır\nint a = Convert.ToInt32(Console.ReadLine());\nint b = Convert.ToInt32(Console.ReadLine());\n`,
+              javascript: `// İki sayıyı oku, sayıya çevir ve toplamını yazdır\nconst a = Number(input());\nconst b = Number(input());\n`,
+              cpp: `// İki sayıyı oku ve toplamını yazdır\nint a, b;\ncin >> a >> b;\n`,
+            },
+            language: 'csharp',
+            tests: [
+              { description: '15 + 27 -> 42', inputs: ['15', '27'], expectedOutput: '42' },
+              { description: '100 + 250 -> 350', inputs: ['100', '250'], expectedOutput: '350' },
+            ],
+            hint: 'C#: Console.WriteLine(a + b); | Python: print(a + b)',
+            explanation: 'Harika! Konsol uygulamalarında girdi alıp işleme mantığını kaptın.',
+          },
+        ],
+      },
       {
         id: 'u8-l1',
         unitId: 'unit-8',
@@ -8669,10 +8879,267 @@ print(a.ad, a.hiz * 2)`,
         ],
       },
       {
+        id: 'u8-l1b',
+        unitId: 'unit-8',
+        title: 'C# Kapsülleme (Encapsulation) & Güvenli Veri',
+        subtitle: 'private alanlar, kontrollü metotlar ve veri koruma',
+        icon: '🛡️',
+        xpReward: 100,
+        durationMin: 7,
+        conceptSummary:
+          'Gerçek projelerde bir nesnenin kritik verilerini (`_bakiye`, `_yas`, `_sifre`) herkese `public` açmak tehlikelidir — biri yanlışlıkla `-5000` yazabilir! Kapsülleme (Encapsulation) ile alanı `private` yapar, sadece kontrol kurallarından geçen `public` metotlar (`ParaCek`, `BakiyeGetir` veya `get; private set;`) üzerinden değiştiririz.',
+        cheatCode: `class BankaHesabi {
+    private int _bakiye = 0;
+    public void Yatir(int tutar) {
+        if (tutar > 0) this._bakiye += tutar;
+    }
+    public int BakiyeGetir() { return this._bakiye; }
+}`,
+        cheatCodeByLang: {
+          python: `class BankaHesabi:
+    def __init__(self, bakiye):
+        self.__bakiye = bakiye
+    def yatir(self, tutar):
+        if tutar > 0:
+            self.__bakiye += tutar
+    def bakiye_getir(self):
+        return self.__bakiye`,
+          csharp: `class BankaHesabi {
+    private int _bakiye = 0;
+    public BankaHesabi(int baslangic) {
+        this._bakiye = baslangic > 0 ? baslangic : 0;
+    }
+    public void Yatir(int tutar) {
+        if (tutar > 0) this._bakiye += tutar;
+    }
+    public int BakiyeGetir() { return this._bakiye; }
+}`,
+          javascript: `class BankaHesabi {
+    #bakiye = 0;
+    constructor(baslangic) { this.#bakiye = baslangic > 0 ? baslangic : 0; }
+    yatir(tutar) { if (tutar > 0) this.#bakiye += tutar; }
+    bakiyeGetir() { return this.#bakiye; }
+}`,
+          cpp: `class BankaHesabi {
+private:
+    int _bakiye;
+public:
+    BankaHesabi(int b) { _bakiye = b > 0 ? b : 0; }
+    void yatir(int tutar) { if (tutar > 0) _bakiye += tutar; }
+    int bakiyeGetir() { return _bakiye; }
+};`,
+          java: `class BankaHesabi {
+    private int bakiye;
+    BankaHesabi(int b) { this.bakiye = b > 0 ? b : 0; }
+    public void yatir(int tutar) { if (tutar > 0) this.bakiye += tutar; }
+    public int bakiyeGetir() { return this.bakiye; }
+}`,
+          typescript: `class BankaHesabi {
+    private bakiye: number;
+    constructor(b: number) { this.bakiye = b > 0 ? b : 0; }
+    yatir(tutar: number) { if (tutar > 0) this.bakiye += tutar; }
+    bakiyeGetir(): number { return this.bakiye; }
+}`,
+        },
+        lectureSlides: [
+          {
+            title: 'Veriyi Neden Kasaya Kilitleriz? (Encapsulation)',
+            emoji: '🔐',
+            story:
+              'Düşün ki bir E-Okul veya Kantin Kartı sınıfı yazdın ve `public int Bakiye;` dedin. Başka bir geliştirici kazara `kart.Bakiye = -999;` yazarsa sistem bozulur! Alanı `private` gizleyip sadece `Yukle(tutar)` ve `Harca(tutar)` metotlarına izin verirsen kimse eksi bakiye yazamaz.',
+            analogy:
+              'ATM makinesine elini sokup kasadan para alamazsın (`private`); sadece ekrandaki "Para Çek" tuşuna (`public metot`) basarsın ve makine önce bakiyeni kontrol eder!',
+            hocaQuote:
+              'OOP\'nin 4 temel direğinden ilki **Kapsülleme (Encapsulation)** budur: veriyi koru, kontrolü metodun eline ver!',
+            codeByLang: {
+              python: `class Kart:
+    def __init__(self, bakiye):
+        self.bakiye = bakiye
+    def harca(self, tutar):
+        if tutar > 0 and tutar <= self.bakiye:
+            self.bakiye -= tutar
+            return True
+        return False
+
+k = Kart(100)
+print(k.harca(40), k.bakiye)`,
+              csharp: `class Kart {
+    private int _bakiye;
+    public Kart(int bakiye) { this._bakiye = bakiye; }
+    public bool Harca(int tutar) {
+        if (tutar > 0 && tutar <= this._bakiye) {
+            this._bakiye -= tutar;
+            return true;
+        }
+        return false;
+    }
+    public int BakiyeGetir() { return this._bakiye; }
+}
+Kart k = new Kart(100);
+Console.WriteLine($"{k.Harca(40)} -> Kalan: {k.BakiyeGetir()}");`,
+              javascript: `class Kart {
+    constructor(bakiye) { this._bakiye = bakiye; }
+    harca(tutar) {
+        if (tutar > 0 && tutar <= this._bakiye) {
+            this._bakiye -= tutar;
+            return true;
+        }
+        return false;
+    }
+}
+const k = new Kart(100);
+console.log(k.harca(40), k._bakiye);`,
+              cpp: `class Kart {
+private:
+    int _bakiye;
+public:
+    Kart(int b) { this->_bakiye = b; }
+    bool harca(int tutar) {
+        if (tutar > 0 && tutar <= this->_bakiye) { this->_bakiye -= tutar; return true; }
+        return false;
+    }
+    int bakiyeGetir() { return this->_bakiye; }
+};
+Kart k(100);
+cout << k.harca(40) << " -> " << k.bakiyeGetir() << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `class BankaHesabi:
+    def __init__(self, sahip, bakiye):
+        self.sahip = sahip
+        self._bakiye = bakiye
+    def para_cek(self, tutar):
+        if tutar > 0 and tutar <= self._bakiye:
+            self._bakiye -= tutar
+            print(f"{tutar} TL çekildi.")
+        else:
+            print("Yetersiz bakiye!")
+    def bakiye_goster(self):
+        return self._bakiye
+
+h = BankaHesabi("Kerem", 200)
+h.para_cek(80)
+h.para_cek(500)
+print(f"{h.sahip} Bakiye: {h.bakiye_goster()} TL")`,
+          csharp: `class BankaHesabi {
+    public string Sahip;
+    private int _bakiye;
+    public BankaHesabi(string sahip, int bakiye) {
+        this.Sahip = sahip;
+        this._bakiye = bakiye;
+    }
+    public void ParaCek(int tutar) {
+        if (tutar > 0 && tutar <= this._bakiye) {
+            this._bakiye -= tutar;
+            Console.WriteLine($"{tutar} TL çekildi.");
+        } else {
+            Console.WriteLine("Yetersiz bakiye!");
+        }
+    }
+    public int BakiyeGoster() { return this._bakiye; }
+}
+BankaHesabi h = new BankaHesabi("Kerem", 200);
+h.ParaCek(80);
+h.ParaCek(500);
+Console.WriteLine($"{h.Sahip} Bakiye: {h.BakiyeGoster()} TL");`,
+          javascript: `class BankaHesabi {
+    constructor(sahip, bakiye) { this.sahip = sahip; this._bakiye = bakiye; }
+    paraCek(tutar) {
+        if (tutar > 0 && tutar <= this._bakiye) {
+            this._bakiye -= tutar;
+            console.log(\`\${tutar} TL çekildi.\`);
+        } else {
+            console.log("Yetersiz bakiye!");
+        }
+    }
+    bakiyeGoster() { return this._bakiye; }
+}
+const h = new BankaHesabi("Kerem", 200);
+h.paraCek(80);
+h.paraCek(500);
+console.log(\`\${h.sahip} Bakiye: \${h.bakiyeGoster()} TL\`);`,
+          cpp: `class BankaHesabi {
+public:
+    string sahip;
+    int _bakiye;
+    BankaHesabi(string s, int b) { this->sahip = s; this->_bakiye = b; }
+    void paraCek(int tutar) {
+        if (tutar > 0 && tutar <= this->_bakiye) {
+            this->_bakiye -= tutar;
+            cout << tutar << " TL cekildi." << endl;
+        } else {
+            cout << "Yetersiz bakiye!" << endl;
+        }
+    }
+    int bakiyeGoster() { return this->_bakiye; }
+};
+BankaHesabi h("Kerem", 200);
+h.paraCek(80);
+h.paraCek(500);
+cout << h.sahip << " Bakiye: " << h.bakiyeGoster() << " TL" << endl;`,
+        },
+        faq: [
+          {
+            q: 'C# Property (`public int Puan { get; private set; }`) ne sağlar?',
+            a: 'Dışarıdan herkesin `ogrenci.Puan` değerini okumasına (`get`) izin verir, ama değiştirme (`private set`) yetkisini sadece sınıfın kendi metotlarına bırakır — kapsüllemenin en pratik C# yoludur!',
+          },
+          {
+            q: 'Alan (field) ile Property (özellik) farkı nedir?',
+            a: 'Alan (`private int _yas;`) ham veriyi tutar; Property (`public int Yas { get; set; }`) ise o veriye kontrollü giriş-çıkış kapısı açar.',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u8-l1b-e1',
+            type: 'predict',
+            prompt: 'Kapsülleme kontrollü bu sınıfta ekrana son bakiye ne yazılır?',
+            codeSnippet: `class Kasa:
+    def __init__(self, b):
+        self.b = b
+    def cek(self, t):
+        if t <= self.b:
+            self.b -= t
+
+k = Kasa(100)
+k.cek(150)
+k.cek(40)
+print(k.b)`,
+            options: ['60', '100', '-50', '0'],
+            correctAnswer: '60',
+            hint: 'İlk `k.cek(150)` koşul (`150 <= 100`) yanlış olduğu için engellendi! Sonra 40 çekildi.',
+            explanation: 'Kapsülleme kontrolü 150 çekilmesini engelledi, ardından 100 - 40 = 60 kaldı!',
+          },
+          {
+            id: 'u8-l1b-e2',
+            type: 'code',
+            storyNote: 'Kantin Kartı Doğrulaması!',
+            prompt:
+              'Hazır gelen `bakiye` ve `tutar` için: eğer `tutar > 0` ve `tutar <= bakiye` ise kalan bakiyeyi (`bakiye - tutar`) yazdır; değilse `YETERSIZ` yazdır.',
+            starterCode: `# bakiye ve tutar hazır geliyor!\n`,
+            starterCodeByLang: {
+              python: `# bakiye ve tutar hazır geliyor!\n`,
+              csharp: `// bakiye ve tutar hazır geliyor!\n`,
+              javascript: `// bakiye ve tutar hazır geliyor!\n`,
+              cpp: `// bakiye ve tutar hazır geliyor!\n`,
+            },
+            language: 'csharp',
+            tests: [
+              { description: 'bakiye=100, tutar=35 -> 65', presetVars: { bakiye: 100, tutar: 35 }, expectedOutput: '65' },
+              { description: 'bakiye=50, tutar=80 -> YETERSIZ', presetVars: { bakiye: 50, tutar: 80 }, expectedOutput: 'YETERSIZ' },
+              { description: 'bakiye=50, tutar=-10 -> YETERSIZ', presetVars: { bakiye: 50, tutar: -10 }, expectedOutput: 'YETERSIZ' },
+            ],
+            hint: 'if (tutar > 0 && tutar <= bakiye) { Console.WriteLine(bakiye - tutar); } else { Console.WriteLine("YETERSIZ"); }',
+            explanation: 'Harika! Hem negatif tutarları hem yetersiz bakiyeyi kapsülleme mantığıyla engelledin.',
+          },
+        ],
+      },
+      {
         id: 'u8-l2',
         unitId: 'unit-8',
-        title: 'C# Kalıtım (Inheritance) & Override',
-        subtitle: 'Var olan sınıftan yeni özellikli sınıf türet',
+        title: 'C# Kalıtım (Inheritance) & Polimorfizm (override)',
+        subtitle: 'Miras alma, virtual/override ile çok biçimlilik ve ortak arayüz mantığı',
         icon: '🧬',
         xpReward: 100,
         durationMin: 7,
@@ -8841,6 +9308,10 @@ cout << k.etiket() << endl;`,
           {
             q: 'virtual ve override neden kullanılır?',
             a: 'Ana sınıfta "bu metodu alt sınıflar isterse değiştirebilir" demek için `virtual`, alt sınıfta "ben bunu güncelliyorum" demek için `override` yazarız.',
+          },
+          {
+            q: 'Polimorfizm (Çok Biçimlilik) ve `interface` neden kullanılır?',
+            a: 'Farklı sınıfların (ör. `Kitap`, `Dergi`) aynı metodu (`Etiket()`) kendi tarzında çalıştırmasına **Polimorfizm** denir! Bir `interface` (ör. `IYazdirilabilir`) ise sınıflara "şu metodu mutlaka yazmalısın" diye sözleşme imzalatır.',
           },
         ],
         exercises: [

@@ -5,6 +5,7 @@ import { emitMascotEvent } from '../../engine/mentorBrain';
 import { ALL_CODE_LANGUAGES } from '../../utils/langHelpers';
 import { awardXp } from '../../utils/storage';
 import { sound } from '../../utils/sound';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import {
   ArrowLeft,
   Bomb,
@@ -2288,6 +2289,34 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
         </div>
 
         {/* Main Tactical Radar Canvas Container */}
+        <GameHowToPlayBar
+          title="Kod Bomba — Nasıl Oynanır?"
+          steps={[
+            'Kilitlenen bombanın üzerindeki hedef çıktıyı (ve varsa hazır değişkeni) oku.',
+            'Alttaki terminale o çıktıyı ekrana basan tek satır kodu yaz.',
+            'Enter tuşuna veya "ATEŞ ET" butonuna bas; lazer bombayı patlatsın!',
+          ]}
+          exampleCode={
+            language === 'python'
+              ? 'print(12)'
+              : language === 'csharp'
+              ? 'Console.WriteLine(12);'
+              : language === 'cpp'
+              ? 'cout << 12 << endl;'
+              : 'console.log(12)'
+          }
+          exampleLabel={lockedBombSnap ? 'Aktif Bomba İpucunu Doldur' : undefined}
+          onInsertExample={
+            lockedBombSnap
+              ? () => {
+                  setCode(getBombHint(lockedBombSnap, language));
+                  textareaRef.current?.focus();
+                }
+              : undefined
+          }
+          defaultOpen={phase === 'menu'}
+        />
+
         <div className="relative rounded-3xl border border-cyan-500/30 bg-slate-950 overflow-hidden shadow-[0_0_50px_rgba(6,182,212,0.12)]">
           <canvas
             ref={canvasRef}
@@ -2488,7 +2517,7 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                   <button
                     type="button"
                     onClick={() => startGame('endless')}
-                    className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-gradient-to-r from-cyan-600 via-indigo-600 to-violet-600 text-white shadow-lg shadow-indigo-500/25 hover:brightness-110 active:scale-[0.98] transition cursor-pointer text-left"
+                    className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white active:scale-[0.98] transition cursor-pointer text-left"
                   >
                     <div>
                       <div className="font-black text-base flex items-center gap-2">
@@ -2602,8 +2631,8 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                 )}
 
                 {lockedBombSnap.constraint !== 'none' && lockedBombSnap.constraintLabel && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-bold">
-                    <Lock className="w-3 h-3 text-fuchsia-300" />
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                    <Lock className="w-3 h-3 text-amber-300" />
                     {lockedBombSnap.constraintLabel}
                   </span>
                 )}
@@ -2768,7 +2797,7 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                 type="button"
                 onClick={handleFireCode}
                 disabled={phase !== 'playing'}
-                className="sm:w-44 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-black text-sm text-white bg-gradient-to-r from-rose-500 via-orange-500 to-cyan-500 hover:brightness-110 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition shadow-lg shadow-rose-500/20 cursor-pointer"
+                className="sm:w-44 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-black text-sm text-white bg-rose-600 hover:bg-rose-500 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
               >
                 <Send className="w-4 h-4" />
                 <span>ATEŞ ET!</span>
@@ -2798,7 +2827,7 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                     feedback.type === 'success'
                       ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-300'
                       : feedback.type === 'lock'
-                      ? 'bg-fuchsia-500/15 border-fuchsia-400/40 text-fuchsia-200'
+                      ? 'bg-amber-500/15 border-amber-400/40 text-amber-200'
                       : feedback.type === 'error'
                       ? 'bg-rose-500/15 border-rose-400/40 text-rose-300'
                       : 'bg-sky-500/15 border-sky-400/40 text-sky-300'

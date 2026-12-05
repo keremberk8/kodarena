@@ -1,6 +1,6 @@
 import { CodeLanguage, SkillLevel } from '../types';
 
-export type AiAssistMode = 'chat' | 'explain' | 'review' | 'hint';
+export type AiAssistMode = 'chat' | 'explain' | 'review' | 'hint' | 'generate';
 
 export interface AiChatTurn {
   role: 'user' | 'assistant';
@@ -89,4 +89,35 @@ export function parseAiCodeBlock(replyText: string): {
   const codeExample = match[2].trim();
   const prose = replyText.replace(match[0], '').replace(/\n{3,}/g, '\n\n').trim();
   return { prose, codeExample, codeLangHint };
+}
+
+export interface GeneratedChallengePayload {
+  title: string;
+  description: string;
+  sampleInput: string;
+  expectedOutput: string;
+  hint: string;
+  starterCode: string;
+}
+
+export function parseAiChallengeJson(replyText: string): GeneratedChallengePayload | null {
+  try {
+    const fenced = replyText.match(/```(?:json)?\s*\n([\s\S]*?)```/i);
+    const candidate = fenced ? fenced[1] : replyText;
+    const start = candidate.indexOf('{');
+    const end = candidate.lastIndexOf('}');
+    if (start === -1 || end <= start) return null;
+    const obj = JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>;
+    const title = typeof obj.title === 'string' ? obj.title.trim() : '';
+    const description = typeof obj.description === 'string' ? obj.description.trim() : '';
+    const sampleInput = typeof obj.sampleInput === 'string' ? obj.sampleInput : String(obj.sampleInput ?? '');
+    const expectedOutput =
+      typeof obj.expectedOutput === 'string' ? obj.expectedOutput.trim() : String(obj.expectedOutput ?? '').trim();
+    const hint = typeof obj.hint === 'string' ? obj.hint.trim() : 'Girdiyi okuyup adım adım değişkenlerde işle.';
+    const starterCode = typeof obj.starterCode === 'string' ? obj.starterCode : '';
+    if (!title || !description || !expectedOutput) return null;
+    return { title, description, sampleInput, expectedOutput, hint, starterCode };
+  } catch {
+    return null;
+  }
 }

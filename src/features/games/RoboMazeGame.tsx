@@ -4,6 +4,7 @@ import { runCode } from '../../engine/codeRunner';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { adaptStarterForAllLangs, ALL_CODE_LANGUAGES, getLevelRangeForIndex } from '../../utils/langHelpers';
 import { LevelTierFilterBar } from '../../components/LevelTierFilterBar';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { awardXp } from '../../utils/storage';
 import { sound } from '../../utils/sound';
 import {
@@ -898,6 +899,20 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
         </div>
 
         {/* 3-Tier Difficulty Filter */}
+        <GameHowToPlayBar
+          title="Robo-Mars — Nasıl Oynanır?"
+          steps={[
+            'Haritada robotun (S), kristallerin (C) ve yeşil çıkışın (E) yerini incele.',
+            'Sağda ileri(), saga_don(), sola_don(), kristal_al() veya for döngüsü yaz.',
+            '"Çalıştır"a bas; tüm kristalleri toplayıp çıkış ışığına ulaş!',
+          ]}
+          exampleCode={level.suggestedChips.slice(0, 3).join(' · ')}
+          exampleLabel="Başlangıç Kodunu Sıfırla"
+          onInsertExample={() =>
+            setCode(adaptStarterForAllLangs(level.starterPy, level.starterJs, language))
+          }
+        />
+
         <LevelTierFilterBar
           value={levelFilter}
           onChange={setLevelFilter}
@@ -1216,8 +1231,8 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
                                   <div
                                     className={`w-8 h-8 rounded-full border-2 border-dashed animate-spin ${
                                       isPortalP
-                                        ? 'border-fuchsia-400 bg-fuchsia-500/25 shadow-[0_0_14px_rgba(217,70,239,0.75)]'
-                                        : 'border-cyan-400 bg-cyan-500/25 shadow-[0_0_14px_rgba(34,211,238,0.75)]'
+                                        ? 'border-indigo-400 bg-indigo-500/25'
+                                        : 'border-sky-400 bg-sky-500/25'
                                     }`}
                                     style={{ animationDuration: '5s' }}
                                   />

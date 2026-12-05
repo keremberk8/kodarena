@@ -11,6 +11,7 @@ import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
 import { sound } from '../../utils/sound';
+import { askKodHocaAI, parseAiChallengeJson } from '../../utils/aiClient';
 import {
   DIFFICULTY_META,
   DIFFICULTY_ORDER,
@@ -265,6 +266,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
   const spinTimerRef = useRef<number | null>(null);
 
+  // AI Custom Challenge Generator state
+  const [customAiChallenge, setCustomAiChallenge] = useState<PracticeChallenge | null>(null);
+  const [aiGenOpen, setAiGenOpen] = useState<boolean>(false);
+  const [aiGenTopic, setAiGenTopic] = useState<string>('C# OOP & Sınıflar');
+  const [aiGenTier, setAiGenTier] = useState<DifficultyTier>('comez');
+  const [aiGenLoading, setAiGenLoading] = useState<boolean>(false);
+  const [aiGenNote, setAiGenNote] = useState<string | null>(null);
+
   // Sync preferred language if user changes it globally in Navbar
   useEffect(() => {
     setActiveLang(profile.preferredLanguage);
@@ -302,9 +311,126 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   );
 
   const activeChallenge = useMemo(
-    () => PRACTICE_CHALLENGES.find((c) => c.id === activeChallengeId) ?? null,
-    [activeChallengeId]
+    () =>
+      (customAiChallenge && customAiChallenge.id === activeChallengeId
+        ? customAiChallenge
+        : PRACTICE_CHALLENGES.find((c) => c.id === activeChallengeId)) ?? null,
+    [activeChallengeId, customAiChallenge]
   );
+
+  const handleGenerateAiChallenge = async () => {
+    if (aiGenLoading) return;
+    sound.click();
+    setAiGenLoading(true);
+    setAiGenNote(null);
+
+    const skillLevel =
+      aiGenTier === 'comez' ? 'baslangic' : aiGenTier === 'cirak' ? 'orta' : 'ileri';
+    const langName = LANGUAGES[activeLang].name;
+    const prompt = `Konu: "${aiGenTopic}", Dil: ${langName}, Zorluk: ${DIFFICULTY_META[aiGenTier].label}. Lütfen KODARENA editöründe çözülebilir yeni ve özgün bir algoritma sorusu JSON olarak üret.`;
+
+    const res = await askKodHocaAI({
+      messages: [{ role: 'user', content: prompt }],
+      context: {
+        route: 'practice',
+        language: activeLang,
+        skillLevel,
+        topic: aiGenTopic,
+        mode: 'generate',
+      },
+    });
+
+    const parsed = res.ok && res.reply ? parseAiChallengeJson(res.reply) : null;
+    const starterFallback =
+      activeLang === 'python'
+        ? '# Girdiyi input() ile oku ve sonucu print() ile yazdır\n'
+        : activeLang === 'csharp'
+        ? '// Console.ReadLine() ile oku ve Console.WriteLine() ile yazdır\n'
+        : activeLang === 'cpp'
+        ? '// cin >> ile oku ve cout << ile yazdır\n'
+        : '// input() ile oku ve console.log() ile yazdır\n';
+
+    const generated: PracticeChallenge = parsed
+      ? {
+          id: `ai-${Date.now()}`,
+          title: `🤖 ${parsed.title}`,
+          tier: aiGenTier,
+          topic: aiGenTopic,
+          xp: aiGenTier === 'comez' ? 35 : aiGenTier === 'cirak' ? 55 : aiGenTier === 'usta' ? 80 : 110,
+          story: `Kod Hoca AI senin için "${aiGenTopic}" konusunda özel bir pratik görevi hazırladı.`,
+          description: parsed.description,
+          inputFormat: 'Her satır standart girişten (`input()` / `Console.ReadLine()`) okunur.',
+          outputFormat: 'Beklenen çıktıyı ekrana yazdır.',
+          exampleInput: parsed.sampleInput,
+          exampleOutput: parsed.expectedOutput,
+          starterCode: {
+            [activeLang]: parsed.starterCode || starterFallback,
+          },
+          solutionCode: {
+            [activeLang]: parsed.starterCode || starterFallback,
+          },
+          tests: [
+            {
+              label: 'AI Örnek Testi',
+              inputs: parsed.sampleInput ? parsed.sampleInput.replace(/\r\n/g, '\n').split('\n') : [],
+              expectedOutput: parsed.expectedOutput,
+            },
+          ],
+          hints: [
+            parsed.hint,
+            'Örnek girdiyi kendi değişkenlerine alıp adım adım test et.',
+            'Çıktıda fazladan boşluk veya metin olmadığından emin ol.',
+          ],
+          whyExplanation: `${aiGenTopic} konusunda AI tarafından üretilen bu görevi çözerek pratik kazandın!`,
+        }
+      : {
+          id: `ai-local-${Date.now()}`,
+          title: `🤖 ${aiGenTopic}: Özel Antrenman`,
+          tier: aiGenTier,
+          topic: aiGenTopic,
+          xp: 40,
+          story: 'AI bağlantı limiti dolduğu için Kod Hoca yerel kütüphanesinden özel soru seçti.',
+          description:
+            'Kullanıcıdan bir tam sayı `n` oku; `1`den `n`e kadar olan çift sayıların toplamını ekrana yazdır.',
+          inputFormat: 'Tek satırda bir tam sayı `n`.',
+          outputFormat: 'Tek satırda toplam değer.',
+          exampleInput: '6',
+          exampleOutput: '12',
+          starterCode: {
+            python: 'n = int(input())\ntoplam = 0\n',
+            csharp: 'int n = Convert.ToInt32(Console.ReadLine());\nint toplam = 0;\n',
+            javascript: 'const n = Number(input());\nlet toplam = 0;\n',
+            cpp: 'int n;\ncin >> n;\nint toplam = 0;\n',
+          },
+          solutionCode: {
+            python: 'n = int(input())\nprint(sum(i for i in range(2, n + 1, 2)))',
+            csharp:
+              'int n = Convert.ToInt32(Console.ReadLine());\nint t = 0;\nfor (int i = 2; i <= n; i += 2) t += i;\nConsole.WriteLine(t);',
+          },
+          tests: [
+            { label: 'n = 6 -> 12 (2+4+6)', inputs: ['6'], expectedOutput: '12' },
+            { label: 'n = 10 -> 30', inputs: ['10'], expectedOutput: '30' },
+          ],
+          hints: [
+            '2, 4, 6... şeklinde `i % 2 == 0` kontrolü veya `i += 2` kullanabilirsin.',
+            'n = 6 için 2 + 4 + 6 = 12 olmalı.',
+            'Sadece toplam sayıyı ekrana yazdır.',
+          ],
+          whyExplanation: 'Döngü ve koşul mantığını girdi okumayla birleştiren klasik bir antrenman.',
+        };
+
+    if (!parsed) {
+      setAiGenNote('OpenRouter geçici yanıt veremedi — yerel özel soru açıldı.');
+    }
+
+    setAiGenLoading(false);
+    setCustomAiChallenge(generated);
+    openChallenge(generated);
+    emitMascotEvent({
+      mood: 'happy',
+      message: `Senin için "${generated.title}" sorusunu hazırladım! Hadi çöz bakalım! 💪`,
+    });
+  };
 
   const tierStats = useMemo(() => {
     const map: Record<DifficultyTier, { total: number; solved: number }> = {
@@ -774,7 +900,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer border ${
               activeTab === 'challenges'
-                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-lg shadow-indigo-500/25'
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
                 : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:bg-slate-800/90 hover:text-white'
             }`}
           >
@@ -798,7 +924,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer border ${
               activeTab === 'placement'
-                ? 'bg-gradient-to-r from-violet-500 to-fuchsia-500 text-white border-transparent shadow-lg shadow-violet-500/25'
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm'
                 : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:bg-slate-800/90 hover:text-white'
             }`}
           >
@@ -824,7 +950,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
             }}
             className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold transition cursor-pointer border ${
               activeTab === 'wheel'
-                ? 'bg-gradient-to-r from-amber-500 to-orange-500 text-white border-transparent shadow-lg shadow-amber-500/25'
+                ? 'bg-amber-600 text-white border-amber-500 shadow-sm'
                 : 'bg-slate-900/70 text-slate-300 border-slate-800 hover:bg-slate-800/90 hover:text-white'
             }`}
           >
@@ -893,7 +1019,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           </div>
 
           {/* 🎲 GÜNÜN MEYDAN OKUMASI (2x XP) FEATURED BANNER */}
-          <div className="relative overflow-hidden rounded-2xl border border-amber-500/40 bg-gradient-to-r from-amber-500/15 via-orange-500/10 to-fuchsia-500/15 p-5 shadow-xl">
+          <div className="relative overflow-hidden rounded-2xl border border-amber-500/35 bg-slate-900/90 p-5 shadow-md">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -928,7 +1054,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <button
                 type="button"
                 onClick={() => openChallenge(dailyChallenge)}
-                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-black text-sm text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 active:scale-95 transition shadow-lg shadow-amber-500/25 cursor-pointer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-bold text-sm text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 transition cursor-pointer"
               >
                 <Zap className="w-4 h-4 fill-current" />
                 <span>
@@ -937,6 +1063,117 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* 🤖 AI ÖZEL SORU ÜRETİCİ */}
+          <div className="rounded-2xl border border-indigo-500/35 bg-slate-900/90 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">
+                    🤖 AI ile Sana Özel Soru Üret ({LANGUAGES[activeLang].name})
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Konu ve zorluk seç, OpenRouter AI sıfırdan çözülebilir yeni bir soru yazsın!
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setAiGenOpen((v) => !v);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                <span>{aiGenOpen ? 'Paneli Gizle' : 'Özel Soru Üret'}</span>
+              </button>
+            </div>
+
+            {aiGenOpen && (
+              <div className="pt-3 border-t border-slate-800 space-y-3 animate-pop">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-xs font-semibold text-slate-400 mr-1">Konu:</span>
+                  {[
+                    'C# Konsol',
+                    'C# OOP & Sınıflar',
+                    'Döngüler',
+                    'Diziler & Listeler',
+                    'Koşullar (if/else)',
+                    'Algoritma / AlgoLeague',
+                  ].map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setAiGenTopic(t);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                        aiGenTopic === t
+                          ? 'bg-indigo-600/25 border-indigo-400 text-indigo-200'
+                          : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-400 mr-1">Zorluk:</span>
+                    {DIFFICULTY_ORDER.map((t) => {
+                      const m = DIFFICULTY_META[t];
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            sound.click();
+                            setAiGenTier(t);
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                            aiGenTier === t
+                              ? m.badgeClass
+                              : 'bg-slate-950 border-slate-800 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {m.emoji} {m.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={aiGenLoading}
+                    onClick={() => void handleGenerateAiChallenge()}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white transition cursor-pointer"
+                  >
+                    {aiGenLoading ? (
+                      <>
+                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                        <span>Üretiliyor...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>Soruyu Oluştur &amp; Aç</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {aiGenNote && (
+                  <p className="text-xs text-amber-300">{aiGenNote}</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Filter Strip */}
@@ -1275,7 +1512,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <button
                 type="button"
                 onClick={handleAskKodHoca}
-                className="w-full flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-r from-violet-600 via-indigo-600 to-sky-600 hover:brightness-110 active:scale-[0.99] transition shadow-lg shadow-indigo-500/25 cursor-pointer"
+                className="w-full flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl font-bold text-sm text-white bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] transition cursor-pointer"
               >
                 <MessageCircleQuestion className="w-5 h-5" />
                 <span>🤔 Mantığını Anlamadım — Kod Hoca&apos;ya Sor!</span>
@@ -1480,6 +1717,26 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         ? customRunOutput.output.trim() || '(Çıktı üretilmedi)'
                         : customRunOutput.error}
                     </pre>
+                    {!customRunOutput.ok && customRunOutput.error && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          emitMascotEvent({
+                            openChat: true,
+                            mood: 'oops',
+                            question: `"${activeChallenge.title}" görevinde (${LANGUAGES[activeLang].name}) şu hatayı alıyorum: ${customRunOutput.error}. Nasıl düzeltirim?`,
+                            contextTopic: activeChallenge.topic,
+                            contextCode: currentCode,
+                            lastError: customRunOutput.error,
+                            aiMode: 'review',
+                          });
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 font-sans text-[11px] font-semibold text-rose-100 transition cursor-pointer"
+                      >
+                        <span>🩺 AI ile Hatayı Açıkla</span>
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -1506,7 +1763,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       </div>
                     </div>
 
-                    {activeChallengeIndex < PRACTICE_CHALLENGES.length - 1 && (
+                    {activeChallengeIndex >= 0 &&
+                      activeChallengeIndex < PRACTICE_CHALLENGES.length - 1 && (
                       <button
                         type="button"
                         onClick={() =>
@@ -1667,9 +1925,29 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                               {!outcome ? (
                                 <span className="text-slate-500 italic">Henüz çalıştırılmadı</span>
                               ) : outcome.error ? (
-                                <span className="text-rose-300 font-semibold break-words">
-                                  {outcome.error}
-                                </span>
+                                <div className="space-y-1.5">
+                                  <span className="block text-rose-300 font-semibold break-words">
+                                    {outcome.error}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      sound.click();
+                                      emitMascotEvent({
+                                        openChat: true,
+                                        mood: 'oops',
+                                        question: `"${activeChallenge.title}" testinde (${LANGUAGES[activeLang].name}) şu hatayı alıyorum: ${outcome.error}. Adım adım düzeltmeme yardım eder misin?`,
+                                        contextTopic: activeChallenge.topic,
+                                        contextCode: currentCode,
+                                        lastError: outcome.error,
+                                        aiMode: 'review',
+                                      });
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-[11px] font-semibold text-rose-100 transition cursor-pointer"
+                                  >
+                                    <span>🩺 AI ile Hatayı Açıkla</span>
+                                  </button>
+                                </div>
                               ) : (
                                 <pre
                                   className={`font-mono whitespace-pre-wrap ${
@@ -1701,7 +1979,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         <div className="animate-pop">
           {/* INTRO SCREEN */}
           {examPhase === 'intro' && (
-            <div className="max-w-4xl mx-auto rounded-3xl border border-violet-500/35 bg-gradient-to-br from-slate-900 via-violet-950/35 to-slate-950 p-6 sm:p-8 shadow-2xl space-y-6">
+            <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-lg space-y-6">
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="relative shrink-0">
                   <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-gradient-to-br from-violet-500/20 to-indigo-500/10 border border-violet-400/40 p-2 flex items-center justify-center shadow-xl">
@@ -1799,7 +2077,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <button
                   type="button"
                   onClick={startPlacementExam}
-                  className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl text-base font-black text-white bg-gradient-to-r from-violet-500 via-fuchsia-500 to-indigo-500 hover:brightness-110 active:scale-95 transition shadow-xl shadow-violet-500/30 cursor-pointer"
+                  className="inline-flex items-center gap-2.5 px-8 py-3.5 rounded-xl text-base font-bold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition cursor-pointer"
                 >
                   <Timer className="w-5 h-5" />
                   <span>{profile.placementRank ? 'Sınava Tekrar Başla' : 'Sınava Başla (05:00)'}</span>
@@ -1925,7 +2203,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                           onClick={() => selectExamOption(idx)}
                           className={`flex items-center gap-3 text-left p-4 rounded-2xl border transition cursor-pointer ${
                             active
-                              ? 'bg-indigo-500/20 border-indigo-400 text-white shadow-lg shadow-indigo-500/15'
+                              ? 'bg-indigo-600/20 border-indigo-400 text-white'
                               : 'bg-slate-950/70 border-slate-800 text-slate-200 hover:border-slate-600 hover:bg-slate-800/60'
                           }`}
                         >
@@ -2220,7 +2498,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* =================================================================== */}
       {activeTab === 'wheel' && (
         <div className="max-w-4xl mx-auto space-y-6 animate-pop">
-          <div className="rounded-3xl border border-amber-500/35 bg-gradient-to-br from-slate-900 via-amber-950/25 to-slate-950 p-6 sm:p-8 shadow-2xl space-y-6">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-lg space-y-6">
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-extrabold">
                 <Dices className="w-3.5 h-3.5" />
@@ -2362,7 +2640,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 type="button"
                 disabled={isSpinning || wheelPool.length === 0}
                 onClick={handleSpinWheel}
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-black text-slate-950 bg-gradient-to-r from-amber-400 via-orange-400 to-yellow-400 hover:brightness-110 active:scale-95 disabled:opacity-45 transition shadow-xl shadow-amber-500/25 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-2 px-7 py-3 rounded-xl text-sm font-bold text-slate-950 bg-amber-400 hover:bg-amber-300 active:scale-95 disabled:opacity-45 transition cursor-pointer disabled:cursor-not-allowed"
               >
                 {isSpinning ? (
                   <RefreshCw className="w-4 h-4 animate-spin" />
