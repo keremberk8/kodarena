@@ -24,12 +24,17 @@ import {
   Home,
   KeyRound,
   Lock,
+  LogIn,
+  LogOut,
   Menu,
   Shirt,
+  Smartphone,
   Swords,
   Target,
   Terminal,
+  Trophy,
   Unlock,
+  UserPlus,
   Volume2,
   VolumeX,
   X,
@@ -41,6 +46,10 @@ interface NavbarProps {
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
   onOpenAiSettings: () => void;
+  onOpenInvite: () => void;
+  authUsername: string | null;
+  onOpenLogin: () => void;
+  onLogout: () => void;
 }
 
 const LANG_ORDER: CodeLanguage[] = ALL_CODE_LANGUAGES;
@@ -64,6 +73,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   profile,
   onUpdateProfile,
   onOpenAiSettings,
+  onOpenInvite,
+  authUsername,
+  onOpenLogin,
+  onLogout,
 }) => {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
@@ -87,16 +100,17 @@ export const Navbar: React.FC<NavbarProps> = ({
   const primaryNav: { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[] = [
     { id: 'home', label: 'Ana Sayfa', icon: <Home className="w-4 h-4" /> },
     { id: 'academy', label: 'Akademi', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'practice', label: 'Kendini Dene', icon: <Target className="w-4 h-4" /> },
+    { id: 'practice', label: 'Pratik', icon: <Target className="w-4 h-4" /> },
     { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-4 h-4" />, matchPrefix: 'game' },
+    { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-4 h-4" /> },
     { id: 'github', label: 'GitHub', icon: <Github className="w-4 h-4" /> },
-    { id: 'advisor', label: 'Ödev Öner', icon: <ClipboardList className="w-4 h-4" /> },
+    { id: 'advisor', label: 'Ödev', icon: <ClipboardList className="w-4 h-4" /> },
   ];
 
   const studioNav: { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[] = [
     { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
     { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
-    { id: 'sandbox', label: 'Atölye', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
+    { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
     { id: 'multiplayer', label: 'Arena', desc: 'Çok Oyunculu Yarışma', icon: <Swords className="w-4 h-4" /> },
   ];
 
@@ -139,7 +153,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#09090B]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-[#0B1220]/95 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 shrink-0">
@@ -149,7 +163,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 setMobileMenuOpen((v) => !v);
               }}
-              className="md:hidden p-2 rounded-xl border border-zinc-800 bg-zinc-900 text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+              className="lg:hidden p-2 rounded-xl border border-slate-800 bg-[#131C2E] text-slate-200 hover:bg-slate-800 cursor-pointer"
               aria-label="Menüyü aç"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -160,14 +174,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => navigateAndClose('home')}
               className="flex items-center gap-2.5 cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-white text-zinc-950 flex items-center justify-center font-mono font-black text-xs">
+              <div className="w-8 h-8 rounded-lg bg-emerald-500 text-slate-950 flex items-center justify-center font-mono font-black text-xs shadow-sm">
                 &lt;/&gt;
               </div>
               <div className="text-left leading-tight">
                 <div className="font-bold tracking-tight text-sm sm:text-base text-white">
                   KODARENA
                 </div>
-                <div className="text-[10px] font-medium text-zinc-500 hidden sm:block">
+                <div className="text-[10px] font-medium text-slate-400 hidden sm:block">
                   Kodlama &amp; Kulüp Platformu
                 </div>
               </div>
@@ -175,7 +189,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
 
           {/* Center: Clean Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1">
+          <nav className="hidden lg:flex items-center gap-1">
             {primaryNav.map((item) => {
               const active = isNavActive(item);
               return (
@@ -183,10 +197,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => navigateAndClose(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition whitespace-nowrap cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-white text-zinc-950 font-semibold'
-                      : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                      ? 'bg-emerald-500 text-slate-950 font-semibold'
+                      : 'text-slate-300 hover:text-white hover:bg-[#131C2E]'
                   }`}
                 >
                   {item.icon}
@@ -205,10 +219,10 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowLevelMenu(false);
                   setShowStudioMenu((v) => !v);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 lg:px-3 py-1.5 rounded-lg text-xs lg:text-sm font-medium transition whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap cursor-pointer ${
                   isStudioRoute
-                    ? 'bg-white text-zinc-950 font-semibold'
-                    : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                    ? 'bg-emerald-500 text-slate-950 font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-[#131C2E]'
                 }`}
               >
                 <span>Stüdyolar</span>
@@ -218,7 +232,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {showStudioMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowStudioMenu(false)} />
-                  <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-zinc-800 bg-zinc-950 p-2 shadow-2xl z-50 animate-pop space-y-1">
+                  <div className="absolute left-0 mt-2 w-64 rounded-2xl border border-slate-800 bg-[#131C2E] p-2 shadow-2xl z-50 animate-pop space-y-1">
                     {studioNav.map((st) => {
                       const active = route === st.id;
                       return (
@@ -228,14 +242,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onClick={() => navigateAndClose(st.id)}
                           className={`w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-xl transition cursor-pointer ${
                             active
-                              ? 'bg-white text-zinc-950'
-                              : 'text-zinc-200 hover:bg-zinc-900'
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'text-slate-200 hover:bg-[#0B1220]'
                           }`}
                         >
                           <span className="mt-0.5 shrink-0">{st.icon}</span>
                           <div className="min-w-0">
                             <div className="text-xs font-semibold">{st.label}</div>
-                            <div className={`text-[11px] ${active ? 'text-zinc-700' : 'text-zinc-400'}`}>
+                            <div className={`text-[11px] ${active ? 'text-slate-800' : 'text-slate-400'}`}>
                               {st.desc}
                             </div>
                           </div>
@@ -248,28 +262,55 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
           </nav>
 
-          {/* Right Controls: BYOK AI + Level + Language + Sound + Profile */}
+          {/* Right Controls: Invite + APK + AI Key + Level + Lang + Sound + Profile */}
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                onOpenInvite();
+              }}
+              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-sky-300 transition cursor-pointer"
+              title="Arkadaşını Davet Et"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">Davet</span>
+            </button>
+
+            <a
+              href="/downloads/KODARENA.apk"
+              download="KODARENA.apk"
+              className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition"
+              title="Android APK İndir"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>APK</span>
+            </a>
+
             <button
               type="button"
               onClick={() => {
                 sound.click();
                 onOpenAiSettings();
               }}
-              className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition cursor-pointer"
+              className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+                userKeyActive
+                  ? 'border-emerald-500/30 bg-[#131C2E] hover:bg-slate-800 text-slate-200'
+                  : 'border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200'
+              }`}
               title="API Anahtarı & Model Seç"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">AI</span>
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  userKeyActive ? 'bg-emerald-400' : 'bg-zinc-500'
+                  userKeyActive ? 'bg-emerald-400' : 'bg-amber-400 animate-pulse'
                 }`}
               />
             </button>
 
             {/* Level Picker */}
-            <div className="relative hidden sm:block">
+            <div className="relative hidden md:block">
               <button
                 type="button"
                 onClick={() => {
@@ -278,19 +319,19 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowStudioMenu(false);
                   setShowLevelMenu((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-medium text-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
                 title="Seviyeni Seç"
               >
                 <span>{activeLevelInfo.emoji}</span>
-                <span className="hidden xl:inline">{activeLevelInfo.label}</span>
+                <span className="hidden 2xl:inline">{activeLevelInfo.label}</span>
                 <ChevronDown className="w-3 h-3 opacity-75" />
               </button>
 
               {showLevelMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowLevelMenu(false)} />
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-zinc-800 bg-zinc-950 p-2.5 shadow-2xl z-50 animate-pop space-y-1">
-                    <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border border-slate-800 bg-[#131C2E] p-2.5 shadow-2xl z-50 animate-pop space-y-1">
+                    <div className="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Seviye Seç
                     </div>
                     {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lvl) => {
@@ -307,14 +348,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                           }}
                           className={`w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-xl border transition cursor-pointer ${
                             selected
-                              ? 'bg-white text-zinc-950 border-white'
-                              : 'border-transparent hover:bg-zinc-900 text-zinc-300'
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                              : 'border-transparent hover:bg-[#0B1220] text-slate-300'
                           }`}
                         >
                           <span className="text-sm leading-none mt-0.5">{info.emoji}</span>
                           <div className="min-w-0">
                             <div className="text-xs font-bold">{info.label}</div>
-                            <div className={`text-[11px] ${selected ? 'text-zinc-700' : 'text-zinc-400'}`}>
+                            <div className={`text-[11px] ${selected ? 'text-slate-800' : 'text-slate-400'}`}>
                               {info.desc}
                             </div>
                           </div>
@@ -336,7 +377,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowStudioMenu(false);
                   setShowLangMenu((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-100 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-semibold text-slate-100 transition cursor-pointer"
                 title="Programlama Dili Seç"
               >
                 <span>{activeLang.icon}</span>
@@ -347,8 +388,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               {showLangMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowLangMenu(false)} />
-                  <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-zinc-800 bg-zinc-950 p-2 shadow-2xl z-50 animate-pop space-y-1">
-                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  <div className="absolute right-0 mt-2 w-60 rounded-2xl border border-slate-800 bg-[#131C2E] p-2 shadow-2xl z-50 animate-pop space-y-1">
+                    <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                       Programlama Dili Seç
                     </div>
                     {LANG_ORDER.map((lid) => {
@@ -361,14 +402,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                           onClick={() => selectLanguage(lid)}
                           className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-xl border transition cursor-pointer ${
                             selected
-                              ? 'bg-white text-zinc-950 border-white'
-                              : 'border-transparent hover:bg-zinc-900 text-zinc-300'
+                              ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                              : 'border-transparent hover:bg-[#0B1220] text-slate-300'
                           }`}
                         >
                           <span className="text-base leading-none">{m.icon}</span>
                           <div className="min-w-0 flex-1">
                             <div className="text-xs font-bold">{m.name}</div>
-                            <div className={`text-[11px] truncate ${selected ? 'text-zinc-700' : 'text-zinc-400'}`}>
+                            <div className={`text-[11px] truncate ${selected ? 'text-slate-800' : 'text-slate-400'}`}>
                               {m.tagline}
                             </div>
                           </div>
@@ -383,10 +424,10 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={toggleSound}
-              className="hidden sm:inline-flex p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition cursor-pointer"
+              className="hidden sm:inline-flex p-2 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer"
               title={profile.soundEnabled ? 'Sesi Kapat' : 'Sesi Aç'}
             >
-              {profile.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-zinc-500" />}
+              {profile.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
             </button>
 
             <button
@@ -396,12 +437,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setNameInput(profile.name);
                 setShowProfileModal(true);
               }}
-              className="flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 transition cursor-pointer"
+              className="flex items-center gap-1.5 pl-2 pr-2.5 py-1 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
               title="Profil, Rozetler & Maskot Gardırobu"
             >
               <span className="text-base leading-none">{profile.avatar}</span>
-              <span className="hidden xl:inline text-xs font-semibold text-zinc-200 max-w-[84px] truncate">
-                {profile.name}
+              <span className="hidden xl:inline text-xs font-semibold text-slate-200 max-w-[84px] truncate">
+                {authUsername || profile.name}
               </span>
             </button>
           </div>
@@ -409,7 +450,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         {/* Clean Mobile Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-zinc-800 bg-zinc-950 px-4 py-4 space-y-3 animate-pop">
+          <div className="lg:hidden border-t border-slate-800 bg-[#131C2E] px-4 py-4 space-y-3 animate-pop">
             <div className="grid grid-cols-2 gap-2">
               {[...primaryNav, ...studioNav].map((item) => {
                 const active = route === item.id;
@@ -420,8 +461,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     onClick={() => navigateAndClose(item.id)}
                     className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                       active
-                        ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-200'
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-200'
                     }`}
                   >
                     {item.icon}
@@ -431,7 +472,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               })}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-zinc-800">
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onOpenInvite();
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-sky-500/30 bg-sky-500/10 text-sky-200 cursor-pointer"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Arkadaş Davet Et</span>
+              </button>
+              <a
+                href="/downloads/KODARENA.apk"
+                download="KODARENA.apk"
+                className="flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-emerald-500/30 bg-emerald-500/10 text-emerald-200"
+              >
+                <Smartphone className="w-3.5 h-3.5" />
+                <span>APK İndir</span>
+              </a>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-800">
               <div className="flex items-center gap-1.5">
                 {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lv) => (
                   <button
@@ -443,8 +506,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
                       activeLevelKey === lv
-                        ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-zinc-900 border-zinc-800 text-zinc-300'
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-300'
                     }`}
                   >
                     {SKILL_LEVELS[lv].emoji}
@@ -455,7 +518,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={toggleSound}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs text-zinc-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0B1220] border border-slate-800 text-xs text-slate-200 cursor-pointer"
               >
                 {profile.soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
                 <span>{profile.soundEnabled ? 'Ses Açık' : 'Sessiz'}</span>
@@ -468,13 +531,15 @@ export const Navbar: React.FC<NavbarProps> = ({
       {/* Profile, Outfits & Badges Modal */}
       {showProfileModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
-          <div className="w-full max-w-xl rounded-2xl border border-zinc-800 bg-zinc-950 p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-[#131C2E] p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <span className="text-3xl">{profile.avatar}</span>
                 <div>
-                  <h2 className="text-lg font-bold text-white">Kodcu Profili &amp; Gardırop</h2>
-                  <p className="text-xs text-zinc-400">
+                  <h2 className="text-lg font-bold text-white">
+                    {authUsername ? `@${authUsername} · Profil` : 'Kodcu Profili & Gardırop'}
+                  </h2>
+                  <p className="text-xs text-slate-400">
                     {rank.badge} {rank.title} · {profile.xp} XP · {activeLang.icon} {activeLang.name}
                   </p>
                 </div>
@@ -482,14 +547,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowProfileModal(false)}
-                className="p-1.5 rounded-lg hover:bg-zinc-900 text-zinc-400 cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Takma Adın
               </label>
               <input
@@ -497,12 +562,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 maxLength={20}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 Avatar Seç
               </label>
               <div className="grid grid-cols-6 gap-2">
@@ -516,8 +581,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                     }}
                     className={`h-11 rounded-xl text-xl flex items-center justify-center border transition cursor-pointer ${
                       profile.avatar === av
-                        ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-zinc-900 border-zinc-800 hover:border-zinc-600'
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-[#0B1220] border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     {av}
@@ -528,7 +593,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Mascot Outfit Wardrobe */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Shirt className="w-3.5 h-3.5" /> Kod Hoca Maskot Kombini
               </label>
               <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
@@ -544,8 +609,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       }}
                       className={`flex flex-col items-center p-2 rounded-xl border transition cursor-pointer ${
                         active
-                          ? 'bg-zinc-800 border-white text-white'
-                          : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:border-zinc-600'
+                          ? 'bg-emerald-500/15 border-emerald-500 text-white'
+                          : 'bg-[#0B1220] border-slate-800 text-slate-400 hover:border-slate-600'
                       }`}
                     >
                       {opt.src ? (
@@ -561,13 +626,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Club Captain Toggle */}
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-zinc-900 border border-zinc-800">
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800">
               <div>
                 <div className="text-sm font-semibold text-white flex items-center gap-1.5">
-                  {profile.unlockAllMode ? <Unlock className="w-4 h-4 text-emerald-400" /> : <Lock className="w-4 h-4 text-zinc-400" />}
+                  {profile.unlockAllMode ? <Unlock className="w-4 h-4 text-emerald-400" /> : <Lock className="w-4 h-4 text-slate-400" />}
                   Kulüp Kaptanı Modu (Tüm Dersleri Aç)
                 </div>
-                <p className="text-xs text-zinc-400">
+                <p className="text-xs text-slate-400">
                   İleri seviye dersleri ve kilitli bölümleri beklemeden hemen açar.
                 </p>
               </div>
@@ -579,8 +644,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                 }}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
                   profile.unlockAllMode
-                    ? 'bg-white text-zinc-950'
-                    : 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
                 }`}
               >
                 {profile.unlockAllMode ? 'AÇIK' : 'KAPALI'}
@@ -589,7 +654,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Badges */}
             <div className="space-y-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5" /> Kulüp Rozetleri ({profile.badges.length}/{Object.keys(BADGE_CATALOG).length})
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -600,8 +665,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       key={id}
                       className={`flex items-center gap-2.5 p-2.5 rounded-xl border ${
                         unlocked
-                          ? 'bg-zinc-900 border-zinc-700 text-zinc-100'
-                          : 'bg-zinc-950 border-zinc-900 text-zinc-500 opacity-60'
+                          ? 'bg-[#0B1220] border-slate-700 text-slate-100'
+                          : 'bg-[#0B1220]/40 border-slate-900 text-slate-500 opacity-60'
                       }`}
                     >
                       <span className="text-xl">{unlocked ? b.icon : '🔒'}</span>
@@ -615,21 +680,49 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setShowProfileModal(false)}
-                className="px-4 py-2 rounded-xl text-sm font-medium text-zinc-300 hover:bg-zinc-900 cursor-pointer"
-              >
-                Vazgeç
-              </button>
-              <button
-                type="button"
-                onClick={saveProfileEdits}
-                className="px-5 py-2 rounded-xl text-sm font-bold text-zinc-950 bg-white hover:bg-zinc-200 cursor-pointer"
-              >
-                Kaydet
-              </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+              {authUsername ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    onLogout();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Çıkış Yap</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowProfileModal(false);
+                    onOpenLogin();
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/30 cursor-pointer"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Hesap Oluştur / Giriş Yap</span>
+                </button>
+              )}
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowProfileModal(false)}
+                  className="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 cursor-pointer"
+                >
+                  Vazgeç
+                </button>
+                <button
+                  type="button"
+                  onClick={saveProfileEdits}
+                  className="px-5 py-2 rounded-xl text-sm font-bold text-slate-950 bg-emerald-500 hover:bg-emerald-400 cursor-pointer"
+                >
+                  Kaydet
+                </button>
+              </div>
             </div>
           </div>
         </div>

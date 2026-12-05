@@ -201,7 +201,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   const [studioState, setStudioState] = useState<MascotAnimState>('idle');
   const [studioSrc, setStudioSrc] = useState<string>('/mascot/casual.png');
   const [studioMsg, setStudioMsg] = useState<string>(
-    'Selam! Ben Duolingo fiziğiyle çalışan yeni MascotAnimator motoruyum!'
+    'Aferimm aslanıımm! Cips kola getirdim, hadi biraz daha kodlayalım!'
   );
   const [hasByok, setHasByok] = useState<boolean>(() => hasUserApiKey());
   const [wardrobeReaction, setWardrobeReaction] = useState<string>(
@@ -584,12 +584,12 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
     const curiousBadge = BADGE_CATALOG.curious_mind;
     const isAiReady = hasByok || aiConfigured;
     return (
-      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[440px] h-[min(84vh,660px)] flex flex-col rounded-2xl bg-zinc-950 border border-zinc-800 shadow-2xl overflow-hidden animate-pop">
+      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[440px] h-[min(84vh,660px)] flex flex-col rounded-2xl bg-[#131C2E] border border-slate-800 shadow-2xl overflow-hidden animate-pop">
         {/* Header */}
-        <div className="relative px-4 py-3 bg-zinc-900 border-b border-zinc-800">
+        <div className="relative px-4 py-3 bg-[#0B1220] border-b border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative shrink-0 w-12 h-12 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center overflow-hidden">
+              <div className="relative shrink-0 w-12 h-12 rounded-xl bg-[#131C2E] border border-slate-800 flex items-center justify-center overflow-hidden">
                 <MascotAnimator
                   characterSrc={spriteUrl}
                   state={
@@ -606,7 +606,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                   className="scale-[0.58]"
                 />
                 <span
-                  className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-zinc-950 ${
+                  className={`absolute bottom-0.5 right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-[#131C2E] ${
                     isAiReady ? 'bg-emerald-400' : 'bg-amber-400'
                   }`}
                 />
@@ -620,13 +620,13 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     className={`text-[10px] px-1.5 py-0.5 rounded-full border font-medium ${
                       isAiReady
                         ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                        : 'bg-zinc-900 text-zinc-300 border-zinc-700'
+                        : 'bg-slate-800 text-slate-300 border-slate-700'
                     }`}
                   >
                     {hasByok ? 'Kendi AI Anahtarın' : isAiReady ? 'AI Aktif' : 'Yerel Mod'}
                   </span>
                 </div>
-                <p className="text-[11px] text-zinc-400 truncate">
+                <p className="text-[11px] text-slate-400 truncate">
                   {profile.mascotOutfit === 'auto'
                     ? `Otomatik · ${resolvedOutfitMeta.label}`
                     : resolvedOutfitMeta.label}
@@ -642,7 +642,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                   window.dispatchEvent(new CustomEvent('kodarena:open-ai-settings'));
                 }}
                 title="API Anahtarı & Model Seç"
-                className="p-1.5 rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition cursor-pointer"
+                className="p-1.5 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition cursor-pointer"
                 aria-label="AI Ayarları"
               >
                 <KeyRound className="w-3.5 h-3.5" />
@@ -659,7 +659,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               <button
                 type="button"
                 onClick={handleCloseDrawer}
-                className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
                 aria-label="Mentor penceresini kapat"
               >
                 <X className="w-4 h-4" />
@@ -668,7 +668,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           </div>
 
           {/* Drawer Tabs */}
-          <div className="mt-3 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800">
+          <div className="mt-3 grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#131C2E] border border-slate-800">
             <button
               type="button"
               onClick={() => {
@@ -677,8 +677,8 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               }}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'chat'
-                  ? 'bg-white text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
               }`}
             >
               <MessageCircleQuestion className="w-3.5 h-3.5" />
@@ -692,8 +692,8 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               }}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'wardrobe'
-                  ? 'bg-white text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
               }`}
             >
               <Shirt className="w-3.5 h-3.5" />
@@ -707,8 +707,8 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               }}
               className={`flex items-center justify-center gap-1 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                 drawerTab === 'studio'
-                  ? 'bg-white text-zinc-950'
-                  : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/70'
               }`}
             >
               <PlaySquare className="w-3.5 h-3.5" />
@@ -1035,19 +1035,19 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         {/* TAB 3: MascotAnimator Interactive Test Studio */}
         {drawerTab === 'studio' && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 pt-20 flex flex-col items-center justify-end min-h-[250px]">
+            <div className="rounded-2xl border border-slate-800 bg-[#0B1220] p-4 pt-20 flex flex-col items-center justify-end min-h-[250px]">
               <MascotAnimator
                 characterSrc={studioSrc}
                 state={studioState}
                 message={studioState === 'talking' || studioState === 'error' ? studioMsg : undefined}
                 size="lg"
                 onClick={() => sound.click()}
-                title="Jöle zıplama testi için maskota tıkla!"
+                title="Zıplama testi için maskota tıkla!"
               />
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 5 Animasyon Durumu (Tek Tıkla Test Et)
               </div>
               <div className="grid grid-cols-5 gap-1.5">
@@ -1071,8 +1071,8 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     }}
                     className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                       studioState === st.id
-                        ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     {st.label}
@@ -1082,7 +1082,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Karakter Görseli (`characterSrc`)
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -1096,8 +1096,8 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     }}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
                       studioSrc === o.src
-                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                        ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                        : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     {o.label}
@@ -1109,22 +1109,22 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                 value={studioSrc}
                 onChange={(e) => setStudioSrc(e.target.value)}
                 placeholder="/mascot/yeni-karakter.png"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-mono text-zinc-200 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-1.5 text-xs font-mono text-slate-200 focus:border-emerald-500 focus:outline-none"
               />
             </div>
 
             <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Konuşma Balonu Metni (Daktilo Efekti)
               </div>
               <input
                 type="text"
                 value={studioMsg}
                 onChange={(e) => setStudioMsg(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
               />
-              <p className="text-[11px] text-zinc-500">
-                İpucu: Karakterin üzerine gelince büyür, tıklayınca jöle gibi yaylanır!
+              <p className="text-[11px] text-slate-500">
+                İpucu: Karakterin üzerine gelince büyür, tıklayınca neşeyle zıplar!
               </p>
             </div>
           </div>
@@ -1169,103 +1169,6 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         >
           Göster
         </button>
-        {/* TAB 3: MascotAnimator Interactive Test Studio */}
-        {drawerTab === 'studio' && (
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
-            <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-4 pt-20 flex flex-col items-center justify-end min-h-[250px]">
-              <MascotAnimator
-                characterSrc={studioSrc}
-                state={studioState}
-                message={studioState === 'talking' || studioState === 'error' ? studioMsg : undefined}
-                size="lg"
-                onClick={() => sound.click()}
-                title="Jöle zıplama testi için maskota tıkla!"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                5 Animasyon Durumu (Tek Tıkla Test Et)
-              </div>
-              <div className="grid grid-cols-5 gap-1.5">
-                {(
-                  [
-                    { id: 'idle', label: 'Idle' },
-                    { id: 'thinking', label: 'Think' },
-                    { id: 'success', label: 'Success' },
-                    { id: 'error', label: 'Error' },
-                    { id: 'talking', label: 'Talk' },
-                  ] as { id: MascotAnimState; label: string }[]
-                ).map((st) => (
-                  <button
-                    key={st.id}
-                    type="button"
-                    onClick={() => {
-                      sound.click();
-                      setStudioState(st.id);
-                      if (st.id === 'success') sound.correct();
-                      if (st.id === 'error') sound.wrong();
-                    }}
-                    className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                      studioState === st.id
-                        ? 'bg-white text-zinc-950 border-white'
-                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
-                    }`}
-                  >
-                    {st.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                Karakter Görseli (`characterSrc`)
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {MASCOT_OUTFITS.slice(0, 6).map((o) => (
-                  <button
-                    key={o.id}
-                    type="button"
-                    onClick={() => {
-                      sound.click();
-                      setStudioSrc(o.src);
-                    }}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-medium border transition cursor-pointer ${
-                      studioSrc === o.src
-                        ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                        : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
-                    }`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-              </div>
-              <input
-                type="text"
-                value={studioSrc}
-                onChange={(e) => setStudioSrc(e.target.value)}
-                placeholder="/mascot/yeni-karakter.png"
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-1.5 text-xs font-mono text-zinc-200 focus:border-zinc-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
-                Konuşma Balonu Metni (Daktilo Efekti)
-              </div>
-              <input
-                type="text"
-                value={studioMsg}
-                onChange={(e) => setStudioMsg(e.target.value)}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100 focus:border-zinc-500 focus:outline-none"
-              />
-              <p className="text-[11px] text-zinc-500">
-                İpucu: Karakterin üzerine gelince büyür, tıklayınca jöle gibi yaylanır!
-              </p>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -1338,7 +1241,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           <button
             type="button"
             onClick={() => handleOpenDrawer('chat')}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-zinc-200 text-zinc-950 text-xs font-bold shadow-lg border border-zinc-200 transition-all cursor-pointer active:scale-95"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold shadow-lg border border-emerald-400/50 transition-all cursor-pointer active:scale-95"
           >
             <span>💬 Hoca'ya Sor</span>
           </button>
@@ -1347,7 +1250,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             <button
               type="button"
               onClick={() => handleOpenDrawer('studio')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[11px] font-semibold border border-zinc-800 shadow-md transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#131C2E]/95 hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700 shadow-md transition-all cursor-pointer active:scale-95"
               title="Animasyon Stüdyosu (5 Durum Testi)"
             >
               <span>🎬 Test</span>
@@ -1355,7 +1258,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             <button
               type="button"
               onClick={() => handleOpenDrawer('wardrobe')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-950/90 hover:bg-zinc-800 text-zinc-200 hover:text-white text-[11px] font-semibold border border-zinc-800 shadow-md transition-all cursor-pointer active:scale-95"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#131C2E]/95 hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-semibold border border-slate-700 shadow-md transition-all cursor-pointer active:scale-95"
               title="Kod Hoca'nın kostümünü değiştir"
             >
               <span>👔 Kostüm</span>

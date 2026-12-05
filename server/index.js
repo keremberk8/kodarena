@@ -5,6 +5,7 @@ import cors from 'cors';
 import os from 'os';
 import path from 'path';
 import fs from 'fs';
+import crypto from 'crypto';
 import { fileURLToPath } from 'url';
 import {
   CLASH_CHALLENGES,
@@ -360,11 +361,258 @@ app.get('/api/github/file', async (req, res) => {
     return res.status(400).json({ error: 'Bu dosya metin olarak okunamıyor (çok büyük veya ikili dosya).' });
   }
   try {
-    const content = Buffer.from(fileRes.data.content, 'base64').toString('utf8').slice(0, 16000);
-    return res.json({ path: filePath, size: fileRes.data.size || content.length, content });
+    const fullUtf8 = Buffer.from(fileRes.data.content, 'base64').toString('utf8');
+    const totalLines = fullUtf8.split('\n').length;
+    const truncated = fullUtf8.length > 32000;
+    const content = fullUtf8.slice(0, 32000);
+    return res.json({
+      path: filePath,
+      size: fileRes.data.size || fullUtf8.length,
+      totalLines,
+      truncated,
+      content,
+    });
   } catch {
     return res.status(500).json({ error: 'Dosya çözümlenemedi.' });
   }
+});
+
+// ============================================================================
+// KULÜP ÜYELİK (KAYIT / GİRİŞ) & BİRLEŞİK LİDERLİK TABLOSU
+// ============================================================================
+
+const ACCOUNTS_DIR = path.resolve(__dirname, 'data');
+const ACCOUNTS_FILE = path.join(ACCOUNTS_DIR, 'accounts.json');
+
+function computeUnifiedScore(stats = {}) {
+  const xp = Math.max(0, Number(stats.xp) || 0);
+  const lessonsCount = Math.max(0, Number(stats.lessonsCount) || 0);
+  const challengesCount = Math.max(0, Number(stats.challengesCount) || 0);
+  const gamePoints = Math.max(0, Number(stats.gamePoints) || 0);
+  const badgesCount = Math.max(0, Number(stats.badgesCount) || 0);
+
+  const skillBonusMap = { baslangic: 50, orta: 150, ileri: 300 };
+  const skillBonus = skillBonusMap[stats.skillLevel] ?? 50;
+
+  const placementBonusMap = { comez: 50, cirak: 150, usta: 300, efsane: 500 };
+  const placementBonus = placementBonusMap[stats.placementRank] ?? 0;
+
+  return Math.round(
+    xp +
+      lessonsCount * 35 +
+      challengesCount * 60 +
+      gamePoints * 0.5 +
+      badgesCount * 40 +
+      skillBonus +
+      placementBonus
+  );
+}
+
+function hashPassword(password, salt = crypto.randomBytes(8).toString('hex')) {
+  const derived = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+function verifyPassword(password, storedHash) {
+  if (!storedHash || !storedHash.includes(':')) return false;
+  const [salt, expectedHex] = storedHash.split(':');
+  const actualHex = crypto.scryptSync(String(password), salt, 32).toString('hex');
+  return actualHex === expectedHex;
+}
+
+function loadAccountsStore() {
+  try {
+    if (fs.existsSync(ACCOUNTS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ACCOUNTS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // Disk okuma başarısız olursa başlangıç listesiyle devam et
+  }
+  const seed = [
+    {
+      username: 'ada_dev',
+      avatar: '🦊',
+      passwordHash: hashPassword('kodarena-demo-1'),
+      skillLevel: 'ileri',
+      placementRank: 'usta',
+      xp: 640,
+      lessonsCount: 16,
+      challengesCount: 11,
+      gamePoints: 720,
+      badgesCount: 5,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      username: 'deniz_py',
+      avatar: '🚀',
+      passwordHash: hashPassword('kodarena-demo-2'),
+      skillLevel: 'orta',
+      placementRank: 'cirak',
+      xp: 380,
+      lessonsCount: 9,
+      challengesCount: 6,
+      gamePoints: 410,
+      badgesCount: 3,
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      username: 'can_arduino',
+      avatar: '🤖',
+      passwordHash: hashPassword('kodarena-demo-3'),
+      skillLevel: 'baslangic',
+      placementRank: 'comez',
+      xp: 190,
+      lessonsCount: 5,
+      challengesCount: 3,
+      gamePoints: 220,
+      badgesCount: 2,
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+  seed.forEach((a) => {
+    a.totalScore = computeUnifiedScore(a);
+  });
+  return seed;
+}
+
+let accountsStore = loadAccountsStore();
+
+function saveAccountsStore() {
+  try {
+    if (!fs.existsSync(ACCOUNTS_DIR)) {
+      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true });
+    }
+    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(accountsStore, null, 2), 'utf8');
+  } catch {
+    // Cloud dosya sistemi salt-okunur olursa bellekte devam eder
+  }
+}
+
+function toPublicAccount(a, rank = 0) {
+  return {
+    rank,
+    username: a.username,
+    avatar: a.avatar || '🦊',
+    skillLevel: a.skillLevel || 'baslangic',
+    placementRank: a.placementRank || undefined,
+    xp: a.xp || 0,
+    lessonsCount: a.lessonsCount || 0,
+    challengesCount: a.challengesCount || 0,
+    gamePoints: a.gamePoints || 0,
+    badgesCount: a.badgesCount || 0,
+    totalScore: a.totalScore ?? computeUnifiedScore(a),
+    updatedAt: a.updatedAt,
+  };
+}
+
+function getSortedLeaderboard() {
+  const sorted = [...accountsStore]
+    .map((a) => ({ ...a, totalScore: computeUnifiedScore(a) }))
+    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0) || (b.xp || 0) - (a.xp || 0));
+  return sorted.slice(0, 50).map((a, idx) => toPublicAccount(a, idx + 1));
+}
+
+app.post('/api/auth/register', (req, res) => {
+  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const avatar = typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊';
+  const skillLevel = VALID_DIFFICULTIES.has(req.body?.skillLevel) ? req.body.skillLevel : 'baslangic';
+
+  if (rawName.length < 2 || rawName.length > 24) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adı 2 ile 24 karakter arasında olmalı.' });
+  }
+  if (password.length < 3) {
+    return res.status(400).json({ ok: false, error: 'Şifre en az 3 karakter olmalı.' });
+  }
+  const exists = accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase());
+  if (exists) {
+    return res.status(409).json({ ok: false, error: 'Bu kullanıcı adı zaten kayıtlı. Giriş Yap sekmesini dene.' });
+  }
+
+  const record = {
+    username: rawName,
+    avatar,
+    passwordHash: hashPassword(password),
+    skillLevel,
+    placementRank: undefined,
+    xp: 0,
+    lessonsCount: 0,
+    challengesCount: 0,
+    gamePoints: 0,
+    badgesCount: 0,
+    totalScore: computeUnifiedScore({ skillLevel }),
+    updatedAt: new Date().toISOString(),
+  };
+  accountsStore.push(record);
+  saveAccountsStore();
+
+  const board = getSortedLeaderboard();
+  const me = board.find((x) => x.username.toLowerCase() === record.username.toLowerCase());
+  return res.status(201).json({ ok: true, account: me || toPublicAccount(record, board.length) });
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!rawName || !password) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adı ve şifre gerekli.' });
+  }
+  const found = accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase());
+  if (!found || !verifyPassword(password, found.passwordHash)) {
+    return res.status(401).json({ ok: false, error: 'Kullanıcı adı veya şifre hatalı.' });
+  }
+  const board = getSortedLeaderboard();
+  const me = board.find((x) => x.username.toLowerCase() === found.username.toLowerCase());
+  return res.json({ ok: true, account: me || toPublicAccount(found, 0) });
+});
+
+app.get('/api/leaderboard', (_req, res) => {
+  return res.json({ ok: true, leaderboard: getSortedLeaderboard() });
+});
+
+app.post('/api/leaderboard/sync', (req, res) => {
+  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  if (!rawName || rawName.length < 2) {
+    return res.status(400).json({ ok: false, error: 'Geçerli kullanıcı adı gerekli.' });
+  }
+  const idx = accountsStore.findIndex((a) => a.username.toLowerCase() === rawName.toLowerCase());
+  const nextStats = {
+    avatar: typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : undefined,
+    xp: Math.max(0, Number(req.body?.xp) || 0),
+    lessonsCount: Math.max(0, Number(req.body?.lessonsCount) || 0),
+    challengesCount: Math.max(0, Number(req.body?.challengesCount) || 0),
+    gamePoints: Math.max(0, Number(req.body?.gamePoints) || 0),
+    badgesCount: Math.max(0, Number(req.body?.badgesCount) || 0),
+    skillLevel: VALID_DIFFICULTIES.has(req.body?.skillLevel) ? req.body.skillLevel : 'baslangic',
+    placementRank: typeof req.body?.placementRank === 'string' ? req.body.placementRank : undefined,
+  };
+
+  if (idx === -1) {
+    return res.status(404).json({ ok: false, error: 'Hesap bulunamadı.' });
+  }
+
+  const cur = accountsStore[idx];
+  cur.avatar = nextStats.avatar || cur.avatar;
+  cur.xp = Math.max(cur.xp || 0, nextStats.xp);
+  cur.lessonsCount = Math.max(cur.lessonsCount || 0, nextStats.lessonsCount);
+  cur.challengesCount = Math.max(cur.challengesCount || 0, nextStats.challengesCount);
+  cur.gamePoints = Math.max(cur.gamePoints || 0, nextStats.gamePoints);
+  cur.badgesCount = Math.max(cur.badgesCount || 0, nextStats.badgesCount);
+  cur.skillLevel = nextStats.skillLevel;
+  if (nextStats.placementRank) cur.placementRank = nextStats.placementRank;
+  cur.totalScore = computeUnifiedScore(cur);
+  cur.updatedAt = new Date().toISOString();
+  saveAccountsStore();
+
+  const board = getSortedLeaderboard();
+  const me = board.find((x) => x.username.toLowerCase() === cur.username.toLowerCase());
+  return res.json({
+    ok: true,
+    totalScore: cur.totalScore,
+    rank: me?.rank || board.length,
+    leaderboard: board,
+  });
 });
 
 app.get('/api/snippets', (_req, res) => {

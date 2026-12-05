@@ -1,0 +1,22 @@
+{
+  "name": "KODARENA — Kodlama Kulübü Platformu",
+  "short_name": "KODARENA",
+  "description": "Kodlama kulübü için Python, C#, Arduino, GitHub analizi, oyunlar ve sıralama platformu.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1220",
+  "theme_color": "#0B1220",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/mascot/casual.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/mascot/casual.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

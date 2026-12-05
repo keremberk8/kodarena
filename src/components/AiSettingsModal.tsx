@@ -16,7 +16,7 @@ interface AiSettingsModalProps {
   onClose: () => void;
 }
 
-const PROVIDER_ORDER: AiProvider[] = ['openrouter', 'openai', 'gemini', 'server'];
+const PROVIDER_ORDER: AiProvider[] = ['openrouter', 'claude', 'openai', 'gemini', 'server'];
 
 export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose }) => {
   const [form, setForm] = useState<UserAiSettings>(() => loadUserAiSettings());
@@ -55,7 +55,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
     window.setTimeout(() => {
       setSavedNote(false);
       onClose();
-    }, 650);
+    }, 600);
   };
 
   const handleClearKey = () => {
@@ -88,26 +88,26 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
-      <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
+      <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-white">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">
-                AI Sağlayıcı &amp; Model Ayarları
+                AI Sağlayıcı, Claude / Codex &amp; Model Ayarları
               </h2>
-              <p className="text-xs text-zinc-400">
-                İstediğin API anahtarını ve modeli seç — kodun içine gömülü anahtar yok.
+              <p className="text-xs text-slate-400">
+                Kendi OpenRouter, Claude, OpenAI / Codex veya Gemini anahtarını bağla.
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-900 cursor-pointer"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer"
             aria-label="Kapat"
           >
             <X className="w-5 h-5" />
@@ -115,20 +115,20 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         </div>
 
         {/* Güvenlik Uyarısı */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 py-2.5 text-xs text-zinc-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <span>
-            API anahtarın <strong>sadece senin tarayıcında</strong> (localStorage) saklanır; sunucuda
-            veritabanına kaydedilmez ve kaynak kodunda tutulmaz.
+            API anahtarın <strong>sadece senin tarayıcında</strong> (localStorage) saklanır; kodda
+            gömülü değildir ve sunucuda kaydedilmez.
           </span>
         </div>
 
         {/* Sağlayıcı Seçimi */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             1. Sağlayıcı Seç
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {PROVIDER_ORDER.map((pid) => {
               const active = form.provider === pid;
               return (
@@ -138,8 +138,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   onClick={() => handleSelectProvider(pid)}
                   className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                     active
-                      ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
+                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
                   {PROVIDER_PRESETS[pid].label}
@@ -147,14 +147,14 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               );
             })}
           </div>
-          <p className="text-[11px] text-zinc-400">{preset.hint}</p>
+          <p className="text-[11px] text-slate-400">{preset.hint}</p>
         </div>
 
         {/* API Key Girişi */}
         {form.provider !== 'server' && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
                 2. {preset.label} API Anahtarı
               </label>
               {preset.docsUrl && (
@@ -162,7 +162,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   href={preset.docsUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-[11px] text-zinc-300 underline hover:text-white"
+                  className="text-[11px] text-sky-300 underline hover:text-sky-200"
                 >
                   Anahtar Al →
                 </a>
@@ -179,12 +179,12 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                 placeholder={preset.keyPlaceholder}
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((s) => !s)}
-                className="absolute right-2.5 p-1.5 rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+                className="absolute right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
                 aria-label={showKey ? 'Anahtarı gizle' : 'Anahtarı göster'}
               >
                 {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -195,7 +195,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
 
         {/* Model Seçimi */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             {form.provider === 'server' ? '2. Sunucu Modeli' : '3. Model Seç veya Yaz'}
           </label>
           <div className="flex flex-wrap gap-1.5">
@@ -211,8 +211,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   }}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                     active
-                      ? 'bg-zinc-100 text-zinc-950 border-zinc-100'
-                      : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400'
+                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
                   {m.label}
@@ -225,8 +225,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               type="text"
               value={form.model}
               onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
-              placeholder="İstersen özel model ID yaz (örn. openai/gpt-4o)"
-              className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2 text-xs font-mono text-zinc-200 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+              placeholder="İstersen özel model ID yaz (örn. claude-sonnet-4-20250514 veya codex-mini-latest)"
+              className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
             />
           )}
         </div>
@@ -250,13 +250,13 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         )}
 
         {/* Alt Butonlar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
           <div className="flex items-center gap-2">
             <button
               type="button"
               disabled={testing || (form.provider !== 'server' && !form.apiKey.trim())}
               onClick={() => void handleTest()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 disabled:opacity-40 text-zinc-200 border border-zinc-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-slate-700 transition cursor-pointer"
             >
               <Wifi className="w-3.5 h-3.5" />
               <span>{testing ? 'Test Ediliyor...' : 'Bağlantıyı Test Et'}</span>
@@ -266,7 +266,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               <button
                 type="button"
                 onClick={handleClearKey}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-950/40 border border-zinc-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-950/40 border border-slate-800 transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Sil</span>
@@ -277,11 +277,11 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
           >
             {savedNote ? (
               <>
-                <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                <CheckCircle2 className="w-4 h-4" />
                 <span>Kaydedildi</span>
               </>
             ) : (

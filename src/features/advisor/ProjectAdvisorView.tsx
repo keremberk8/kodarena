@@ -19,6 +19,7 @@ import {
   Copy,
   Cpu,
   KeyRound,
+  Lightbulb,
   RefreshCw,
   Sparkles,
   Terminal,
@@ -41,6 +42,7 @@ type AdvisorTrack =
 
 interface HomeworkPlan {
   title: string;
+  logicOverview: string;
   summary: string;
   concepts: string[];
   steps: string[];
@@ -79,6 +81,8 @@ function getCuratedFallback(
     if (level === 'baslangic') {
       return {
         title: customTopic ? `Arduino: ${customTopic} Trafik Işığı` : 'Akıllı Yaya Geçidi (LED + Buton)',
+        logicOverview:
+          'Bu devrenin mantığı "girdi bekle → karar ver → çıkış üret" döngüsüne dayanır. Normalde araçlar için kırmızı ışık yanık kalır; bir yaya butona bastığı anda Arduino bunu digitalRead() ile algılar, ışıkları tersine çevirir ve yaya geçene kadar bekler. Yine de buton basılmadığı sürece loop() sürekli dönerek kontrolü elinde tutar.',
         summary:
           'Butona basıldığında yaya yeşil LED’ini yakan ve buzzer ile kısa bip sesi veren temel Arduino devresi kur.',
         concepts: ['pinMode', 'digitalRead', 'digitalWrite', 'delay'],
@@ -96,6 +100,8 @@ function getCuratedFallback(
     }
     return {
       title: customTopic ? `Arduino: ${customTopic} Otomasyonu` : 'HC-SR04 Akıllı Park Sensörü & LCD',
+      logicOverview:
+        'Gerçek arabalardaki park sensörü, ses dalgası gönderip engelden geri sekme süresini ölçer. Arduino ultrasonik sensörden gelen cm değerini okur ve mesafeyi 3 bölgeye ayırır: uzak (güvenli), orta (dikkat) ve kritik (tehlike). Her bölge için Buzzer frekansını ve LCD metnini güncelleyerek sürücüyü gerçek zamanlı uyarır.',
       summary:
         'Ultrasonik mesafe sensörü ile uzaklığı ölç, mesafe 25 cm altına düşünce Buzzer frekansını hızlandır ve 16x2 LCD ekrana yaz.',
       concepts: ['HC-SR04 Mesafe', 'if / else aralıkları', 'Buzzer tone()', '16x2 LCD'],
@@ -106,7 +112,7 @@ function getCuratedFallback(
         'Mesafe > 35 cm ise LCD’de "GUVENLI" mesajını göster.',
       ],
       hardwarePins: 'Trig: 9 · Echo: 10 · Buzzer: 6 · LED: 7 · LCD: I2C/Varsayılan',
-      starterCode: `// HC-SR04 Park Sensörü İskeleti\nint trigPin = 9;\nint echoPin = 10;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(6, OUTPUT);\n  pinMode(7, OUTPUT);\n}\nvoid loop() {\n  // Mesafe kontrolünü buraya ekle\n  delay(150);\n}`,
+      starterCode: `int trigPin = 9;\nint echoPin = 10;\nvoid setup() {\n  Serial.begin(9600);\n  pinMode(6, OUTPUT);\n  pinMode(7, OUTPUT);\n}\nvoid loop() {\n  // Mesafe kontrolünü buraya ekle\n  delay(150);\n}`,
       bonus: 'Bir Potansiyometre ekleyerek alarm eşik mesafesini kullanıcıya ayarlattır.',
       sourceLabel: 'Kulüp Ödev Bankası',
     };
@@ -115,8 +121,10 @@ function getCuratedFallback(
   if (track === 'csharp-winforms') {
     return {
       title: customTopic ? `WinForms: ${customTopic}` : 'Kulüp Kütüphane / E-Okul Takip Formu',
+      logicOverview:
+        'Masaüstü formları "olay güdümlü" (event-driven) çalışır: yani kod baştan sona akıp bitmez, kullanıcı bir butona tıklayana kadar bekler. TextBox her zaman metin (string) verir; bu yüzden sayısal hesap yapacaksak Convert.ToInt32() ile çevirir, veriyi ListBox içine ekleyip kullanıcıya anında görsel geri bildirim gösteririz.',
       summary:
-        'TextBox, Button, ListBox ve Label kontrollerini kullanarak veriyi nesne tabanlı tutup ekranda listeleyen masaüstü form uygulaması geliştir.',
+        'TextBox, Button, ListBox ve Label kontrollerini kullanarak veriyi tutup ekranda listeleyen masaüstü form uygulaması geliştir.',
       concepts: ['WinForms Event (Click)', 'Convert.ToInt32', 'List<T>', 'Sınıf / Nesne'],
       steps: [
         'C# Formlar Stüdyosu’nda boş form üzerine 2 TextBox, 1 Button, 1 ListBox ve 1 Label yerleştir.',
@@ -124,7 +132,7 @@ function getCuratedFallback(
         'btnEkle üzerine çift tıklayıp Click olayında boş girdi kontrolü (string.IsNullOrWhiteSpace) yap.',
         'Veriyi ListBox’a ekle ve Label üzerinde toplam kayıt sayısını güncelle.',
       ],
-      starterCode: `// Buton Click Olayı Örneği\nstring ad = txtAd.Text.Trim();\nif (string.IsNullOrWhiteSpace(ad)) {\n    MessageBox.Show("Lütfen bir ad gir!");\n    return;\n}\nlstKayit.Items.Add(ad);\nlblDurum.Text = "Toplam: " + lstKayit.Items.Count;`,
+      starterCode: `string ad = txtAd.Text.Trim();\nif (string.IsNullOrWhiteSpace(ad)) {\n    MessageBox.Show("Lütfen bir ad gir!");\n    return;\n}\nlstKayit.Items.Add(ad);\nlblDurum.Text = "Toplam: " + lstKayit.Items.Count;`,
       bonus: 'Ortalama veya toplam tutar hesaplayan ikinci bir buton daha ekle.',
       sourceLabel: 'Kulüp Ödev Bankası',
     };
@@ -133,6 +141,8 @@ function getCuratedFallback(
   if (track === 'csharp-oop') {
     return {
       title: customTopic ? `C# OOP: ${customTopic}` : 'Kapsüllemeli Öğrenci & Not Sistemi (C#)',
+      logicOverview:
+        'Nesne Yönelimli Programlamanın (OOP) temel fikri gerçek hayattaki her varlığı kendi kuralları olan bir kalıba (class) dönüştürmektir. Öğrencinin puanını doğrudan dışarıya açık bırakırsak biri yanlışlıkla -50 yazabilir; bu yüzden alanı private saklayıp sadece kontrollü metotlar üzerinden değiştiririz (Kapsülleme). Böylece veri her zaman tutarlı kalır.',
       summary:
         'Bir Ogrenci sınıfı tasarla; notları private alanda koru, ortalama ve belge durumunu (Takdir/Teşekkür) metotlarla hesapla.',
       concepts: ['class & constructor', 'private / public', 'Kapsülleme', 'List<Ogrenci>'],
@@ -151,6 +161,8 @@ function getCuratedFallback(
   if (track === 'python') {
     return {
       title: customTopic ? `Python: ${customTopic}` : 'Kulüp Harcama & Bütçe Analiz Aracı',
+      logicOverview:
+        'Veri analizi problemlerinin özü üç adımdan oluşur: verileri bir koleksiyonda (liste/sözlük) toplamak, döngüyle özet istatistikler çıkarmak ve çıkan sonucu belirlenen bir eşik değerle (bütçe limiti) karşılaştırmak. Fonksiyon kullanarak bu hesabı tekrar kullanılabilir bir araca çevirmiş oluruz.',
       summary:
         'Bir sözlük/liste yapısında günlük harcamaları topla; en yüksek kalemi, ortalamayı ve bütçe aşım uyarısını hesapla.',
       concepts: ['List & Dict', 'for Döngüsü', 'Fonksiyonlar', 'f-string'],
@@ -170,6 +182,8 @@ function getCuratedFallback(
     title: customTopic
       ? `${LANGUAGES[TRACKS.find((t) => t.id === track)?.lang || 'javascript'].name}: ${customTopic}`
       : 'Mini Algoritma & Dizi İşleme Görevi',
+    logicOverview:
+      'Bu görevde önce elimizdeki sayı dizisinin genel ortalamasını bulmamız gerekir, çünkü bir sayının ortalamanın üstünde olup olmadığını bilmeden onu filtreleyemeyiz. Bu yüzden iki aşamalı düşünürüz: ilk turda toplam/ortalama hesapla, ikinci turda ortalamadan büyükleri yeni listeye ayır.',
     summary:
       'Verilen bir sayı dizisindeki en büyük değeri, ortalamayı ve ortalamanın üzerindeki elemanları bulan temiz fonksiyonu yaz.',
     concepts: ['Diziler', 'Döngüler', 'Koşullar', 'Fonksiyon'],
@@ -195,6 +209,10 @@ function parseAdvisorJson(reply: string): Omit<HomeworkPlan, 'sourceLabel'> | nu
     const obj = JSON.parse(candidate.slice(start, end + 1)) as Record<string, unknown>;
     const title = typeof obj.title === 'string' ? obj.title.trim() : '';
     const summary = typeof obj.summary === 'string' ? obj.summary.trim() : '';
+    const logicOverview =
+      typeof obj.logicOverview === 'string' && obj.logicOverview.trim()
+        ? obj.logicOverview.trim()
+        : summary;
     const concepts = Array.isArray(obj.concepts)
       ? obj.concepts.map((c) => String(c)).filter(Boolean).slice(0, 6)
       : [];
@@ -205,7 +223,7 @@ function parseAdvisorJson(reply: string): Omit<HomeworkPlan, 'sourceLabel'> | nu
     const starterCode = typeof obj.starterCode === 'string' ? obj.starterCode : '';
     const bonus = typeof obj.bonus === 'string' ? obj.bonus.trim() : '';
     if (!title || !summary || steps.length === 0) return null;
-    return { title, summary, concepts, steps, hardwarePins, starterCode, bonus };
+    return { title, logicOverview, summary, concepts, steps, hardwarePins, starterCode, bonus };
   } catch {
     return null;
   }
@@ -245,8 +263,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
     const prompt = [
       `Alan/Dil: ${trackMeta.label}`,
       `Seviye: ${SKILL_LEVELS[level].label}`,
-      topic.trim() ? `İstenen Konu: ${topic.trim()}` : 'Konu: Öğrencinin kendisinin karar vermediği, eğlenceli ve öğretici gerçekçi bir kulüp projesi seç.',
-      'Lütfen çalışma adımları ve başlangıç iskeleti içeren pratik bir ödev öner.',
+      topic.trim()
+        ? `İstenen Konu: ${topic.trim()}`
+        : 'Konu: Öğrencinin kendisinin karar vermediği, eğlenceli ve öğretici gerçekçi bir kulüp projesi seç.',
+      'ÖNEMLİ: En başta logicOverview alanında bu işin mantığını ve olayın neden böyle kurulduğunu sade dille açıkla, sonra adımları ve başlangıç iskeletini ver.',
     ].join('\n');
 
     const res = await askKodHocaAI({
@@ -282,7 +302,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
         title="Ödev & Proje Önerici"
-        subtitle="Dilini, seviyeni ve istersen konunu seç — Arduino, C#, Python için sana özel çalışma ödevi hazırlayalım."
+        subtitle="Önce mantığı kavra, sonra Arduino, C# veya Python projeni adım adım kodla."
         onBack={onBack}
         rightSlot={
           <button
@@ -291,7 +311,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
               sound.click();
               onOpenAiSettings();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-xs font-semibold text-zinc-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>{hasUserApiKey() ? 'AI Anahtarın Hazır' : 'API Key & Model Seç'}</span>
@@ -300,10 +320,9 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
       />
 
       {/* Input Card */}
-      <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 space-y-5">
-        {/* Track */}
+      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-5">
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             1. Dil / Çalışma Alanı
           </label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
@@ -319,8 +338,8 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   }}
                   className={`px-3 py-2.5 rounded-xl text-xs font-semibold border text-left transition cursor-pointer ${
                     active
-                      ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
+                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
                   {t.label}
@@ -330,9 +349,8 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           </div>
         </div>
 
-        {/* Level */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             2. Seviyen
           </label>
           <div className="grid grid-cols-3 gap-2">
@@ -349,8 +367,8 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   }}
                   className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                     active
-                      ? 'bg-white text-zinc-950 border-white'
-                      : 'bg-zinc-900 text-zinc-300 border-zinc-800 hover:border-zinc-600'
+                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
+                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
                   {info.emoji} {info.label}
@@ -360,9 +378,8 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           </div>
         </div>
 
-        {/* Optional Topic */}
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
             3. Konu (Opsiyonel — boş bırakırsan biz seçeriz)
           </label>
           <input
@@ -370,7 +387,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Örn: kantin kasası, park sensörü, not hesaplama, şifre kasası..."
-            className="w-full rounded-xl border border-zinc-800 bg-zinc-900 px-3.5 py-2.5 text-sm text-white placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
           <div className="flex flex-wrap gap-1.5">
             {TOPIC_SUGGESTIONS.map((s) => (
@@ -381,7 +398,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   setTopic(s);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 cursor-pointer transition"
+                className="px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 cursor-pointer transition"
               >
                 {s}
               </button>
@@ -398,10 +415,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
               showBubble={false}
               className="scale-75 origin-bottom"
             />
-            <span className="text-xs text-zinc-400">
+            <span className="text-xs text-slate-300">
               {loading
-                ? 'Seviyene özel ödev hazırlanıyor...'
-                : 'Hazırsan tek tıkla sana özel görev oluşturalım.'}
+                ? 'Önce mantığını özetleyip sonra görevlerini hazırlıyorum...'
+                : 'Seviyene ve ilgine göre adım adım ödev önerisi al.'}
             </span>
           </div>
 
@@ -409,7 +426,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             type="button"
             disabled={loading}
             onClick={() => void handleGenerate()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-white text-zinc-950 hover:bg-zinc-200 disabled:opacity-50 transition cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition cursor-pointer"
           >
             {loading ? (
               <>
@@ -425,21 +442,30 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           </button>
         </div>
 
-        {note && <p className="text-xs text-zinc-400">{note}</p>}
+        {note && <p className="text-xs text-amber-300">{note}</p>}
       </section>
 
       {/* Output Plan */}
       {plan && (
-        <section className="rounded-2xl border border-zinc-800 bg-zinc-950 p-5 sm:p-6 space-y-5 animate-pop">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
-                <ClipboardList className="w-3.5 h-3.5" />
-                <span>{plan.sourceLabel}</span>
-              </div>
-              <h2 className="text-xl font-bold text-white">{plan.title}</h2>
-              <p className="text-sm text-zinc-300 leading-relaxed">{plan.summary}</p>
+        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-5 animate-pop">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>{plan.sourceLabel}</span>
             </div>
+            <h2 className="text-xl font-bold text-white">{plan.title}</h2>
+            <p className="text-sm text-slate-300 leading-relaxed">{plan.summary}</p>
+          </div>
+
+          {/* FIRST: Logic & Core Concept Box */}
+          <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+              <Lightbulb className="w-4 h-4" />
+              <span>Önce Mantığı Anlayalım — Olay Nasıl İşliyor?</span>
+            </div>
+            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
+              {plan.logicOverview}
+            </p>
           </div>
 
           {plan.concepts.length > 0 && (
@@ -447,7 +473,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
               {plan.concepts.map((c) => (
                 <span
                   key={c}
-                  className="px-2.5 py-1 rounded-lg bg-zinc-900 border border-zinc-800 text-xs font-medium text-zinc-300"
+                  className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-xs font-medium text-slate-300"
                 >
                   {c}
                 </span>
@@ -456,16 +482,16 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           )}
 
           {plan.hardwarePins && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/70 px-3.5 py-2.5 text-xs text-zinc-200">
-              <strong className="text-white">Pin &amp; Modül Bağlantısı: </strong>
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
+              <strong className="text-amber-300">Pin &amp; Modül Bağlantısı: </strong>
               {plan.hardwarePins}
             </div>
           )}
 
           {/* Checkable Steps */}
           <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
-              Yapılacak Adımlar (Tamamladıkça İşaretle)
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              Uygulama Adımları (Tamamladıkça İşaretle)
             </h3>
             <div className="space-y-2">
               {plan.steps.map((step, i) => {
@@ -477,15 +503,15 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     onClick={() => toggleStep(i)}
                     className={`w-full text-left flex items-start gap-3 rounded-xl border px-3.5 py-2.5 transition cursor-pointer ${
                       done
-                        ? 'bg-emerald-950/25 border-emerald-500/40 text-zinc-300'
-                        : 'bg-zinc-900/60 border-zinc-800 text-zinc-200 hover:border-zinc-700'
+                        ? 'bg-emerald-950/30 border-emerald-500/40 text-slate-300'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-200 hover:border-slate-700'
                     }`}
                   >
                     <span
                       className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
                         done
-                          ? 'bg-emerald-500 border-emerald-400 text-zinc-950'
-                          : 'border-zinc-600 text-zinc-400 text-[11px]'
+                          ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                          : 'border-slate-600 text-slate-400 text-[11px]'
                       }`}
                     >
                       {done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : i + 1}
@@ -501,9 +527,9 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
 
           {/* Starter Code */}
           {plan.starterCode && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900 overflow-hidden">
-              <div className="px-3.5 py-2 border-b border-zinc-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-zinc-300">Başlangıç İskeleti</span>
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] overflow-hidden">
+              <div className="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-300">Başlangıç İskeleti</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -512,26 +538,25 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     setCopiedCode(true);
                     window.setTimeout(() => setCopiedCode(false), 1600);
                   }}
-                  className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white cursor-pointer"
                 >
                   {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                   <span>{copiedCode ? 'Kopyalandı' : 'Kopyala'}</span>
                 </button>
               </div>
-              <pre className="p-3.5 text-xs font-mono text-zinc-200 overflow-x-auto leading-relaxed">
+              <pre className="p-3.5 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
                 {plan.starterCode}
               </pre>
             </div>
           )}
 
           {plan.bonus && (
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 px-3.5 py-2.5 text-xs text-zinc-300">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
               <strong className="text-white">Ekstra Meydan Okuma: </strong>
               {plan.bonus}
             </div>
           )}
 
-          {/* Direct Studio Launchers */}
           <div className="flex flex-wrap gap-2 pt-1">
             {track === 'arduino' && (
               <button
@@ -540,7 +565,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   onNavigate('arduino');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white text-zinc-950 hover:bg-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
               >
                 <Cpu className="w-3.5 h-3.5" />
                 <span>Arduino Lab&apos;da Uygula →</span>
@@ -553,7 +578,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   onNavigate('winforms');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-white text-zinc-950 hover:bg-zinc-200 transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
               >
                 <AppWindow className="w-3.5 h-3.5" />
                 <span>C# Formlar&apos;da Tasarla →</span>
@@ -565,7 +590,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                 sound.click();
                 onNavigate('sandbox');
               }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-zinc-100 border border-zinc-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 transition cursor-pointer"
             >
               <Terminal className="w-3.5 h-3.5" />
               <span>Atölye&apos;de Kodla →</span>

@@ -1,12 +1,22 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
 import { sound } from './utils/sound';
+import {
+  AuthAccount,
+  AuthSession,
+  loadAuthSession,
+  logoutAuthSession,
+  saveAuthSession,
+  syncLeaderboardScore,
+} from './utils/authClient';
 import { Navbar } from './components/Navbar';
 import { HomeHub } from './components/HomeHub';
 import { MascotCompanion } from './components/MascotCompanion';
 import { PageHeaderBar } from './components/PageHeaderBar';
 import { AiSettingsModal } from './components/AiSettingsModal';
+import { AuthScreen } from './components/AuthScreen';
+import { InviteModal } from './components/InviteModal';
 import { AcademyView } from './features/academy/AcademyView';
 import { PracticeView } from './features/practice/PracticeView';
 import { GamesHub } from './features/games/GamesHub';
@@ -22,11 +32,33 @@ import { WinFormsStudio } from './features/winforms/WinFormsStudio';
 import { ArduinoStudio } from './features/arduino/ArduinoStudio';
 import { GitHubStudioView } from './features/github/GitHubStudioView';
 import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
+import { LeaderboardView } from './features/leaderboard/LeaderboardView';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>('home');
   const [, setRouteHistory] = useState<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
+  const [showInviteModal, setShowInviteModal] = useState(false);
+
+  const invitedBy = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('invite')?.trim() || null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
+  const [guestMode, setGuestMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('kodarena_guest_dismissed_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [forceAuthScreen, setForceAuthScreen] = useState<boolean>(false);
+
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const loaded = loadProfile();
     sound.setEnabled(loaded.soundEnabled);
@@ -42,6 +74,66 @@ export function App() {
     window.addEventListener('kodarena:open-ai-settings', handler);
     return () => window.removeEventListener('kodarena:open-ai-settings', handler);
   }, []);
+
+  // Sync logged-in account score cleanly when profile stats change
+  useEffect(() => {
+    if (!authSession?.username) return;
+    const timer = window.setTimeout(() => {
+      void syncLeaderboardScore(authSession.username, profile);
+    }, 900);
+    return () => window.clearTimeout(timer);
+  }, [
+    authSession?.username,
+    profile.xp,
+    profile.completedLessons.length,
+    profile.solvedChallenges.length,
+    profile.skillLevel,
+    profile.streak,
+    profile.avatar,
+    profile.gameHighScores,
+    profile.gameStars,
+  ]);
+
+  const handleAuthenticated = (account: AuthAccount) => {
+    const nextSession: AuthSession = {
+      username: account.username,
+      avatar: account.avatar,
+      loggedInAt: new Date().toISOString(),
+    };
+    saveAuthSession(nextSession);
+    setAuthSession(nextSession);
+    setForceAuthScreen(false);
+    setGuestMode(false);
+    setProfile((prev) => ({
+      ...prev,
+      name: account.username,
+      avatar: account.avatar || prev.avatar,
+      skillLevel: account.skillLevel || prev.skillLevel,
+    }));
+    void syncLeaderboardScore(account.username, profile);
+  };
+
+  const handleContinueGuest = () => {
+    try {
+      localStorage.setItem('kodarena_guest_dismissed_v1', '1');
+    } catch {
+      // ignore
+    }
+    setGuestMode(true);
+    setForceAuthScreen(false);
+  };
+
+  const handleLogout = () => {
+    logoutAuthSession();
+    try {
+      localStorage.removeItem('kodarena_guest_dismissed_v1');
+    } catch {
+      // ignore
+    }
+    setAuthSession(null);
+    setGuestMode(false);
+    setForceAuthScreen(true);
+  };
 
   const handleUpdateProfile = (updater: (p: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -73,14 +165,34 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
+
+  if (showAuthGate) {
+    return (
+      <>
+        <AuthScreen
+          invitedBy={invitedBy}
+          onAuthenticated={handleAuthenticated}
+          onContinueGuest={handleContinueGuest}
+          onOpenAiSettings={() => setShowAiSettings(true)}
+        />
+        <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
+      </>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#09090B] text-zinc-100">
+    <div className="min-h-screen flex flex-col bg-[#0B1220] text-slate-100">
       <Navbar
         route={route}
         onNavigate={handleNavigate}
         profile={profile}
         onUpdateProfile={handleUpdateProfile}
         onOpenAiSettings={() => setShowAiSettings(true)}
+        onOpenInvite={() => setShowInviteModal(true)}
+        authUsername={authSession?.username ?? null}
+        onOpenLogin={() => setForceAuthScreen(true)}
+        onLogout={handleLogout}
       />
 
       <main className="flex-1">
@@ -90,6 +202,9 @@ export function App() {
             onNavigate={handleNavigate}
             onUpdateProfile={handleUpdateProfile}
             onOpenAiSettings={() => setShowAiSettings(true)}
+            onOpenInvite={() => setShowInviteModal(true)}
+            onOpenLogin={() => setForceAuthScreen(true)}
+            authUsername={authSession?.username ?? null}
           />
         )}
 
@@ -152,6 +267,15 @@ export function App() {
           />
         )}
 
+        {route === 'leaderboard' && (
+          <LeaderboardView
+            profile={profile}
+            loggedInUsername={authSession?.username ?? null}
+            onBack={handleBack}
+            onOpenInvite={() => setShowInviteModal(true)}
+          />
+        )}
+
         {route === 'game-bomb' && (
           <BombDefusalGame
             profile={profile}
@@ -205,10 +329,22 @@ export function App() {
             <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
               <PageHeaderBar
                 title="Çok Oyunculu Kod Arenası"
-                subtitle="Okul Wi-Fi ağı üzerinden arkadaşlarınla veya tek başına botlara karşı yarış"
+                subtitle="Arkadaşını davet et, canlı odada yarış veya tek başına botlara meydan oku"
                 onBack={handleBack}
                 aiQuestion="Çok Oyunculu Arenadaki modlar nasıl oynanır ve başlangıç seviyesinde hangi modu seçmeliyim?"
                 aiTopic="Çok Oyunculu Arena"
+                rightSlot={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setShowInviteModal(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                  >
+                    Arkadaş Davet Et
+                  </button>
+                }
               />
             </div>
             <MultiplayerArena profile={profile} onUpdateProfile={handleUpdateProfile} />
@@ -225,6 +361,12 @@ export function App() {
       </main>
 
       <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
+
+      <InviteModal
+        open={showInviteModal}
+        username={authSession?.username || profile.name}
+        onClose={() => setShowInviteModal(false)}
+      />
 
       {/* Global Interactive Kod Hoca Mascot & AI Mentor */}
       <MascotCompanion

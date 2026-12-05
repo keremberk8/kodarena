@@ -6,3 +6,6 @@ dist/
 .brud/
 *.log
 *.exe
+*.keystore
+server/data/
+android-wrapper/build/

@@ -50,7 +50,8 @@ export type AppRoute =
   | 'multiplayer'
   | 'sandbox'
   | 'github'
-  | 'advisor';
+  | 'advisor'
+  | 'leaderboard';
 
 export type MascotOutfit =
   | 'auto'

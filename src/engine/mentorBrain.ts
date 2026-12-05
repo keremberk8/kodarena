@@ -172,6 +172,10 @@ const GENERAL_QUIPS: string[] = [
   'CTRL+C ve CTRL+V güzel ama önce ne kopyaladığını anlamak kulübün 1. kuralı!',
   'Gece 2\'de bulamadığın bug, sabah kahvaltıda ekmek sürerken bir anda aklına gelir. Bilimsel gerçek!',
   'Kodun çalışmıyorsa üzülme, NASA\'nın roket yazılımları bile testte patlıyor. Önemli olan logları okumak! 🚀',
+  'Aferimm aslanıımm! Kod yağ gibi aktı, kulüp gurur duyuyor! 👏🔥',
+  'Bu hızla giderseniz kulüp çıkışı size lahmacun ısmarlayacağım! 🫓🍋',
+  'Biz bir aileyiz oıfsdhs — bug varsa hep beraber avlarız! 🤝😄',
+  'Cips kola getirdim, abur cubur getirdim! Hadi 10 dakika daha kodlayalım! 🥤🍟',
 ];
 
 const ROUTE_QUIPS: Record<AppRoute, string[]> = {
@@ -253,8 +257,12 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
     'Karmaşık görünen bir repoyu dosya dosya birlikte inceleyip sade Türkçe ile çözelim.',
   ],
   advisor: [
-    'Hangi konuda pratik yapmak istersin? Arduino, C# veya Python ödevini adım adım hazırlayalım!',
+    'Hangi konuda pratik yapmak istersin? Önce olayın mantığını anlatıp sonra Arduino, C# veya Python ödevini adım adım hazırlayalım!',
     'Konu boş bıraksan bile seviyene göre tam sana uygun bir kulüp projesi seçerim.',
+  ],
+  leaderboard: [
+    'Sıralama panosu ateş alıyor! Her oyun skoru, ders ve seviye doğrudan puanına ekleniyor! 🏆',
+    'Arkadaşını davet et, bakalım bugün zirveye kim oturacak? Birinciye lahmacun sözüm var! 🫓🔥',
   ],
 };
 
@@ -297,15 +305,15 @@ const LANGUAGE_QUIPS: Record<CodeLanguage, string[]> = {
 
 const MOOD_QUIPS: Partial<Record<MascotMood, string[]>> = {
   celebrate: [
-    'BOOOM! İşte bu! Kulüp şeref tablosuna adını altın harflerle yazdırıyorsun! 🎉🏆',
-    'Müthiş çözdün! Duolingo baykuşu şu an köşede kıskançlıktan tüy yoluyor! 🔥',
-    'Harika hamle! Beynindeki nöronlar şu an yüksek hızlı fiber optik gibi parlıyor! ⚡✨',
-    'Tam isabet! Bu hızla yakında bana da kod review yapmaya başlarsın! 👏',
+    'Aferimm aslanıımm! İşte bu! Kulüp şeref tablosuna adını altın harflerle yazdırıyorsun! 🎉🏆',
+    'BOOOM! Bu hızla giderseniz size lahmacun ısmarlayacağım! 🔥🫓',
+    'Biz bir aileyiz oıfsdhs! Beynindeki nöronlar şu an fiber optik gibi parlıyor! ⚡✨',
+    'Tam isabet! Cips kola getirdim, hak ettin! 👏🥤',
   ],
   happy: [
-    'Süper gidiyorsun! Küçük adımlar büyük yazılımcılar yaratır. 😊✨',
-    'İşte bu enerji! Bir sonraki adıma hazırsın, devam!',
-    'Temiz iş çıkardın! Kodun şiir gibi akıyor. 🌟',
+    'Aferimm aslanıımm! Küçük adımlar büyük yazılımcılar yaratır. 😊✨',
+    'Cips kola getirdim, abur cubur getirdim! İşte bu enerjiyle devam! 🍟🥤',
+    'Temiz iş çıkardın! Biz bir aileyiz oıfsdhs, kodun şiir gibi akıyor. 🌟',
   ],
   oops: [
     'Hoop, minik bir tökezleme! Sorun değil, her usta bu hatayı en az 10 kez yaptı. 💪',
@@ -330,9 +338,10 @@ const MOOD_QUIPS: Partial<Record<MascotMood, string[]>> = {
 let lastQuip = '';
 
 const DUOLINGO_NUDGES: string[] = [
-  'Beni özledin mi? Ekrana boş boş bakma, 1 satır kod yaz da şenlenelim! 🦉⚡',
-  'Duolingo baykuşu aradı, "Sizin kulüpçüler çok sessizleşti" dedi... Haklı mı yoksa? 👀💻',
-  'Kahven soğumadan bir `for` döngüsü çevir! Buglar kendi kendine avlanmıyor 😄🐛',
+  'Aferimm aslanıımm! Ekrana boş boş bakma, 1 satır kod yaz da şenlenelim! ⚡',
+  'Cips kola getirdim, abur cubur getirdim! Bugün kulüpte 10 dakika kodlayalım mı? 🥤🍟',
+  'Bu hızla giderseniz kulüp çıkışı size lahmacun ısmarlayacağım, hadi bir soru çöz! 🫓🔥',
+  'Biz bir aileyiz oıfsdhs — takıldığın yer varsa çekinme, alttan bana yaz! 🤝💻',
   'Bugün noktalı virgül (`;`) unutmadın değil mi? Gözüm üstünde! 🔍😜',
   'Arada çıkıp motivasyon veriyorum: 10 dakikalık pratik, 2 saatlik video izlemekten iyidir! 🚀',
   'Takıldığın yer varsa sağ alttan tıkla, "Bu neden böyle?" diye sor — hiç çekinme! 💡',

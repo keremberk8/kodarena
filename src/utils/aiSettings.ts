@@ -1,4 +1,4 @@
-export type AiProvider = 'openrouter' | 'openai' | 'gemini' | 'server';
+export type AiProvider = 'openrouter' | 'claude' | 'openai' | 'gemini' | 'server';
 
 export interface UserAiSettings {
   provider: AiProvider;
@@ -29,17 +29,31 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
       { id: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash' },
       { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B (Ücretsiz)' },
       { id: 'deepseek/deepseek-chat', label: 'DeepSeek Chat' },
-      { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini' },
       { id: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet' },
+      { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini' },
+    ],
+  },
+  claude: {
+    id: 'claude',
+    label: 'Claude (Anthropic)',
+    keyPlaceholder: 'sk-ant-api03-...',
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+    hint: 'Ücretli Anthropic / Claude hesabındaki API anahtarını doğrudan bağla.',
+    models: [
+      { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
+      { id: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet' },
+      { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku (Hızlı)' },
     ],
   },
   openai: {
     id: 'openai',
-    label: 'OpenAI',
-    keyPlaceholder: 'sk-...',
+    label: 'OpenAI / Codex',
+    keyPlaceholder: 'sk-proj-...',
     docsUrl: 'https://platform.openai.com/api-keys',
-    hint: 'Doğrudan OpenAI API anahtarınla GPT modellerini kullan.',
+    hint: 'Ücretli ChatGPT / OpenAI / Codex hesabındaki API anahtarını doğrudan bağla.',
     models: [
+      { id: 'codex-mini-latest', label: 'Codex Mini (Kod Odaklı)' },
+      { id: 'gpt-4.1', label: 'GPT-4.1' },
       { id: 'gpt-4o-mini', label: 'GPT-4o Mini' },
       { id: 'gpt-4o', label: 'GPT-4o' },
       { id: 'o3-mini', label: 'o3-mini' },
@@ -59,10 +73,10 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
   },
   server: {
     id: 'server',
-    label: 'Sunucu / Yerel Mod',
+    label: 'Sunucu / Yerel',
     keyPlaceholder: 'Anahtar gerekmez',
     docsUrl: '',
-    hint: 'Kendi anahtarını girmeden sunucuda tanımlı anahtarı veya çevrimdışı yerel mentörü kullan.',
+    hint: 'Kendi anahtarını girmeden sunucu varsayılanını veya çevrimdışı yerel mentörü kullan.',
     models: [{ id: 'openrouter/free', label: 'Varsayılan Sunucu Modeli' }],
   },
 };
@@ -81,6 +95,7 @@ export function loadUserAiSettings(): UserAiSettings {
     const parsed = JSON.parse(raw) as Partial<UserAiSettings>;
     const provider: AiProvider =
       parsed.provider === 'openrouter' ||
+      parsed.provider === 'claude' ||
       parsed.provider === 'openai' ||
       parsed.provider === 'gemini' ||
       parsed.provider === 'server'

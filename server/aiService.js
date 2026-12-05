@@ -143,12 +143,12 @@ function buildSystemPrompt(context = {}) {
       : mode === 'generate'
       ? 'Görev: Öğrenci için KODARENA editöründe 5-15 satırda çözülebilecek özgün bir algoritma/kodlama sorusu üret. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"title":"Kısa Başlık","description":"Net problem açıklaması","sampleInput":"tek satır veya \\n ile ayrılmış girdi","expectedOutput":"beklenen kesin çıktı","hint":"kısa ipucu","starterCode":"aktif dilde kısa başlangıç şablonu"}.'
       : mode === 'advisor'
-      ? 'Görev: Öğrencinin seçtiği programlama dili, seviyesi ve (varsa) ilgi konusuna göre pratik yapabileceği kaliteli bir ödev/proje planı öner. SADECE geçerli bir JSON nesnesi döndür: {"title":"Proje/Ödev Başlığı","summary":"2 cümlelik net amaç","concepts":["kavram1","kavram2","kavram3"],"steps":["Adım 1...","Adım 2...","Adım 3...","Adım 4..."],"hardwarePins":"Arduino ise pin bağlantıları, değilse boş string","starterCode":"temiz başlangıç iskeleti","bonus":"ekstra meydan okuma"}.'
+      ? 'Görev: Öğrencinin seçtiği programlama dili, seviyesi ve (varsa) ilgi konusuna göre pratik yapabileceği kaliteli bir ödev/proje planı öner. SADECE geçerli bir JSON nesnesi döndür: {"title":"Proje/Ödev Başlığı","logicOverview":"En başta bu projenin neyi çözdüğünü, olayın temel mantığını ve veri/devre akışının nasıl işlediğini 4-6 sade Türkçe cümleyle anlat.","summary":"2 cümlelik kısa özet","concepts":["kavram1","kavram2","kavram3"],"steps":["Adım 1...","Adım 2...","Adım 3...","Adım 4..."],"hardwarePins":"Arduino ise pin bağlantıları, değilse boş string","starterCode":"temiz başlangıç iskeleti","bonus":"ekstra meydan okuma"}.'
       : mode === 'github'
-      ? 'Görev: Verilen GitHub deposunun veya kod dosyasının çalışma mantığını, klasör/mimari akışını ve önemli kısımlarını öğrenciye sade, anlaşılır Türkçe maddelerle anlat; geliştirme önerileri ver.'
+      ? 'Görev: Verilen GitHub deposunu veya kod dosyasını YÜZEYSEL GEÇMEDEN derinlemesine ve kapsamlı analiz et! Özellikle 200-1000+ satırlık büyük dosyalarda kısa 3-5 satırlık özet yazmak YASAKTIR. Mutlaka şu başlıklarla detaylı Türkçe inceleme sun:\n1) 🎯 Genel Amaç & Mimari\n2) 🧩 Bölüm Bölüm / Fonksiyon Fonksiyon Detaylı Çözümleme (önemli sınıfları, fonksiyonları, state/veri yapılarını ve satır gruplarını tek tek açıkla)\n3) 🔄 Adım Adım Çalışma & Veri Akışı\n4) ⚠️ Kritik Noktalar, Hata/Güvenlik Riskleri\n5) 🚀 Somut Geliştirme Önerileri.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
 
-  const codeLimit = mode === 'github' ? 7500 : 1800;
+  const codeLimit = mode === 'github' ? 28000 : 1800;
   const contextParts = [
     `Aktif dil: ${language}`,
     context.route ? `Aktif ekran: ${String(context.route).slice(0, 40)}` : null,
@@ -158,12 +158,12 @@ function buildSystemPrompt(context = {}) {
   ].filter(Boolean);
 
   return [
-    'Sen "Kod Hoca"sın — Türkiye\'de bir lise kodlama kulübünün samimi, hafif esprili ama çok öğretici yapay zeka mentörüsün.',
+    'Sen "Kod Hoca"sın — Türkiye\'de bir lise kodlama kulübünün samimi, esprili ama çok öğretici yapay zeka mentörüsün.',
     levelGuide,
     modeGuide,
     'Kurallar:',
     mode === 'github'
-      ? '- Her zaman Türkçe cevap ver. Bölümleri kısa başlıklar ve net maddelerle düzenle (Ne Yapar?, Nasıl Çalışır?, Önemli Dosyalar/Satırlar, İpucu).'
+      ? '- Her zaman Türkçe cevap ver. Kod uzunluğuna yakışır derinlikte, hiçbir önemli fonksiyonu veya modülü atlamadan kapsamlı ve anlaşılır anlat.'
       : '- Her zaman Türkçe cevap ver. Cevapların sıkıcı ders kitabı gibi uzun duvar olmasın (genelde 3-7 kısa satır veya maddeler halinde net ol).',
     mode === 'advisor' || mode === 'generate'
       ? '- İstenen JSON biçimine kesinlikle uy.'
@@ -285,6 +285,53 @@ async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTo
   }
 }
 
+async function callAnthropicDirect(apiKey, model, systemPrompt, userMessages, maxTokens) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 35000);
+  try {
+    const messages = userMessages.map((m) => ({
+      role: m.role === 'assistant' ? 'assistant' : 'user',
+      content: m.content,
+    }));
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: model || 'claude-sonnet-4-20250514',
+        max_tokens: maxTokens,
+        system: systemPrompt,
+        messages,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: resp.status,
+        error: data?.error?.message || `HTTP ${resp.status}`,
+      };
+    }
+    const blocks = Array.isArray(data?.content) ? data.content : [];
+    const text = blocks
+      .map((b) => (typeof b?.text === 'string' ? b.text : ''))
+      .join('\n')
+      .trim();
+    if (!text) {
+      return { ok: false, status: 502, error: 'Claude boş yanıt döndürdü.' };
+    }
+    return { ok: true, reply: text, usedModel: data?.model || model || 'claude' };
+  } catch {
+    return { ok: false, status: 504, error: 'Claude bağlantı zaman aşımı veya ağ hatası.' };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 function formatSanitizedProviderError(status, providerLabel = 'AI') {
   if (status === 401 || status === 403) {
     return `${providerLabel} API anahtarı geçersiz veya yetkisiz. AI Ayarları'ndan kontrol edebilirsin.`;
@@ -308,7 +355,9 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
   const userKey = typeof userConfig?.apiKey === 'string' ? userConfig.apiKey.trim() : '';
   const hasUserKey = userKey.length >= 12 && !/\s/.test(userKey);
   const rawProvider = typeof userConfig?.provider === 'string' ? userConfig.provider.trim().toLowerCase() : 'openrouter';
-  const userProvider = ['openrouter', 'openai', 'gemini'].includes(rawProvider) ? rawProvider : 'openrouter';
+  const userProvider = ['openrouter', 'claude', 'openai', 'gemini'].includes(rawProvider)
+    ? rawProvider
+    : 'openrouter';
   const userModel = typeof userConfig?.model === 'string' ? userConfig.model.trim().slice(0, 120) : '';
 
   if (!hasUserKey && !isAiConfigured()) {
@@ -316,7 +365,7 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
       ok: false,
       fallback: true,
       error: 'Henüz API anahtarı eklenmemiş.',
-      detail: 'Sağ üstteki "AI Ayarları"ndan kendi OpenRouter, OpenAI veya Gemini anahtarını ve modelini seçebilirsin.',
+      detail: 'Üst menüdeki "AI" butonundan kendi OpenRouter, Claude, OpenAI/Codex veya Gemini anahtarını ve modelini seçebilirsin.',
       remainingDaily: getAiStatus().remainingDaily,
     };
   }
@@ -332,8 +381,8 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
 
   const context = body?.context && typeof body.context === 'object' ? body.context : {};
   const mode = context.mode || 'chat';
-  const maxContentLen = mode === 'github' ? 6000 : 2500;
-  const maxTokens = mode === 'github' || mode === 'advisor' || mode === 'generate' ? 1200 : 850;
+  const maxContentLen = mode === 'github' ? 8000 : 2500;
+  const maxTokens = mode === 'github' ? 3500 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
 
   const userMessages = sanitizeMessages(body?.messages, maxContentLen);
   if (userMessages.length === 0) {
@@ -354,7 +403,16 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
   let providerLabel = 'OpenRouter';
 
   if (hasUserKey) {
-    if (userProvider === 'openai') {
+    if (userProvider === 'claude') {
+      providerLabel = 'Claude';
+      result = await callAnthropicDirect(
+        userKey,
+        userModel || 'claude-sonnet-4-20250514',
+        systemPrompt,
+        userMessages,
+        maxTokens
+      );
+    } else if (userProvider === 'openai') {
       providerLabel = 'OpenAI';
       result = await callOpenAICompatible(
         'https://api.openai.com/v1/chat/completions',
