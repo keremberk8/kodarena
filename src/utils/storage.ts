@@ -40,6 +40,8 @@ export const BADGE_CATALOG: Record<string, { title: string; icon: string; desc: 
   arduino_maker: { title: 'Arduino Maker', icon: '🔌', desc: 'Arduino & Elektronik Stüdyosunda devre çalıştırdın!' },
   unit_8: { title: 'C# OOP & Form Ustası', icon: '🟣', desc: 'Bölüm 8: C# OOP & WinForms ustası' },
   unit_9: { title: 'C# Görsel Tasarım Ustası', icon: '🪟', desc: 'Bölüm 9: C# Formlar, Toolbox & Nesne Etkileşimi ustası' },
+  hoca_fan: { title: 'Hocanın Gözdesi', icon: '🫓', desc: 'Kod Hoca\'ya iltifat edip lahmacun sözü kaptın!' },
+  secret_finder: { title: 'Easter Egg Avcısı', icon: '🥚', desc: 'KODARENA içindeki gizli sürprizi keşfettin!' },
 };
 
 function todayKey(): string {

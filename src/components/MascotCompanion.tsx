@@ -30,6 +30,7 @@ import {
 import {
   askKodHoca,
   ConcreteMascotOutfit,
+  detectEasterEggOrCompliment,
   getMascotSpriteForRoute,
   getRandomDuolingoNudge,
   getRandomQuip,
@@ -219,6 +220,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   const moodTimerRef = useRef<number | null>(null);
   const bubbleTimerRef = useRef<number | null>(null);
   const tempOutfitTimerRef = useRef<number | null>(null);
+  const tapStreakRef = useRef<{ count: number; lastTs: number }>({ count: 0, lastTs: 0 });
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -367,6 +369,33 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         sound.levelUp();
       } else {
         sound.click();
+      }
+
+      // 0. İltifat & Gizli Easter Egg kontrolü (anında neşeli ödül)
+      const easterHit = detectEasterEggOrCompliment(q);
+      if (easterHit && (!context?.aiMode || context.aiMode === 'chat')) {
+        const alreadyHas = currentProfile.badges.includes(easterHit.badgeId);
+        onUpdateProfileRef.current((p) =>
+          awardXp(p, easterHit.xp, alreadyHas ? undefined : easterHit.badgeId)
+        );
+        sound.levelUp();
+        triggerMood('celebrate', 3000);
+        const replyTime = Date.now();
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: `m-${replyTime}-${Math.random()}`,
+            role: 'mentor',
+            reply: {
+              answer: easterHit.answer,
+              analogy: easterHit.analogy,
+              followUps: easterHit.followUps,
+            },
+            unlockedBadge: !alreadyHas,
+            timestamp: replyTime,
+          },
+        ]);
+        return;
       }
 
       // 1. Önce OpenRouter AI sunucusunu dene (ayarlıysa gerçek yapay zeka yanıt verir)
@@ -552,6 +581,27 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   };
 
   const handleTapMascot = () => {
+    const now = Date.now();
+    const prev = tapStreakRef.current;
+    const nextCount = now - prev.lastTs < 1800 ? prev.count + 1 : 1;
+    tapStreakRef.current = { count: nextCount, lastTs: now };
+
+    if (nextCount >= 7) {
+      tapStreakRef.current = { count: 0, lastTs: now };
+      const cur = profileRef.current;
+      const newBadge = !cur.badges.includes('secret_finder');
+      onUpdateProfileRef.current((p) =>
+        awardXp(p, 20, newBadge ? 'secret_finder' : undefined)
+      );
+      sound.levelUp();
+      triggerMood('celebrate', 3200);
+      showSpeechBubble(
+        '🥚 GİZLİ SÜRPRİZ! 7 kere dürttün, lahmacun & cips partisini açtın! +20 XP + Easter Egg Avcısı rozeti! 🫓🥤',
+        8500
+      );
+      return;
+    }
+
     sound.click();
     triggerMood(showBubble ? 'happy' : 'wave', 1500);
     showSpeechBubble(getRandomQuip(route, profile.preferredLanguage), 7200);

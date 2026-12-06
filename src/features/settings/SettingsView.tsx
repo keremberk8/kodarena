@@ -137,10 +137,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Admin Mega Site Settings State (yalnızca Baş Admin 'admin' hesabında görünür)
-  const isAdmin = Boolean(
+  // Admin & Mega Site Settings State (Mega Ayarlar yalnızca Baş Admin 'admin' hesabında görünür)
+  const isHeadAdmin = Boolean(
     authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
   );
+  const isAdmin = isHeadAdmin || authRole === 'admin';
   const [siteName, setSiteName] = useState('KODARENA');
   const [siteSubtitle, setSiteSubtitle] = useState('Kodlama & Kulüp Platformu');
   const [siteMotd, setSiteMotd] = useState('');
@@ -160,7 +161,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setUserKeyReady(hasUserApiKey());
     };
     window.addEventListener('kodarena:ai-settings-changed', syncAi);
-    if (isAdmin) {
+    if (isHeadAdmin) {
       void fetchClubConfig().then((cfg) => {
         if (cfg.siteName) setSiteName(cfg.siteName);
         if (cfg.siteSubtitle) setSiteSubtitle(cfg.siteSubtitle);
@@ -281,7 +282,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { id: 'appearance', label: 'Görünüm & Maskot', icon: <Palette className="w-4 h-4" /> },
     { id: 'ai_audio', label: 'AI, Ses & Mobil', icon: <Sliders className="w-4 h-4" /> },
     { id: 'data', label: 'Veri & Hesap', icon: <Database className="w-4 h-4" /> },
-    ...(isAdmin
+    ...(isHeadAdmin
       ? [{ id: 'site' as SettingsTab, label: 'Mega Ayarlar', icon: <Crown className="w-4 h-4" /> }]
       : []),
   ];
@@ -529,26 +530,40 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <div>
                 <div className="text-sm font-semibold text-white flex items-center gap-1.5">
                   {profile.unlockAllMode ? <Unlock className="w-4 h-4 text-emerald-400" /> : <Lock className="w-4 h-4 text-slate-400" />}
-                  Kulüp Kaptanı Modu (Tüm Dersleri Aç)
+                  Kulüp Kaptanı Yetkisi (Tüm Dersler &amp; Oyunlar)
                 </div>
                 <p className="text-xs text-slate-400">
-                  İleri seviye dersleri beklemeden açar ve can sınırını doldurur.
+                  {profile.unlockAllMode
+                    ? 'Baş Admin / Admin tarafından hesabın için aktif edildi!'
+                    : 'Bu yetki yalnızca yönetici panelinden Baş Admin / Admin tarafından verilir.'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  onUpdateProfile((p) => ({ ...p, unlockAllMode: !p.unlockAllMode, hearts: p.maxHearts }));
-                }}
-                className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                  profile.unlockAllMode
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                {profile.unlockAllMode ? 'AÇIK' : 'KAPALI'}
-              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    onUpdateProfile((p) => ({ ...p, unlockAllMode: !p.unlockAllMode, hearts: p.maxHearts }));
+                  }}
+                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
+                    profile.unlockAllMode
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                  }`}
+                >
+                  {profile.unlockAllMode ? 'AÇIK' : 'KAPALI'}
+                </button>
+              ) : (
+                <span
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 ${
+                    profile.unlockAllMode
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/35'
+                      : 'bg-slate-800 text-slate-400'
+                  }`}
+                >
+                  {profile.unlockAllMode ? 'YETKİ AÇIK' : 'STANDART'}
+                </span>
+              )}
             </div>
           </section>
         </div>
@@ -1049,7 +1064,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* TAB 5: MEGA ADMIN SETTINGS */}
-      {tab === 'site' && isAdmin && (
+      {tab === 'site' && isHeadAdmin && (
         <form
           onSubmit={(e) => void handleSaveSiteSettings(e)}
           className="rounded-2xl border border-amber-500/35 bg-[#131C2E] p-5 space-y-5"

@@ -7,8 +7,11 @@
     --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
   }
 
-  body {
+  html,
+  body,
+  #root {
     font-family: var(--font-sans);
+    max-width: 100%;
     overflow-x: hidden;
   }
 

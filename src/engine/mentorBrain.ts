@@ -2141,3 +2141,83 @@ export function askKodHoca(
     ],
   };
 }
+
+export interface EasterEggMatch {
+  answer: string;
+  analogy?: string;
+  badgeId: 'hoca_fan' | 'secret_finder';
+  xp: number;
+  followUps: string[];
+}
+
+export function detectEasterEggOrCompliment(rawText: string): EasterEggMatch | null {
+  const norm = rawText
+    .toLowerCase()
+    .replace(/ı/g, 'i')
+    .replace(/ğ/g, 'g')
+    .replace(/ü/g, 'u')
+    .replace(/ş/g, 's')
+    .replace(/ö/g, 'o')
+    .replace(/ç/g, 'c')
+    .trim();
+
+  if (!norm) return null;
+
+  // 1. Kod Hoca iltifatları & samimi ikramlar
+  if (
+    /(kralsin|adamsin|cansin|harikasin|supersin|efsanesin|en iyi hoca|seviliyorsun|mukemmelsin|aferin hoca|tesekkur|eyvallah|adamsiniz|kral hoca|aslan hoca)/.test(
+      norm
+    )
+  ) {
+    const replies = [
+      'Aferimm aslanıımm! Gözlerim doldu vallahi, kulübe gelirken size **bol acılı lahmacun** ısmarlayacağım! 🫓🔥',
+      'Biz bir aileyiz! Oıfsdhs 😄 Böyle güzel motivasyon görünce cips kola getirdim, hadi bir soru daha devirelim! 🥤',
+      'Estağfurullah aslanım, asıl efsane sensin! Benden sana **+25 Bonus XP** ve kulübün en havalı rozeti! 👑',
+    ];
+    return {
+      answer: replies[Math.floor(Math.random() * replies.length)],
+      analogy: 'Kod Hoca İltifat Bonusu aktif — hem moral hem puan tavan yaptı!',
+      badgeId: 'hoca_fan',
+      xp: 25,
+      followUps: ['Lahmacun ne zaman geliyor?', 'Bana zor bir soru sor!', 'Sıradaki ders ne?'],
+    };
+  }
+
+  // 2. Lahmacun / cips / aburcubur gizli tetikleyicisi
+  if (/(lahmacun|cips|kola|aburcubur|iskender|kebap)/.test(norm)) {
+    return {
+      answer:
+        'Ooo kulüp menüsünü açmışsın! 🫓🥤 Kodlar yeşil yansın, testler geçsin — sonrası **lahmacun + cips + kola** şöleni! Biz bir aileyiz!',
+      analogy: 'Kod Hoca gizli mutfak şifresi çözüldü!',
+      badgeId: 'hoca_fan',
+      xp: 20,
+      followUps: ['Kralsın hocam!', 'C# Form dersi nasıl gidiyor?'],
+    };
+  }
+
+  // 3. Easter Egg: sudo komutu
+  if (norm.startsWith('sudo') || norm.includes('sudo rm')) {
+    return {
+      answer:
+        '🕵️‍♂️ **Root yetkisi tespit edildi!** `sudo` yetkisiyle bile Baş Admin `admin` hesabını silemezsin ama benim kalbimde taht kurdun — **Easter Egg Avcısı** rozeti senin! 🥚🐧',
+      analogy: 'Gerçek hacker terminal şakalarını sever!',
+      badgeId: 'secret_finder',
+      xp: 20,
+      followUps: ['42 nedir?', 'Krallık rozeti var mı?'],
+    };
+  }
+
+  // 4. Easter Egg: 42 / hayatın anlamı
+  if (norm === '42' || /(hayatin anlami|evrenin sirri|konami)/.test(norm)) {
+    return {
+      answer:
+        '🌌 **42!** Hayatın, evrenin ve tüm `NullReferenceException` hatalarının tek cevabını buldun! Gizli **Easter Egg Avcısı** rozetin açıldı! 🥚✨',
+      analogy: 'Otostopçunun Galaksi Rehberi’nden Kod Hoca kulübüne selamlar!',
+      badgeId: 'secret_finder',
+      xp: 20,
+      followUps: ['sudo make me a sandwich', 'Hocam kralsın!'],
+    };
+  }
+
+  return null;
+}

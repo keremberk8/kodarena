@@ -40,13 +40,11 @@ import {
   Crown,
   Flame,
   FlaskConical,
-  Heart,
   HelpCircle,
   Lightbulb,
   Lock,
   MessageCircleQuestion,
   Play,
-  RefreshCw,
   RotateCcw,
   Send,
   Sparkles,
@@ -152,39 +150,6 @@ const EXERCISE_TYPE_META: Record<
     pillClass: 'bg-violet-500/20 text-violet-200 border-violet-400/40',
   },
 };
-
-const QUICK_REFILL_QUESTIONS = [
-  {
-    code: 'print(3 * "Hi")',
-    prompt: 'Bu Python kodu ekrana ne yazar?',
-    options: ['HiHiHi', '3Hi', 'Hi 3', 'Hata verir'],
-    answer: 'HiHiHi',
-  },
-  {
-    code: 'print(10 % 3)',
-    prompt: 'Mod (%) operatörü kaç döndürür?',
-    options: ['1', '3', '0', '3.3'],
-    answer: '1',
-  },
-  {
-    code: 'liste = [10, 20, 30]\nprint(liste[-1])',
-    prompt: 'Ekranda hangi sayı görünür?',
-    options: ['30', '10', '20', '-1'],
-    answer: '30',
-  },
-  {
-    code: 'print(True and False)',
-    prompt: 'Bu mantık ifadesinin sonucu nedir?',
-    options: ['False', 'True', 'None', '0'],
-    answer: 'False',
-  },
-  {
-    code: 'print(len("KOD"))',
-    prompt: 'len() fonksiyonu kaç döndürür?',
-    options: ['3', '2', '4', 'KOD'],
-    answer: '3',
-  },
-];
 
 function getSnippetChips(unitId: string, lang: CodeLanguage): { label: string; insert: string }[] {
   if (lang === 'csharp') {
@@ -895,12 +860,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
   const [mistakesCount, setMistakesCount] = useState(0);
   const [completionSummary, setCompletionSummary] = useState<CompletionSummary | null>(null);
 
-  // Map UI toast & Heart refill modal
+  // Map UI toast
   const [lockedToast, setLockedToast] = useState<string | null>(null);
-  const [showRefillModal, setShowRefillModal] = useState(false);
-  const [refillQuizIdx, setRefillQuizIdx] = useState(0);
-  const [refillQuizMsg, setRefillQuizMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const [pendingLessonAfterRefill, setPendingLessonAfterRefill] = useState<FlatLessonItem | null>(null);
 
   const nextLessonItem = useMemo(() => {
     return allLessons.find((item) => !profile.completedLessons.includes(item.lesson.id)) ?? null;
@@ -1005,18 +966,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
     if (!isLessonUnlocked(item)) {
       sound.wrong();
       setLockedToast(
-        'Bu ders henüz kilitli! Önce bir önceki dersi bitir veya Üst Menüden Kaptan Modunu aç.'
+        'Bu ders henüz kilitli! Önce bir önceki dersi bitir veya yöneticinden Kulüp Kaptanı yetkisi iste.'
       );
       window.setTimeout(() => setLockedToast(null), 3500);
-      return;
-    }
-
-    if (profile.hearts <= 0 && !profile.unlockAllMode) {
-      sound.wrong();
-      setPendingLessonAfterRefill(item);
-      setRefillQuizIdx(Math.floor(Math.random() * QUICK_REFILL_QUESTIONS.length));
-      setRefillQuizMsg(null);
-      setShowRefillModal(true);
       return;
     }
 
@@ -1098,41 +1050,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
     }
   };
 
-  const handleInstantClubRecharge = () => {
-    sound.powerup();
-    onUpdateProfile((p) => ({ ...p, hearts: p.maxHearts }));
-    setShowRefillModal(false);
-    if (pendingLessonAfterRefill) {
-      const target = pendingLessonAfterRefill;
-      setPendingLessonAfterRefill(null);
-      initializeLesson(target);
-    }
-  };
-
-  const handleRefillQuizAnswer = (choice: string) => {
-    const q = QUICK_REFILL_QUESTIONS[refillQuizIdx];
-    if (choice === q.answer) {
-      sound.powerup();
-      onUpdateProfile((p) => ({ ...p, hearts: Math.min(p.maxHearts, p.hearts + 2) }));
-      setRefillQuizMsg({ ok: true, text: 'Süper! +2 Can kazandın ❤️❤️ Hazırsın!' });
-      window.setTimeout(() => {
-        setShowRefillModal(false);
-        setRefillQuizMsg(null);
-        if (pendingLessonAfterRefill) {
-          const target = pendingLessonAfterRefill;
-          setPendingLessonAfterRefill(null);
-          initializeLesson(target);
-        }
-      }, 950);
-    } else {
-      sound.wrong();
-      setRefillQuizMsg({
-        ok: false,
-        text: 'Olmadı! Başka şıkkı dene ya da Kulüp Molası ile tüm canlarını doldur.',
-      });
-    }
-  };
-
   const registerCorrect = (exercise: Exercise) => {
     sound.correct();
     const nextCombo = combo + 1;
@@ -1171,9 +1088,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
       setIsShaking(true);
       window.setTimeout(() => setIsShaking(false), 450);
     });
-    if (!profile.unlockAllMode) {
-      onUpdateProfile((p) => ({ ...p, hearts: Math.max(0, p.hearts - 1) }));
-    }
     setFeedback({
       status: 'wrong',
       headline: 'Neredeyse! Tekrar Dene 💪',
@@ -1374,9 +1288,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
     const done = profile.completedLessons.length;
     const total = allLessons.length;
     const langName = LANGUAGES[activeLang].name;
-    if (profile.hearts === 0 && !profile.unlockAllMode) {
-      return 'Canların bitti ama dert etme! Hızlı Tekrar veya Kulüp Molası ile hemen doldurup yola devam edebilirsin!';
-    }
     if (done === 0) {
       return `Hoş geldin ${profile.name}! Ben Kod Hoca — şu an ${langName} modundayız! İlk Kıvılcım dersine tıkla, YouTube kursu gibi anlatımla ilk kodunu 2 dakikada çalıştıralım!`;
     }
@@ -1389,8 +1300,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
     if (done < total) {
       return `Efsane olma yolundasın (${done}/${total})! Nesne Dünyası & Algoritma Mühendisliği finaline çok az kaldı! 🚀`;
     }
-    return `TEBRİKLER MEZUN EFSANE! Tüm ${total} dersi ve 7 bölümü fethettin! İstediğin dilde tekrar edip %100 skor kasabilirsin! 👑`;
-  }, [activeLang, allLessons.length, profile.completedLessons.length, profile.hearts, profile.name, profile.unlockAllMode]);
+    return `TEBRİKLER MEZUN EFSANE! Tüm ${total} dersi ve ${ACADEMY_UNITS.length} bölümü fethettin! İstediğin dilde tekrar edip %100 skor kasabilirsin! 👑`;
+  }, [activeLang, allLessons.length, profile.completedLessons.length, profile.name]);
 
   // ============================================================================
   // RENDER: INTERACTIVE 2-PHASE LESSON RUNNER
@@ -2245,8 +2156,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
     const progressPct = Math.round(
       ((exerciseIdx + (feedback?.status === 'correct' ? 1 : 0)) / totalExercises) * 100
     );
-    const outOfHeartsMidLesson =
-      profile.hearts <= 0 && !profile.unlockAllMode && feedback?.status !== 'correct';
 
     const canSubmitNonCode =
       currentExercise.type === 'predict' || currentExercise.type === 'fill'
@@ -2332,29 +2241,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
             <Code2 className="w-3.5 h-3.5" />
             <span className="hidden md:inline">Kopya Kağıdı</span>
           </button>
-
-          {/* Hearts */}
-          <div
-            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30"
-            title="Kalan Can"
-          >
-            {profile.unlockAllMode ? (
-              <span className="text-xs font-extrabold text-emerald-300 flex items-center gap-1">
-                <Unlock className="w-3.5 h-3.5" /> ∞
-              </span>
-            ) : (
-              Array.from({ length: profile.maxHearts }).map((_, i) => (
-                <Heart
-                  key={i}
-                  className={`w-4 h-4 transition-all ${
-                    i < profile.hearts
-                      ? 'fill-rose-500 text-rose-500 scale-100'
-                      : 'text-slate-700 scale-90'
-                  }`}
-                />
-              ))
-            )}
-          </div>
         </div>
 
         {/* Collapsible Cheat Sheet Drawer */}
@@ -2946,45 +2832,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
             )}
           </div>
         )}
-
-        {/* Out-of-hearts Mid-Lesson Rescue Overlay */}
-        {outOfHeartsMidLesson && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
-            <div className="w-full max-w-md rounded-3xl border border-rose-500/40 bg-slate-900 p-6 text-center space-y-5 shadow-2xl">
-              <img
-                src="/mascot/teacher.png"
-                alt="Kod Hoca Destek"
-                className="w-24 h-24 object-contain mx-auto drop-shadow-xl animate-mascot-breathe"
-              />
-              <div className="space-y-1">
-                <h3 className="text-xl font-black text-white">Canların Bitti!</h3>
-                <p className="text-sm text-slate-300">
-                  Hiç sorun değil! Kulüp Molası ile tüm canlarını anında yenileyip kaldığın sorudan (kodun silinmeden!) devam edebilirsin.
-                </p>
-              </div>
-              <div className="flex flex-col gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.powerup();
-                    onUpdateProfile((p) => ({ ...p, hearts: p.maxHearts }));
-                    setFeedback(null);
-                  }}
-                  className="w-full py-3 rounded-2xl font-black text-sm text-white bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 transition cursor-pointer shadow-lg"
-                >
-                  ❤️ Kulüp Molası — Can Yenile &amp; Devam Et
-                </button>
-                <button
-                  type="button"
-                  onClick={exitRunner}
-                  className="w-full py-2.5 rounded-2xl font-bold text-xs text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer"
-                >
-                  Haritaya Dön
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -3134,55 +2981,19 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
           </div>
         </div>
 
-        {/* Academy Progress & Hearts Strip */}
-        <div className="mt-5 pt-4 border-t border-slate-800 grid sm:grid-cols-12 gap-4 items-center">
-          <div className="sm:col-span-7 space-y-1.5">
-            <div className="flex justify-between text-xs font-semibold">
-              <span className="text-slate-400">Akademi İlerlemesi</span>
-              <span className="text-emerald-400">
-                {completedCount} / {totalLessonsCount} Ders (%{overallPct})
-              </span>
-            </div>
-            <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-500"
-                style={{ width: `${overallPct}%` }}
-              />
-            </div>
+        {/* Academy Progress Strip */}
+        <div className="mt-5 pt-4 border-t border-slate-800 space-y-1.5">
+          <div className="flex justify-between text-xs font-semibold">
+            <span className="text-slate-400">Akademi İlerlemesi</span>
+            <span className="text-emerald-400">
+              {completedCount} / {totalLessonsCount} Ders (%{overallPct})
+            </span>
           </div>
-
-          <div className="sm:col-span-5 flex flex-wrap items-center sm:justify-end gap-2.5">
-            <div className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800">
-              {Array.from({ length: profile.maxHearts }).map((_, i) => (
-                <Heart
-                  key={i}
-                  className={`w-4 h-4 ${
-                    i < profile.hearts ? 'fill-rose-500 text-rose-500' : 'text-slate-700'
-                  }`}
-                />
-              ))}
-            </div>
-
-            {profile.hearts < profile.maxHearts && (
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  setPendingLessonAfterRefill(null);
-                  setRefillQuizIdx(Math.floor(Math.random() * QUICK_REFILL_QUESTIONS.length));
-                  setRefillQuizMsg(null);
-                  setShowRefillModal(true);
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
-                  profile.hearts === 0
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                    : 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/40 text-rose-200'
-                }`}
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Can Yenile
-              </button>
-            )}
+          <div className="h-2.5 rounded-full bg-slate-800 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-emerald-500 transition-all duration-500"
+              style={{ width: `${overallPct}%` }}
+            />
           </div>
         </div>
 
@@ -3209,34 +3020,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
           })}
         </div>
       </section>
-
-      {/* Zero Hearts Callout Banner */}
-      {profile.hearts === 0 && !profile.unlockAllMode && (
-        <div className="rounded-2xl border border-rose-500/40 bg-rose-950/40 p-4 flex flex-wrap items-center justify-between gap-3 animate-pop">
-          <div className="flex items-center gap-3">
-            <span className="text-2xl">💔</span>
-            <div>
-              <div className="text-sm font-extrabold text-white">Canların Tükendi!</div>
-              <div className="text-xs text-rose-200/90">
-                1 hızlı soru çözerek can kazan veya Kulüp Molası ile tüm canlarını hemen doldur.
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              setPendingLessonAfterRefill(null);
-              setRefillQuizIdx(Math.floor(Math.random() * QUICK_REFILL_QUESTIONS.length));
-              setRefillQuizMsg(null);
-              setShowRefillModal(true);
-            }}
-            className="px-4 py-2 rounded-xl font-black text-xs text-white bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 transition cursor-pointer"
-          >
-            ❤️ Can Yenile
-          </button>
-        </div>
-      )}
 
       {/* Units & Winding Skill-Tree Paths */}
       <div className="space-y-12">
@@ -3465,97 +3248,6 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
           );
         })}
       </div>
-
-      {/* Heart Refill Modal (Quick Practice OR Instant Club Recharge) */}
-      {showRefillModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
-          <div className="w-full max-w-lg rounded-3xl border border-slate-700 bg-slate-900 p-6 shadow-2xl space-y-5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="text-2xl">❤️</span>
-                <div>
-                  <h3 className="text-lg font-black text-white">Can Yenileme İstasyonu</h3>
-                  <p className="text-xs text-slate-400">
-                    Kısa bir soruyla can kazan veya Kulüp Molası ile tümünü doldur!
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowRefillModal(false);
-                  setPendingLessonAfterRefill(null);
-                }}
-                className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {/* Quick Practice Card (+2 Hearts) */}
-            <div className="rounded-2xl border border-indigo-500/35 bg-slate-950/90 p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-300">
-                  ⚡ Hızlı Pratik (+2 Can)
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    setRefillQuizIdx((i) => (i + 1) % QUICK_REFILL_QUESTIONS.length);
-                    setRefillQuizMsg(null);
-                  }}
-                  className="text-[11px] font-bold text-slate-400 hover:text-white cursor-pointer"
-                >
-                  Soru Değiştir ↻
-                </button>
-              </div>
-              <pre className="rounded-xl bg-slate-900 border border-slate-800 p-3 font-mono text-xs text-sky-200 whitespace-pre">
-                {QUICK_REFILL_QUESTIONS[refillQuizIdx].code}
-              </pre>
-              <div className="text-sm font-bold text-white">
-                {QUICK_REFILL_QUESTIONS[refillQuizIdx].prompt}
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                {QUICK_REFILL_QUESTIONS[refillQuizIdx].options.map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => handleRefillQuizAnswer(opt)}
-                    className="px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-900 hover:border-indigo-400 hover:bg-indigo-500/15 font-mono text-xs font-bold text-slate-100 transition cursor-pointer"
-                  >
-                    {opt}
-                  </button>
-                ))}
-              </div>
-              {refillQuizMsg && (
-                <div
-                  className={`text-xs font-bold px-3 py-2 rounded-xl ${
-                    refillQuizMsg.ok
-                      ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
-                      : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                  }`}
-                >
-                  {refillQuizMsg.text}
-                </div>
-              )}
-            </div>
-
-            {/* Instant Club Recharge */}
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-              <span className="text-xs text-slate-400">Kodlama kulübünde zaman kaybetme:</span>
-              <button
-                type="button"
-                onClick={handleInstantClubRecharge}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-rose-500 to-amber-500 hover:brightness-110 active:scale-95 transition shadow-lg cursor-pointer"
-              >
-                <Heart className="w-4 h-4 fill-current" />
-                Kulüp Molası (5/5 Can Doldur)
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

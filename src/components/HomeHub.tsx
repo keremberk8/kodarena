@@ -110,9 +110,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const currentHero = HERO_OUTFITS[heroOutfitIdx];
   const activeLevel: SkillLevel = profile.skillLevel ?? 'baslangic';
   const unifiedScore = computeClientScore(profile).totalScore;
-  const isAdmin = Boolean(
-    authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
-  );
+  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
 
   useEffect(() => {
     const sync = () => setHasKey(hasUserApiKey());

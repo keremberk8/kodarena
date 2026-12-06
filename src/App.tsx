@@ -126,11 +126,22 @@ export function App() {
   useEffect(() => {
     if (!authSession?.username) return;
     const timer = window.setTimeout(() => {
-      void syncLeaderboardScore(authSession.username, profile);
+      void syncLeaderboardScore(authSession.username, profile).then((res) => {
+        if (!res.ok) return;
+        if (typeof res.unlockAllMode === 'boolean' && res.unlockAllMode !== profile.unlockAllMode) {
+          setProfile((prev) => ({ ...prev, unlockAllMode: Boolean(res.unlockAllMode) }));
+        }
+        if (res.role && res.role !== authSession.role) {
+          const updatedSession: AuthSession = { ...authSession, role: res.role };
+          saveAuthSession(updatedSession);
+          setAuthSession(updatedSession);
+        }
+      });
     }, 900);
     return () => window.clearTimeout(timer);
   }, [
     authSession?.username,
+    authSession?.role,
     profile.xp,
     profile.completedLessons.length,
     profile.solvedChallenges.length,
@@ -139,6 +150,7 @@ export function App() {
     profile.avatar,
     profile.gameHighScores,
     profile.gameStars,
+    profile.unlockAllMode,
   ]);
 
   const handleAuthenticated = (account: AuthAccount, token?: string) => {
@@ -149,6 +161,7 @@ export function App() {
       token,
       loggedInAt: new Date().toISOString(),
     };
+    const serverUnlock = account.role === 'superadmin' ? true : Boolean(account.unlockAllMode);
     saveAuthSession(nextSession);
     setAuthSession(nextSession);
     setForceAuthScreen(false);
@@ -158,6 +171,7 @@ export function App() {
       name: account.username,
       avatar: account.avatar || prev.avatar,
       skillLevel: account.skillLevel || prev.skillLevel,
+      unlockAllMode: serverUnlock,
     }));
     void syncLeaderboardScore(account.username, profile);
   };
@@ -170,6 +184,7 @@ export function App() {
     }
     setGuestMode(true);
     setForceAuthScreen(false);
+    setProfile((prev) => (prev.unlockAllMode ? { ...prev, unlockAllMode: false } : prev));
   };
 
   const handleLogout = () => {
@@ -215,8 +230,7 @@ export function App() {
   };
 
   const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
-  const isAdminUser =
-    Boolean(authSession?.username && authSession.username.toLowerCase() === 'admin' && authSession.role === 'superadmin');
+  const isAdminUser = authSession?.role === 'superadmin' || authSession?.role === 'admin';
 
   if (showAuthGate) {
     return (
@@ -262,7 +276,7 @@ export function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col text-slate-100 ${
+      className={`min-h-screen flex flex-col text-slate-100 overflow-x-hidden ${
         appSettings.themeTone === 'midnight' ? 'bg-[#0B1220]' : 'bg-transparent'
       }`}
     >

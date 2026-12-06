@@ -91,6 +91,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [editRole, setEditRole] = useState<UserRole>('member');
   const [editBanned, setEditBanned] = useState(false);
   const [editBanReason, setEditBanReason] = useState('');
+  const [editUnlockAll, setEditUnlockAll] = useState(false);
   const [editNewPw, setEditNewPw] = useState('');
 
   // Announcements state
@@ -115,7 +116,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const isSuperAdmin = currentUsername.toLowerCase() === 'admin' && currentRole === 'superadmin';
-  const isAdmin = isSuperAdmin;
+  const isAdmin = isSuperAdmin || currentRole === 'admin';
 
   const notify = (kind: 'ok' | 'err', text: string) => {
     setStatusMsg({ kind, text });
@@ -164,7 +165,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           <Shield className="w-8 h-8 text-rose-400 mx-auto" />
           <div className="text-base font-bold text-white">Erişim Yetkin Yok</div>
           <p className="text-xs sm:text-sm text-slate-300">
-            Bu sayfayı açmak için Baş Admin (<code>admin</code>) hesabıyla giriş yapmalısın.
+            Bu sayfayı açmak için Baş Admin veya Admin hesabıyla giriş yapmalısın.
           </p>
         </div>
       </div>
@@ -183,6 +184,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     setEditRole(u.role || 'member');
     setEditBanned(Boolean(u.banned));
     setEditBanReason(u.banReason || '');
+    setEditUnlockAll(Boolean(u.unlockAllMode));
     setEditNewPw('');
   };
 
@@ -235,6 +237,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       role: isSuperAdmin ? editRole : undefined,
       banned: editBanned,
       banReason: editBanned ? editBanReason : '',
+      unlockAllMode: editUnlockAll,
       newPassword: editNewPw.trim() ? editNewPw.trim() : undefined,
     });
     if (res.ok) {
@@ -468,33 +471,34 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               />
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {confirmPurgeAll ? (
-                <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5">
+              {isSuperAdmin &&
+                (confirmPurgeAll ? (
+                  <div className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-2.5 py-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handlePurgeNonAdmin()}
+                      className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Evet, Admin Harici Herkesi Sil
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPurgeAll(false)}
+                      className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] cursor-pointer"
+                    >
+                      Vazgeç
+                    </button>
+                  </div>
+                ) : (
                   <button
                     type="button"
-                    onClick={() => void handlePurgeNonAdmin()}
-                    className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer"
+                    onClick={() => setConfirmPurgeAll(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 text-xs font-semibold transition cursor-pointer"
                   >
-                    Evet, Admin Harici Herkesi Sil
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Admin Harici Herkesi Sil</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmPurgeAll(false)}
-                    className="px-2 py-1 rounded-lg bg-slate-800 text-slate-300 text-[11px] cursor-pointer"
-                  >
-                    Vazgeç
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmPurgeAll(true)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-200 text-xs font-semibold transition cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Admin Harici Herkesi Sil</span>
-                </button>
-              )}
+                ))}
 
               <button
                 type="button"
@@ -578,6 +582,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           <div className="md:hidden space-y-2.5">
             {filteredUsers.map((u) => {
               const protectedSuper = isProtectedSuper(u.username);
+              const canManageRow = isSuperAdmin
+                ? true
+                : u.role !== 'superadmin' && u.role !== 'admin';
               return (
                 <div
                   key={u.username}
@@ -590,6 +597,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         <div className="font-bold text-white text-sm truncate">{u.username}</div>
                         <div className="flex flex-wrap items-center gap-1 mt-0.5">
                           {roleBadge(u.role)}
+                          {u.unlockAllMode && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                              👑 Kaptan
+                            </span>
+                          )}
                           {u.banned && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
                               ENGELLİ
@@ -604,14 +616,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-800/70">
-                    <button
-                      type="button"
-                      onClick={() => openEditModal(u)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white cursor-pointer"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" /> Düzenle
-                    </button>
-                    {!protectedSuper && (
+                    {!canManageRow ? (
+                      <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-400">
+                        🛡️ Korumalı Hesap
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(u)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-white cursor-pointer"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" /> Düzenle
+                      </button>
+                    )}
+                    {canManageRow && !protectedSuper && (
                       <>
                         <button
                           type="button"
@@ -666,6 +684,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               <tbody className="divide-y divide-slate-800/80">
                 {filteredUsers.map((u) => {
                   const protectedSuper = isProtectedSuper(u.username);
+                  const canManageRow = isSuperAdmin
+                    ? true
+                    : u.role !== 'superadmin' && u.role !== 'admin';
                   return (
                     <tr key={u.username} className="hover:bg-slate-800/30">
                       <td className="px-3.5 py-2.5">
@@ -674,6 +695,11 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                           <span className="font-semibold text-white truncate max-w-[160px]">
                             {u.username}
                           </span>
+                          {u.unlockAllMode && (
+                            <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">
+                              👑 Kaptan
+                            </span>
+                          )}
                           {u.banned && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
                               ENGELLİ
@@ -691,14 +717,20 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <td className="px-3.5 py-2.5 font-bold text-amber-300">{u.totalScore}</td>
                       <td className="px-3.5 py-2.5">
                         <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(u)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" /> Düzenle
-                          </button>
-                          {!protectedSuper && (
+                          {!canManageRow ? (
+                            <span className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-[11px] text-slate-400">
+                              🛡️ Korumalı
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(u)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" /> Düzenle
+                            </button>
+                          )}
+                          {canManageRow && !protectedSuper && (
                             <>
                               <button
                                 type="button"
@@ -1266,21 +1298,38 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               </div>
             </div>
 
-            {isSuperAdmin && !isProtectedSuper(editingUser.username) && (
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-400">Yetki Rolü</label>
-                    <select
-                      value={editRole}
-                      onChange={(e) => setEditRole(e.target.value as UserRole)}
-                      className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
-                    >
-                      <option value="member">Üye</option>
-                      <option value="admin">Admin</option>
-                      <option value="superadmin">Baş Admin</option>
-                    </select>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-[#0B1220] px-3.5 py-2.5 cursor-pointer">
+                <div>
+                  <div className="text-xs font-bold text-white">
+                    👑 Kulüp Kaptanı Yetkisi (Tüm Dersler &amp; Oyunlar Açık)
                   </div>
+                  <div className="text-[11px] text-slate-400">
+                    Sadece adminin açtığı kişiler kilitli bölüm beklemeden her şeye erişebilir.
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={editUnlockAll}
+                  onChange={(e) => setEditUnlockAll(e.target.checked)}
+                  className="w-4 h-4 accent-emerald-500"
+                />
+              </label>
+
+              {isSuperAdmin && !isProtectedSuper(editingUser.username) && (
+                <div className="space-y-3">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[11px] text-slate-400">Yetki Rolü</label>
+                      <select
+                        value={editRole}
+                        onChange={(e) => setEditRole(e.target.value as UserRole)}
+                        className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                      >
+                        <option value="member">Üye</option>
+                        <option value="admin">Admin</option>
+                      </select>
+                    </div>
                   <div className="flex items-end">
                     <button
                       type="button"
@@ -1308,8 +1357,9 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     />
                   </div>
                 )}
-              </div>
-            )}
+                </div>
+              )}
+            </div>
 
             <div className="space-y-1">
               <label className="text-[11px] text-slate-400">Yeni Şifre Ata (Opsiyonel)</label>

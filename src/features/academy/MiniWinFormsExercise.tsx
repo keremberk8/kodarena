@@ -8,6 +8,7 @@ import {
   CheckSquare,
   List,
   MousePointerClick,
+  Play,
   Plus,
   RotateCcw,
   SlidersHorizontal,
@@ -88,12 +89,16 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [code, setCode] = useState(task.starterCode);
   const [previewMsg, setPreviewMsg] = useState<string | null>(null);
+  const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
+  const [listItemsMap, setListItemsMap] = useState<Record<string, string[]>>({});
 
   useEffect(() => {
     setControls([]);
     setSelectedId(null);
     setCode(task.starterCode);
     setPreviewMsg(null);
+    setCheckedMap({});
+    setListItemsMap({});
   }, [task]);
 
   const addControl = (kind: WinFormsControlKind) => {
@@ -132,6 +137,72 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
     setSelectedId(null);
     setCode(task.starterCode);
     setPreviewMsg(null);
+    setCheckedMap({});
+    setListItemsMap({});
+  };
+
+  const simulateFormButtonClick = () => {
+    sound.click();
+    const tb1 = controls.find((c) => c.type === 'TextBox');
+    const tb2 = controls.filter((c) => c.type === 'TextBox')[1];
+    const lbl = controls.find((c) => c.type === 'Label');
+    const lb = controls.find((c) => c.type === 'ListBox');
+    const cb = controls.find((c) => c.type === 'CheckBox');
+
+    const norm = normalizeCs(code);
+    let didAction = false;
+
+    // 1. Convert.ToInt32 / toplam simülasyonu
+    if (lbl && norm.includes('convert.toint32') && tb1 && tb2) {
+      const n1 = Number(tb1.text) || 0;
+      const n2 = Number(tb2.text) || 0;
+      const sum = n1 + n2;
+      setControls((prev) =>
+        prev.map((c) => (c.id === lbl.id ? { ...c, text: `Sonuç: ${sum}` } : c))
+      );
+      setPreviewMsg(`▶ Canlı Çalıştırma: ${n1} + ${n2} = ${sum} (${lbl.name}.Text güncellendi)`);
+      didAction = true;
+    } else if (lbl) {
+      const lblAssign = code.match(/([a-zA-Z0-9_]+)\.Text\s*=\s*"([^"]*)"/);
+      if (lblAssign) {
+        const targetName = lblAssign[1].toLowerCase();
+        const nextText = lblAssign[2];
+        setControls((prev) =>
+          prev.map((c) =>
+            c.name.toLowerCase() === targetName || c.id === lbl.id ? { ...c, text: nextText } : c
+          )
+        );
+        setPreviewMsg(`▶ Canlı Çalıştırma: ${lblAssign[1]}.Text = "${nextText}" uygulandı.`);
+        didAction = true;
+      }
+    }
+
+    // 2. ListBox.Items.Add simülasyonu
+    if (lb && norm.includes('.items.add')) {
+      const isCbChecked = cb ? Boolean(checkedMap[cb.id]) : false;
+      const needsCheck = norm.includes('checked');
+      if (needsCheck && cb && !isCbChecked) {
+        setPreviewMsg(`▶ Canlı Çalıştırma: ${cb.name}.Checked false olduğu için if bloğuna girilmedi.`);
+        didAction = true;
+      } else {
+        const val = tb1?.text?.trim() || 'Yeni Öğe';
+        const line = norm.includes('newogrenci')
+          ? `${val} - Geçti`
+          : isCbChecked
+          ? `⭐ ${val}`
+          : val;
+        setListItemsMap((prev) => ({
+          ...prev,
+          [lb.id]: [...(prev[lb.id] || []), line],
+        }));
+        setPreviewMsg(`▶ Canlı Çalıştırma: "${line}" → ${lb.name} listesine eklendi!`);
+        didAction = true;
+      }
+    }
+
+    if (!didAction) {
+      setPreviewMsg('▶ Form önizlemesi test edildi! Gerekli nesne ve kodları tamamlayıp kontrol et.');
+    }
   };
 
   const handleVerify = () => {
@@ -220,15 +291,27 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
       <div className="grid lg:grid-cols-12 gap-4">
         {/* Live Windows Form Preview */}
         <div className="lg:col-span-7 rounded-2xl border border-slate-700 bg-slate-900 overflow-hidden shadow-lg">
-          <div className="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-100">
-              <AppWindow className="w-4 h-4 text-sky-400" />
-              <span>{task.formTitle} (Form1.cs [Design])</span>
+          <div className="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-100 min-w-0">
+              <AppWindow className="w-4 h-4 text-sky-400 shrink-0" />
+              <span className="truncate">{task.formTitle} (Form1.cs [Design])</span>
             </div>
-            <div className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-600" />
-              <span className="w-2.5 h-2.5 rounded-full bg-slate-600" />
-              <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
+            <div className="flex items-center gap-2">
+              {controls.length > 0 && (
+                <button
+                  type="button"
+                  onClick={simulateFormButtonClick}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-[11px] font-bold text-emerald-200 cursor-pointer"
+                >
+                  <Play className="w-3 h-3 fill-current" />
+                  Formu Çalıştır
+                </button>
+              )}
+              <div className="flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-600" />
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-600" />
+                <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
+              </div>
             </div>
           </div>
 
@@ -261,9 +344,17 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                       </div>
 
                       {ctrl.type === 'Button' && (
-                        <div className="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/50 text-center text-xs font-bold text-sky-100">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(ctrl.id);
+                            simulateFormButtonClick();
+                          }}
+                          className="w-full px-3 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/35 border border-sky-400/60 text-center text-xs font-bold text-sky-100 cursor-pointer active:scale-95 transition"
+                        >
                           {ctrl.text || 'Button'}
-                        </div>
+                        </button>
                       )}
                       {ctrl.type === 'Label' && (
                         <div className="px-2 py-1 text-xs font-semibold text-emerald-200">
@@ -271,22 +362,55 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                         </div>
                       )}
                       {ctrl.type === 'TextBox' && (
-                        <div className="px-2.5 py-1 rounded bg-white text-slate-900 text-xs font-mono border border-slate-300 min-w-[110px]">
-                          {ctrl.text || 'metin...'}
-                        </div>
+                        <input
+                          type="text"
+                          value={ctrl.text}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(ctrl.id);
+                          }}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setControls((prev) =>
+                              prev.map((c) => (c.id === ctrl.id ? { ...c, text: val } : c))
+                            );
+                          }}
+                          placeholder="değer yaz..."
+                          className="w-full px-2.5 py-1 rounded bg-white text-slate-900 text-xs font-mono border border-slate-300 min-w-[110px] focus:outline-none focus:ring-2 focus:ring-sky-400"
+                        />
                       )}
                       {ctrl.type === 'ListBox' && (
-                        <div className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-300 min-h-[40px]">
-                          • {ctrl.text || 'Öğe 1'}
+                        <div className="px-2 py-1.5 rounded bg-slate-950 border border-slate-700 text-[11px] font-mono text-slate-300 min-h-[44px] space-y-0.5">
+                          {(listItemsMap[ctrl.id]?.length ? listItemsMap[ctrl.id] : [ctrl.text || 'Öğe 1']).map(
+                            (itemTxt, idx) => (
+                              <div key={idx} className="truncate">
+                                • {itemTxt}
+                              </div>
+                            )
+                          )}
                         </div>
                       )}
                       {ctrl.type === 'CheckBox' && (
-                        <div className="flex items-center gap-1.5 text-xs text-slate-200">
-                          <span className="w-3.5 h-3.5 rounded border border-emerald-400 bg-emerald-500/20 inline-flex items-center justify-center text-[10px]">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedId(ctrl.id);
+                            setCheckedMap((prev) => ({ ...prev, [ctrl.id]: !prev[ctrl.id] }));
+                          }}
+                          className="flex items-center gap-1.5 text-xs text-slate-200 cursor-pointer"
+                        >
+                          <span
+                            className={`w-4 h-4 rounded border inline-flex items-center justify-center text-[10px] ${
+                              checkedMap[ctrl.id]
+                                ? 'border-emerald-400 bg-emerald-500 text-slate-950 font-bold'
+                                : 'border-slate-500 bg-slate-950 text-transparent'
+                            }`}
+                          >
                             ✓
                           </span>
                           <span>{ctrl.text || 'Seçenek'}</span>
-                        </div>
+                        </button>
                       )}
                     </div>
                   );

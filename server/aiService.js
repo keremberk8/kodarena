@@ -43,9 +43,10 @@ loadDotEnv();
 
 const FALLBACK_MODELS = [
   'openrouter/free',
+  'google/gemini-2.0-flash-exp:free',
   'meta-llama/llama-3.3-70b-instruct:free',
-  'google/gemini-2.0-flash-001',
-  'openrouter/auto',
+  'qwen/qwen-2.5-coder-32b-instruct:free',
+  'mistralai/mistral-small-3.1-24b-instruct:free',
 ];
 const WINDOW_MS = 5 * 60 * 1000;
 
@@ -150,7 +151,7 @@ function buildSystemPrompt(context = {}) {
       ? 'Görev: Öğrencinin kulüp ödevi / haftalık görev için teslim ettiği kodu incele ve adil biçimde notlandır. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"score": 0 ile 100 arası tam sayı, "passed": score >= 60 ise true değilse false, "feedback": "2-4 cümlelik yapıcı Türkçe değerlendirme, güçlü yönler ve varsa geliştirme önerisi"}.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
 
-  const codeLimit = mode === 'github' ? 28000 : mode === 'grade' ? 6000 : 1800;
+  const codeLimit = mode === 'github' ? 18000 : mode === 'grade' ? 6000 : 1800;
   const contextParts = [
     `Aktif dil: ${language}`,
     context.route ? `Aktif ekran: ${String(context.route).slice(0, 40)}` : null,
@@ -193,7 +194,7 @@ function sanitizeMessages(rawMessages, maxContentLen = 2500) {
 
 async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTokens, isOpenRouter) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 24000);
+  const timeout = setTimeout(() => controller.abort(), 38000);
   try {
     const headers = {
       Authorization: `Bearer ${apiKey}`,
@@ -224,11 +225,17 @@ async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTok
       };
     }
 
-    const content = data?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) {
+    const msgObj = data?.choices?.[0]?.message;
+    const rawContent =
+      typeof msgObj?.content === 'string' && msgObj.content.trim()
+        ? msgObj.content
+        : typeof msgObj?.reasoning === 'string' && msgObj.reasoning.trim()
+        ? msgObj.reasoning
+        : '';
+    if (!rawContent.trim()) {
       return { ok: false, status: 502, error: 'Model boş yanıt döndürdü.' };
     }
-    return { ok: true, reply: content.trim(), usedModel: data?.model || model };
+    return { ok: true, reply: rawContent.trim(), usedModel: data?.model || model };
   } catch {
     return { ok: false, status: 504, error: 'AI bağlantı zaman aşımı veya ağ hatası.' };
   } finally {
@@ -347,6 +354,9 @@ function formatSanitizedProviderError(status, providerLabel = 'AI') {
   if (status === 429) {
     return `${providerLabel} hız limiti aşıldı, biraz sonra tekrar deneyin.`;
   }
+  if (status === 502 || status === 503) {
+    return `${providerLabel} seçili modeli şu an yanıt veremiyor (HTTP ${status}). Yedek modeller de denendi; AI Ayarları'ndan başka bir model seçip tekrar deneyebilirsin.`;
+  }
   if (status === 504) {
     return `${providerLabel} sunucusuna zamanında ulaşılamadı (internet/zaman aşımı).`;
   }
@@ -383,8 +393,8 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
 
   const context = body?.context && typeof body.context === 'object' ? body.context : {};
   const mode = context.mode || 'chat';
-  const maxContentLen = mode === 'github' ? 8000 : 2500;
-  const maxTokens = mode === 'github' ? 3500 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
+  const maxContentLen = mode === 'github' ? 14000 : 2500;
+  const maxTokens = mode === 'github' ? 2400 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
 
   const userMessages = sanitizeMessages(body?.messages, maxContentLen);
   if (userMessages.length === 0) {
@@ -436,14 +446,19 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
     } else {
       providerLabel = 'OpenRouter';
       const chosen = userModel || 'openrouter/free';
-      result = await callOpenAICompatible(
-        'https://openrouter.ai/api/v1/chat/completions',
-        userKey,
-        chosen,
-        apiMessages,
-        maxTokens,
-        true
-      );
+      const candidates = [chosen, ...FALLBACK_MODELS.filter((m) => m !== chosen)];
+      for (const modelName of candidates) {
+        result = await callOpenAICompatible(
+          'https://openrouter.ai/api/v1/chat/completions',
+          userKey,
+          modelName,
+          apiMessages,
+          maxTokens,
+          true
+        );
+        if (result.ok) break;
+        if (result.status === 401 || result.status === 402) break;
+      }
     }
   } else {
     const primaryModel = userModel || getConfiguredModel();

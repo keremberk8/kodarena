@@ -24,9 +24,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onContinueGuest,
   onOpenAiSettings,
 }) => {
-  const [tab, setTab] = useState<'login' | 'register'>(() =>
-    allowRegistration ? 'register' : 'login'
-  );
+  const [tab, setTab] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [avatar, setAvatar] = useState('🦊');
@@ -100,7 +98,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <MascotAnimator
                 characterSrc="/mascot/casual.png"
                 state="talking"
-                message="Aferimm aslanıımm! Kayıt ol, puanları topla, sıralamada zirveye çık!"
+                message="Aferimm aslanıımm! Giriş yap veya hesap aç, puanları topla, sıralamada zirveye çık!"
                 size="md"
               />
             </div>
@@ -138,24 +136,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Right: Clean Login / Register Card */}
         <div className="md:col-span-7 rounded-2xl border border-slate-800 bg-[#131C2E] p-6 sm:p-7 shadow-2xl space-y-5">
-          {/* Tabs */}
+          {/* Tabs (Giriş Yap ilk sırada) */}
           <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0B1220] border border-slate-800">
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                setTab('register');
-                setError(null);
-              }}
-              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
-                tab === 'register'
-                  ? 'bg-emerald-500 text-slate-950'
-                  : 'text-slate-400 hover:text-white'
-              }`}
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>Kayıt Ol</span>
-            </button>
             <button
               type="button"
               onClick={() => {
@@ -171,6 +153,22 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             >
               <LogIn className="w-4 h-4" />
               <span>Giriş Yap</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setTab('register');
+                setError(null);
+              }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
+                tab === 'register'
+                  ? 'bg-emerald-500 text-slate-950'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              <UserPlus className="w-4 h-4" />
+              <span>Kayıt Ol</span>
             </button>
           </div>
 

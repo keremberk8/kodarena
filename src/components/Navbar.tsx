@@ -106,9 +106,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   const activeLang = LANGUAGES[profile.preferredLanguage] ?? LANGUAGES.python;
   const activeLevelKey: SkillLevel = profile.skillLevel ?? 'baslangic';
   const activeLevelInfo = SKILL_LEVELS[activeLevelKey];
-  const isAdmin = Boolean(
-    authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
-  );
+  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const disabledSet = new Set(clubConfig?.disabledModules || []);
 
   const primaryNav = (
@@ -744,32 +742,36 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
             </div>
 
-            {/* Club Captain Toggle */}
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800">
-              <div>
-                <div className="text-sm font-semibold text-white flex items-center gap-1.5">
-                  {profile.unlockAllMode ? <Unlock className="w-4 h-4 text-emerald-400" /> : <Lock className="w-4 h-4 text-slate-400" />}
-                  Kulüp Kaptanı Modu (Tüm Dersleri Aç)
+            {/* Club Captain Status (Admin-granted only) */}
+            {(profile.unlockAllMode || isAdmin) && (
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-emerald-500/30">
+                <div>
+                  <div className="text-sm font-semibold text-white flex items-center gap-1.5">
+                    <Unlock className="w-4 h-4 text-emerald-400" />
+                    Kulüp Kaptanı Yetkisi Aktif
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Tüm akademi dersleri ve oyun bölümleri senin için açık.
+                  </p>
                 </div>
-                <p className="text-xs text-slate-400">
-                  İleri seviye dersleri ve kilitli bölümleri beklemeden hemen açar.
-                </p>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      onUpdateProfile((p) => ({ ...p, unlockAllMode: !p.unlockAllMode, hearts: p.maxHearts }));
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
+                      profile.unlockAllMode
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    }`}
+                  >
+                    {profile.unlockAllMode ? 'AÇIK' : 'KAPALI'}
+                  </button>
+                )}
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  onUpdateProfile((p) => ({ ...p, unlockAllMode: !p.unlockAllMode, hearts: p.maxHearts }));
-                }}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer shrink-0 ${
-                  profile.unlockAllMode
-                    ? 'bg-emerald-500 text-slate-950'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
-                }`}
-              >
-                {profile.unlockAllMode ? 'AÇIK' : 'KAPALI'}
-              </button>
-            </div>
+            )}
 
             {/* Badges */}
             <div className="space-y-2">

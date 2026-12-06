@@ -721,6 +721,7 @@ function saveClubConfig() {
 }
 
 function toPublicAccount(a, rank = 0) {
+  const isHead = SUPERADMIN_USERNAMES.has(String(a.username || '').toLowerCase());
   return {
     rank,
     username: a.username,
@@ -728,6 +729,7 @@ function toPublicAccount(a, rank = 0) {
     role: a.role || 'member',
     banned: Boolean(a.banned),
     banReason: a.banReason || '',
+    unlockAllMode: isHead ? true : Boolean(a.unlockAllMode),
     bonusPoints: Number(a.bonusPoints) || 0,
     weeklyPoints: Math.max(0, Number(a.weeklyPoints) || 0),
     weeklyStarsCount: Math.max(0, Number(a.weeklyStarsCount) || 0),
@@ -751,6 +753,15 @@ function getSortedLeaderboard() {
   return sorted.slice(0, 100).map((a, idx) => toPublicAccount(a, idx + 1));
 }
 
+function isHeadAdminUser(user) {
+  return Boolean(
+    user &&
+      typeof user.username === 'string' &&
+      SUPERADMIN_USERNAMES.has(user.username.toLowerCase()) &&
+      user.role === 'superadmin'
+  );
+}
+
 function requireAdmin(req, res, next) {
   const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -764,8 +775,8 @@ function requireAdmin(req, res, next) {
   if (!user || user.banned) {
     return res.status(403).json({ ok: false, error: 'Bu işlem için yetkin yok.' });
   }
-  if (!SUPERADMIN_USERNAMES.has(user.username.toLowerCase()) || user.role !== 'superadmin') {
-    return res.status(403).json({ ok: false, error: 'Bu panel yalnızca Baş Admin (admin) içindir.' });
+  if (user.role !== 'superadmin' && user.role !== 'admin') {
+    return res.status(403).json({ ok: false, error: 'Yalnızca kulüp yöneticileri erişebilir.' });
   }
   req.adminUser = user;
   return next();
@@ -806,6 +817,7 @@ app.post('/api/auth/register', (req, res) => {
     avatar: isFirstSuperAdmin ? '👑' : avatar,
     role: isFirstSuperAdmin ? 'superadmin' : 'member',
     banned: false,
+    unlockAllMode: isFirstSuperAdmin,
     bonusPoints: 0,
     passwordHash: hashPassword(password),
     skillLevel,
@@ -907,10 +919,13 @@ app.post('/api/leaderboard/sync', (req, res) => {
 
   const board = getSortedLeaderboard();
   const me = board.find((x) => x.username.toLowerCase() === cur.username.toLowerCase());
+  const isCurHead = SUPERADMIN_USERNAMES.has(cur.username.toLowerCase());
   return res.json({
     ok: true,
     totalScore: cur.totalScore,
     rank: me?.rank || board.length,
+    role: cur.role || 'member',
+    unlockAllMode: isCurHead ? true : Boolean(cur.unlockAllMode),
     leaderboard: board,
   });
 });
@@ -1281,10 +1296,8 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
     return res.status(409).json({ ok: false, error: 'Bu kullanıcı adı zaten kayıtlı.' });
   }
   const requestedRole = req.body?.role;
-  const role =
-    req.adminUser.role === 'superadmin' && (requestedRole === 'admin' || requestedRole === 'superadmin')
-      ? requestedRole
-      : 'member';
+  const isActorHead = isHeadAdminUser(req.adminUser);
+  const role = isActorHead && requestedRole === 'admin' ? 'admin' : 'member';
   const skillLevel = VALID_DIFFICULTIES.has(req.body?.skillLevel) ? req.body.skillLevel : 'baslangic';
 
   const record = {
@@ -1292,6 +1305,7 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
     avatar: typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊',
     role,
     banned: false,
+    unlockAllMode: Boolean(req.body?.unlockAllMode),
     passwordHash: hashPassword(password),
     skillLevel,
     placementRank: undefined,
@@ -1317,7 +1331,16 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
   if (!target) {
     return res.status(404).json({ ok: false, error: 'Kullanıcı bulunamadı.' });
   }
-  const isTargetSuper = SUPERADMIN_USERNAMES.has(target.username.toLowerCase());
+  const isTargetSuper = SUPERADMIN_USERNAMES.has(target.username.toLowerCase()) || target.role === 'superadmin';
+  const isActorHead = isHeadAdminUser(req.adminUser);
+
+  // Normal adminler Baş Admin'e veya diğer adminlere asla dokunamaz (şifre, yetki, ban, puan dahil)
+  if (!isActorHead && (isTargetSuper || target.role === 'admin')) {
+    return res.status(403).json({
+      ok: false,
+      error: "Baş Admin'e ve diğer adminlere müdahale edemezsin!",
+    });
+  }
 
   if (typeof req.body?.avatar === 'string' && req.body.avatar.trim()) {
     target.avatar = req.body.avatar.trim().slice(0, 8);
@@ -1330,6 +1353,14 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
   if (req.body?.challengesCount !== undefined) target.challengesCount = Math.max(0, Number(req.body.challengesCount) || 0);
   if (req.body?.gamePoints !== undefined) target.gamePoints = Math.max(0, Number(req.body.gamePoints) || 0);
   if (req.body?.bonusPoints !== undefined) target.bonusPoints = Number(req.body.bonusPoints) || 0;
+  if (typeof req.body?.unlockAllMode === 'boolean') {
+    target.unlockAllMode = isTargetSuper ? true : req.body.unlockAllMode;
+    pushAdminLog(
+      req.adminUser.username,
+      target.unlockAllMode ? 'Kulüp Kaptanı Yetkisi açtı' : 'Kulüp Kaptanı Yetkisini kapattı',
+      target.username
+    );
+  }
   if (typeof req.body?.banReason === 'string') {
     target.banReason = req.body.banReason.trim().slice(0, 160);
   }
@@ -1351,8 +1382,13 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
     if (isTargetSuper && req.body.role !== 'superadmin') {
       return res.status(400).json({ ok: false, error: 'Baş Admin rolü düşürülemez.' });
     }
-    if (req.adminUser.role === 'superadmin' && ['member', 'admin', 'superadmin'].includes(req.body.role)) {
+    if (isActorHead && !isTargetSuper && ['member', 'admin'].includes(req.body.role)) {
       target.role = req.body.role;
+      pushAdminLog(
+        req.adminUser.username,
+        req.body.role === 'admin' ? 'Admin yetkisi verdi' : 'Admin yetkisini aldı',
+        target.username
+      );
     }
   }
 
@@ -1381,7 +1417,7 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
   if (target.username.toLowerCase() === req.adminUser.username.toLowerCase()) {
     return res.status(400).json({ ok: false, error: 'Kendi hesabını silemezsin.' });
   }
-  if (target.role === 'admin' && req.adminUser.role !== 'superadmin') {
+  if ((target.role === 'admin' || target.role === 'superadmin') && !isHeadAdminUser(req.adminUser)) {
     return res.status(403).json({ ok: false, error: 'Yalnızca Baş Admin başka bir admini silebilir.' });
   }
   accountsStore.splice(idx, 1);
@@ -1391,6 +1427,9 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
 });
 
 app.post('/api/admin/users/purge-non-admin', requireAdmin, (req, res) => {
+  if (!isHeadAdminUser(req.adminUser)) {
+    return res.status(403).json({ ok: false, error: 'Bu işlem yalnızca Baş Admin yetkisindedir.' });
+  }
   const before = accountsStore.length;
   accountsStore = accountsStore.filter((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
   const removedCount = Math.max(0, before - accountsStore.length);
@@ -1491,6 +1530,9 @@ app.patch('/api/admin/motd', requireAdmin, (req, res) => {
 });
 
 app.patch('/api/admin/site-settings', requireAdmin, (req, res) => {
+  if (!isHeadAdminUser(req.adminUser)) {
+    return res.status(403).json({ ok: false, error: 'Mega Site Ayarları yalnızca Baş Admin yetkisindedir.' });
+  }
   if (typeof req.body?.siteName === 'string' && req.body.siteName.trim()) {
     clubConfig.siteName = req.body.siteName.trim().slice(0, 32);
   }

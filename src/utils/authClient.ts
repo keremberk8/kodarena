@@ -8,6 +8,7 @@ export interface AuthAccount {
   role?: UserRole;
   banned?: boolean;
   banReason?: string;
+  unlockAllMode?: boolean;
   bonusPoints?: number;
   weeklyPoints?: number;
   weeklyStarsCount?: number;
@@ -283,7 +284,14 @@ export async function fetchLeaderboard(): Promise<{
 export async function syncLeaderboardScore(
   username: string,
   profile: PlayerProfile
-): Promise<{ ok: boolean; totalScore?: number; rank?: number; leaderboard?: AuthAccount[] }> {
+): Promise<{
+  ok: boolean;
+  totalScore?: number;
+  rank?: number;
+  role?: UserRole;
+  unlockAllMode?: boolean;
+  leaderboard?: AuthAccount[];
+}> {
   try {
     const { gamePoints } = computeClientScore(profile);
     const resp = await fetch('/api/leaderboard/sync', {
@@ -307,6 +315,8 @@ export async function syncLeaderboardScore(
       ok: true,
       totalScore: data.totalScore,
       rank: data.rank,
+      role: data.role as UserRole | undefined,
+      unlockAllMode: typeof data.unlockAllMode === 'boolean' ? data.unlockAllMode : undefined,
       leaderboard: data.leaderboard,
     };
   } catch {
@@ -409,6 +419,7 @@ export async function adminUpdateUser(
     bonusPoints: number;
     banned: boolean;
     banReason: string;
+    unlockAllMode: boolean;
     role: UserRole;
     newPassword: string;
   }>

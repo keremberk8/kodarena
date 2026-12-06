@@ -21,18 +21,12 @@ import {
   Bot,
   Cable,
   Cpu,
-  Fan,
-  Flame,
-  Lightbulb,
   Play,
   Plus,
-  Power,
   RotateCcw,
   Square,
-  Sun,
   Terminal,
   Trash2,
-  Volume2,
   Zap,
 } from 'lucide-react';
 
@@ -1400,74 +1394,130 @@ export const ArduinoStudio: React.FC<{
                 setSelectedCompId(null);
               }}
             >
-              {/* Arduino Board Visual (Uno / Nano / Mega) */}
+              {/* Arduino Board Visual (Uno / Nano / Mega) — Gerçekçi PCB & Bileşenler */}
               <div
-                className={`absolute rounded-xl border-2 shadow-2xl pointer-events-none ${
+                className={`absolute rounded-xl border-2 pointer-events-none ${
                   boardType === 'nano'
-                    ? 'border-sky-500/60 bg-gradient-to-br from-sky-950 via-slate-900 to-indigo-950'
+                    ? 'border-sky-400/70 bg-gradient-to-br from-[#0c4a6e] via-[#075985] to-[#082f49]'
                     : boardType === 'mega'
-                    ? 'border-indigo-500/60 bg-gradient-to-br from-indigo-950 via-slate-900 to-teal-950'
-                    : 'border-teal-500/60 bg-gradient-to-br from-teal-950 via-slate-900 to-teal-950'
+                    ? 'border-teal-400/70 bg-gradient-to-br from-[#0f5156] via-[#0d3b42] to-[#08262b]'
+                    : 'border-teal-400/70 bg-gradient-to-br from-[#0d5c63] via-[#0a434a] to-[#072b30]'
                 }`}
                 style={{
                   left: `${boardGeo.x}px`,
                   top: `${boardGeo.y}px`,
                   width: `${boardGeo.w}px`,
                   height: `${boardGeo.h}px`,
-                  transform: view3D ? 'translateZ(12px)' : undefined,
+                  transform: view3D ? 'translateZ(10px)' : undefined,
                   boxShadow: view3D
-                    ? '0 9px 0 rgba(15,23,42,0.95), 0 18px 28px rgba(0,0,0,0.65)'
-                    : undefined,
+                    ? '0 7px 0 #06282d, 0 15px 26px rgba(0,0,0,0.65)'
+                    : '0 4px 14px rgba(0,0,0,0.45)',
                 }}
               >
-                {/* USB Port */}
-                <div className="absolute -left-3 top-6 w-8 h-12 rounded bg-slate-300 border border-slate-500 shadow" />
+                {/* Gümüş USB Konnektör (Uno/Mega: USB-B, Nano: Mini-USB) */}
+                <div
+                  className={`absolute -left-3.5 rounded-r bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400 border border-slate-500 shadow-md ${
+                    boardType === 'nano' ? 'top-12 w-7 h-9' : 'top-5 w-9 h-14'
+                  }`}
+                  style={{
+                    boxShadow: view3D ? '0 3px 0 #64748b' : undefined,
+                  }}
+                >
+                  <div className="w-1.5 h-6 bg-slate-600/40 rounded-r mt-2 ml-1" />
+                </div>
+
+                {/* Siyah DC Güç Jakı (Barrel Jack) */}
                 {boardType !== 'nano' && (
-                  <div className="absolute -left-2 bottom-5 w-7 h-9 rounded bg-slate-800 border border-slate-600" />
+                  <div
+                    className="absolute -left-2.5 bottom-4 w-8 h-10 rounded-r bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-600"
+                    style={{ boxShadow: view3D ? '0 3px 0 #020617' : undefined }}
+                  >
+                    <div className="w-2.5 h-2.5 rounded-full bg-slate-500/60 mx-auto mt-3.5" />
+                  </div>
                 )}
+
+                {/* Köşe Montaj Vida Delikleri */}
+                <div className="absolute right-2 top-2 w-2.5 h-2.5 rounded-full border-2 border-amber-300/70 bg-slate-950" />
+                <div className="absolute right-2 bottom-2 w-2.5 h-2.5 rounded-full border-2 border-amber-300/70 bg-slate-950" />
+
+                {/* Pin Header Siyah Plastik Şeritler */}
+                <div
+                  className="absolute top-1.5 h-5 rounded bg-slate-950/90 border border-slate-700/80"
+                  style={{
+                    left: boardType === 'nano' ? '48px' : '48px',
+                    right: '24px',
+                    boxShadow: view3D ? '0 2px 0 #020617' : undefined,
+                  }}
+                />
+                <div
+                  className="absolute bottom-1.5 h-5 rounded bg-slate-950/90 border border-slate-700/80"
+                  style={{
+                    left: boardType === 'nano' ? '78px' : boardType === 'mega' ? '144px' : '78px',
+                    right: '24px',
+                    boxShadow: view3D ? '0 2px 0 #020617' : undefined,
+                  }}
+                />
 
                 {/* Pin Labels */}
                 {boardGeo.pins.map((bp) => (
                   <span
                     key={`lbl_${bp.id}`}
-                    className="absolute text-[8.5px] font-mono font-bold text-slate-200 -translate-x-1/2"
+                    className="absolute text-[8px] font-mono font-bold text-slate-100 -translate-x-1/2"
                     style={{
                       left: `${bp.x - boardGeo.x}px`,
-                      top: bp.row === 'top' ? '24px' : undefined,
-                      bottom: bp.row === 'bottom' ? '24px' : undefined,
+                      top: bp.row === 'top' ? '26px' : undefined,
+                      bottom: bp.row === 'bottom' ? '26px' : undefined,
                     }}
                   >
                     {bp.label}
                   </span>
                 ))}
 
-                {/* Center MCU Chip & Power LED */}
-                <div className="absolute inset-x-10 top-11 bottom-11 flex items-center justify-between px-4">
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-black tracking-wider text-teal-300 flex items-center gap-1.5">
-                      <Cpu className="w-4 h-4" />
+                {/* Center MCU Chip + Reset Button + Crystal + Power LED */}
+                <div className="absolute inset-x-10 top-10 bottom-10 flex items-center justify-between px-3 gap-3">
+                  {/* Reset Button + Kristal */}
+                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                    <div
+                      className="w-5 h-5 rounded bg-slate-200 border border-slate-400 flex items-center justify-center"
+                      title="Reset"
+                    >
+                      <div className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-rose-700" />
+                    </div>
+                    <div className="w-6 h-2.5 rounded-full bg-gradient-to-r from-slate-300 via-white to-slate-400 border border-slate-500" />
+                  </div>
+
+                  {/* ATmega DIP / TQFP Mikrodenetleyici Çipi */}
+                  <div className="flex flex-col items-center gap-0.5">
+                    <div className="text-[10px] font-black tracking-wider text-white flex items-center gap-1">
+                      <Cpu className="w-3.5 h-3.5 text-teal-200" />
                       <span>{boardGeo.name.toUpperCase()}</span>
                     </div>
-                    <div className="text-[10px] font-mono text-slate-400">
-                      {boardGeo.mcu}
+                    <div
+                      className="relative px-3 py-1.5 rounded bg-slate-950 border border-slate-700 text-[8.5px] font-mono text-slate-300 flex items-center gap-2"
+                      style={{ boxShadow: view3D ? '0 3px 0 #020617' : undefined }}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-slate-700" />
+                      <span>{boardType === 'mega' ? 'ATMEGA2560' : 'ATMEGA328P'}</span>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] font-mono">
-                    <span className="flex items-center gap-1 text-emerald-300">
+
+                  {/* ON & L SMD LEDleri */}
+                  <div className="flex flex-col gap-1 text-[9px] font-mono shrink-0">
+                    <span className="flex items-center gap-1 text-emerald-200">
                       <span
-                        className={`w-2.5 h-2.5 rounded-full ${
+                        className={`w-2.5 h-2.5 rounded-full border border-emerald-950 ${
                           board.running
-                            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+                            ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.95)]'
                             : 'bg-slate-700'
                         }`}
                       />
                       ON
                     </span>
-                    <span className="flex items-center gap-1 text-amber-300">
+                    <span className="flex items-center gap-1 text-amber-200">
                       <span
-                        className={`w-2.5 h-2.5 rounded-full ${
+                        className={`w-2.5 h-2.5 rounded-full border border-amber-950 ${
                           board.digitalPins[13]
-                            ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                            ? 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.95)]'
                             : 'bg-slate-700'
                         }`}
                       />
@@ -1592,9 +1642,9 @@ export const ArduinoStudio: React.FC<{
                       top: `${comp.y}px`,
                       width: `${sz.w}px`,
                       height: `${sz.h}px`,
-                      transform: view3D ? `translateZ(${isSel ? 24 : 16}px)` : undefined,
+                      transform: view3D ? `translateZ(${isSel ? 18 : 12}px)` : undefined,
                       boxShadow: view3D
-                        ? '0 6px 0 rgba(15,23,42,0.88), 0 12px 22px rgba(0,0,0,0.5)'
+                        ? '0 5px 0 #1e293b, 0 10px 18px rgba(0,0,0,0.52)'
                         : undefined,
                     }}
                     className={`absolute rounded-xl border bg-slate-900/95 p-2 flex flex-col justify-between cursor-grab active:cursor-grabbing z-10 ${
@@ -1618,22 +1668,37 @@ export const ArduinoStudio: React.FC<{
                       </button>
                     </div>
 
-                    {/* Visual & Interactive Body */}
+                    {/* Visual & Interactive Body — Gerçekçi Parça Görünümleri */}
                     <div className="flex-1 flex flex-col items-center justify-center">
                       {comp.type === 'led' && (
                         <>
-                          <div
-                            className="w-6 h-6 rounded-full border-2 border-slate-500 transition-all"
-                            style={{
-                              backgroundColor: ledIntensity > 0 ? ledFill : '#1e293b',
-                              opacity: ledIntensity > 0 ? Math.max(0.35, ledIntensity) : 0.75,
-                              boxShadow:
-                                ledIntensity > 0
-                                  ? `0 0 ${Math.round(18 * ledIntensity)}px ${ledFill}`
-                                  : undefined,
-                            }}
-                          />
-                          <div className="text-[9px] font-mono text-slate-400 mt-0.5">
+                          {/* Kubbeli 5mm LED + Yaka + Metal Bacaklar */}
+                          <div className="flex flex-col items-center">
+                            <div
+                              className="relative w-6 h-7 border border-white/25 transition-all flex items-end justify-center overflow-hidden"
+                              style={{
+                                borderRadius: '14px 14px 4px 4px',
+                                backgroundColor: ledIntensity > 0 ? ledFill : '#334155',
+                                opacity: ledIntensity > 0 ? Math.max(0.45, ledIntensity) : 0.85,
+                                boxShadow:
+                                  ledIntensity > 0
+                                    ? `0 0 ${Math.round(20 * ledIntensity)}px ${ledFill}, inset 0 2px 4px rgba(255,255,255,0.6)`
+                                    : 'inset 0 2px 4px rgba(255,255,255,0.2)',
+                              }}
+                            >
+                              <div className="w-1 h-3 bg-white/45 rounded-t mb-0.5 mr-1" />
+                              <div className="w-1.5 h-2 bg-white/30 rounded-t mb-0.5" />
+                            </div>
+                            <div
+                              className="w-7 h-1.5 rounded-sm border border-white/20"
+                              style={{ backgroundColor: ledIntensity > 0 ? ledFill : '#475569' }}
+                            />
+                            <div className="flex gap-2">
+                              <div className="w-0.5 h-2.5 bg-slate-300" />
+                              <div className="w-0.5 h-2 bg-slate-400" />
+                            </div>
+                          </div>
+                          <div className="text-[8.5px] font-mono text-slate-400">
                             {manual?.active
                               ? 'ELLE AÇIK'
                               : ledPin === null
@@ -1646,16 +1711,29 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'rgb-led' && (
-                        <div
-                          className="w-7 h-7 rounded-full border-2 border-slate-500 transition-all"
-                          style={{
-                            backgroundColor: `rgb(${rgbVals.r}, ${rgbVals.g}, ${rgbVals.b})`,
-                            boxShadow:
-                              rgbVals.r + rgbVals.g + rgbVals.b > 0
-                                ? `0 0 16px rgb(${rgbVals.r}, ${rgbVals.g}, ${rgbVals.b})`
-                                : undefined,
-                          }}
-                        />
+                        <div className="flex flex-col items-center">
+                          <div
+                            className="w-7 h-8 border border-white/30 transition-all flex items-end justify-center pb-1 gap-0.5"
+                            style={{
+                              borderRadius: '16px 16px 4px 4px',
+                              backgroundColor: `rgba(${Math.max(40, rgbVals.r)}, ${Math.max(45, rgbVals.g)}, ${Math.max(55, rgbVals.b)}, 0.9)`,
+                              boxShadow:
+                                rgbVals.r + rgbVals.g + rgbVals.b > 0
+                                  ? `0 0 18px rgb(${rgbVals.r}, ${rgbVals.g}, ${rgbVals.b}), inset 0 2px 5px rgba(255,255,255,0.5)`
+                                  : 'inset 0 2px 5px rgba(255,255,255,0.25)',
+                            }}
+                          >
+                            <span className="w-1 h-2.5 bg-rose-400/80 rounded-t" />
+                            <span className="w-1 h-2.5 bg-emerald-400/80 rounded-t" />
+                            <span className="w-1 h-2.5 bg-sky-400/80 rounded-t" />
+                          </div>
+                          <div className="flex gap-1.5">
+                            <span className="w-0.5 h-2 bg-slate-300" />
+                            <span className="w-0.5 h-2 bg-slate-300" />
+                            <span className="w-0.5 h-2 bg-slate-300" />
+                            <span className="w-0.5 h-2 bg-slate-300" />
+                          </div>
+                        </div>
                       )}
 
                       {comp.type === 'button' && (
@@ -1674,13 +1752,20 @@ export const ArduinoStudio: React.FC<{
                               setBtnPressedMap((prev) => ({ ...prev, [comp.id]: false }));
                             }
                           }}
-                          className={`px-3 py-1.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            btnPressedMap[comp.id]
-                              ? 'bg-emerald-500 border-emerald-300 text-slate-950 scale-95'
-                              : 'bg-slate-800 border-slate-600 text-slate-200 hover:bg-slate-700'
-                          }`}
+                          className="group relative w-11 h-11 rounded-md bg-slate-300 border-2 border-slate-500 flex items-center justify-center cursor-pointer shadow"
+                          title="Basılı tutarak tetikle"
                         >
-                          {btnPressedMap[comp.id] ? 'BASILI!' : 'BASILI TUT'}
+                          <span className="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-slate-700" />
+                          <span className="absolute top-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-700" />
+                          <span className="absolute bottom-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-slate-700" />
+                          <span className="absolute bottom-0.5 right-0.5 w-1.5 h-1.5 rounded-full bg-slate-700" />
+                          <span
+                            className={`w-6 h-6 rounded-full border-2 transition-transform ${
+                              btnPressedMap[comp.id]
+                                ? 'bg-rose-600 border-rose-900 scale-90 translate-y-0.5'
+                                : 'bg-rose-500 border-rose-700 shadow-md'
+                            }`}
+                          />
                         </button>
                       )}
 
@@ -1693,14 +1778,20 @@ export const ArduinoStudio: React.FC<{
                             sound.click();
                             setBtnPressedMap((prev) => ({ ...prev, [comp.id]: !prev[comp.id] }));
                           }}
-                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            btnPressedMap[comp.id]
-                              ? 'bg-emerald-600 border-emerald-400 text-white'
-                              : 'bg-slate-800 border-slate-600 text-slate-300'
-                          }`}
+                          className="flex flex-col items-center gap-1 cursor-pointer"
                         >
-                          <Power className="w-3 h-3" />
-                          <span>{btnPressedMap[comp.id] ? 'AÇIK (HIGH)' : 'KAPALI (LOW)'}</span>
+                          <div className="w-12 h-6 rounded bg-slate-800 border-2 border-slate-400 p-0.5 flex items-center">
+                            <div
+                              className={`w-5 h-4 rounded-sm transition-transform ${
+                                btnPressedMap[comp.id]
+                                  ? 'translate-x-5 bg-emerald-400'
+                                  : 'translate-x-0 bg-slate-400'
+                              }`}
+                            />
+                          </div>
+                          <span className="text-[8.5px] font-mono text-slate-300">
+                            {btnPressedMap[comp.id] ? 'ON (HIGH)' : 'OFF (LOW)'}
+                          </span>
                         </button>
                       )}
 
@@ -1713,19 +1804,41 @@ export const ArduinoStudio: React.FC<{
                             sound.click();
                             setBtnPressedMap((prev) => ({ ...prev, [comp.id]: !prev[comp.id] }));
                           }}
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
-                            btnPressedMap[comp.id]
-                              ? 'bg-amber-500 border-amber-300 text-slate-950'
-                              : 'bg-slate-800 border-slate-600 text-slate-300'
-                          }`}
+                          className="flex flex-col items-center gap-1 cursor-pointer"
                         >
-                          <Flame className="w-3 h-3" />
-                          <span>{btnPressedMap[comp.id] ? 'HAREKET VAR!' : 'Hareket Tetikle'}</span>
+                          {/* Yeşil HC-SR501 PCB + Beyaz Fresnel Kubbe */}
+                          <div className="w-11 h-11 rounded-md bg-emerald-800 border border-emerald-500 flex items-center justify-center p-1">
+                            <div
+                              className={`w-8 h-8 rounded-full border transition-all ${
+                                btnPressedMap[comp.id]
+                                  ? 'bg-amber-200 border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
+                                  : 'bg-slate-100 border-slate-300'
+                              }`}
+                              style={{
+                                backgroundImage:
+                                  'radial-gradient(circle at 35% 35%, rgba(255,255,255,0.95), rgba(148,163,184,0.45))',
+                              }}
+                            />
+                          </div>
+                          <span className="text-[8.5px] font-mono text-amber-300">
+                            {btnPressedMap[comp.id] ? 'HAREKET!' : 'Tetikle'}
+                          </span>
                         </button>
                       )}
 
-                      {(comp.type === 'potentiometer' || comp.type === 'ldr') && (
-                        <div className="w-full space-y-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                      {comp.type === 'potentiometer' && (
+                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                          {/* Gerçek Döner Potansiyometre Düğmesi */}
+                          <div className="w-8 h-8 rounded-full bg-sky-700 border-2 border-slate-400 flex items-center justify-center shadow">
+                            <div
+                              className="w-5 h-5 rounded-full bg-slate-900 border border-slate-600 relative"
+                              style={{
+                                transform: `rotate(${Math.round(((potValMap[comp.id] ?? 512) / 1023) * 270 - 135)}deg)`,
+                              }}
+                            >
+                              <div className="w-0.5 h-2 bg-white mx-auto rounded-full" />
+                            </div>
+                          </div>
                           <input
                             type="range"
                             min={0}
@@ -1734,50 +1847,83 @@ export const ArduinoStudio: React.FC<{
                             onChange={(e) =>
                               setPotValMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
                             }
-                            className="w-full accent-emerald-400 cursor-pointer"
+                            className="w-full h-1.5 accent-emerald-400 cursor-pointer"
                           />
-                          <div className="text-[9px] font-mono text-center text-emerald-300 flex items-center justify-center gap-1">
-                            {comp.type === 'ldr' && <Sun className="w-2.5 h-2.5 text-amber-300" />}
-                            <span>{comp.type === 'ldr' ? 'Işık' : 'Değer'}: {potValMap[comp.id] ?? 512}</span>
+                          <div className="text-[8.5px] font-mono text-emerald-300">
+                            {potValMap[comp.id] ?? 512}
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'ldr' && (
+                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                          {/* Seramik CdS Fotoresistor Kıvrım Yüzeyi */}
+                          <div className="w-8 h-7 rounded-full bg-amber-700 border-2 border-amber-300/70 flex flex-col justify-center gap-0.5 px-1.5 shadow">
+                            <span className="h-0.5 w-full bg-rose-400 rounded-full" />
+                            <span className="h-0.5 w-full bg-rose-400 rounded-full" />
+                            <span className="h-0.5 w-full bg-rose-400 rounded-full" />
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1023}
+                            value={potValMap[comp.id] ?? 512}
+                            onChange={(e) =>
+                              setPotValMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
+                            }
+                            className="w-full h-1.5 accent-amber-400 cursor-pointer"
+                          />
+                          <div className="text-[8.5px] font-mono text-amber-300">
+                            Işık: {potValMap[comp.id] ?? 512}
                           </div>
                         </div>
                       )}
 
                       {comp.type === 'dht11' && (
-                        <div className="w-full space-y-1 text-[9px] font-mono" onMouseDown={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-between text-amber-300">
-                            <span>Isı: {tempMap[comp.id] ?? 26}°C</span>
+                        <div className="w-full flex items-center gap-1.5" onMouseDown={(e) => e.stopPropagation()}>
+                          {/* Mavi Izgaralı DHT11 Plastik Kasası */}
+                          <div className="w-8 h-10 rounded-sm bg-sky-500 border border-sky-300 p-1 grid grid-cols-3 gap-0.5 shrink-0 shadow">
+                            {Array.from({ length: 9 }).map((_, idx) => (
+                              <span key={idx} className="bg-sky-950/70 rounded-[1px]" />
+                            ))}
+                          </div>
+                          <div className="flex-1 space-y-1 text-[8.5px] font-mono min-w-0">
+                            <div className="text-amber-300 truncate">{tempMap[comp.id] ?? 26}°C</div>
                             <input
                               type="range"
                               min={0}
                               max={50}
                               value={tempMap[comp.id] ?? 26}
                               onChange={(e) => setTempMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))}
-                              className="w-16 accent-amber-400 cursor-pointer"
+                              className="w-full h-1.5 accent-amber-400 cursor-pointer"
                             />
-                          </div>
-                          <div className="flex items-center justify-between text-sky-300">
-                            <span>Nem: %{humidityMap[comp.id] ?? 58}</span>
+                            <div className="text-sky-300 truncate">%{humidityMap[comp.id] ?? 58}</div>
                             <input
                               type="range"
                               min={10}
                               max={95}
                               value={humidityMap[comp.id] ?? 58}
                               onChange={(e) => setHumidityMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))}
-                              className="w-16 accent-sky-400 cursor-pointer"
+                              className="w-full h-1.5 accent-sky-400 cursor-pointer"
                             />
                           </div>
                         </div>
                       )}
 
                       {comp.type === 'buzzer' && (
-                        <div className="text-center">
-                          <Volume2
-                            className={`w-5 h-5 mx-auto ${
-                              activeHz > 0 ? 'text-amber-400 animate-pulse' : 'text-slate-500'
+                        <div className="flex flex-col items-center">
+                          {/* Siyah Silindirik Piezo Buzzer */}
+                          <div
+                            className={`w-9 h-9 rounded-full bg-slate-950 border-2 flex items-center justify-center relative ${
+                              activeHz > 0
+                                ? 'border-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.75)]'
+                                : 'border-slate-600'
                             }`}
-                          />
-                          <div className="text-[9px] font-mono text-amber-300">
+                          >
+                            <div className="w-2.5 h-2.5 rounded-full bg-slate-400 border border-slate-700" />
+                            <span className="absolute top-0.5 right-1.5 text-[8px] font-bold text-slate-300">+</span>
+                          </div>
+                          <div className="text-[8.5px] font-mono text-amber-300 mt-0.5">
                             {activeHz > 0 ? `${activeHz} Hz` : 'Sessiz'}
                           </div>
                         </div>
@@ -1785,22 +1931,37 @@ export const ArduinoStudio: React.FC<{
 
                       {comp.type === 'servo' && (
                         <div className="flex flex-col items-center">
-                          <div className="relative w-10 h-10 rounded-full border border-slate-600 bg-slate-950 flex items-center justify-center">
-                            <div
-                              className="absolute w-1 h-4 bg-amber-400 rounded-full origin-bottom transition-transform duration-150"
-                              style={{
-                                bottom: '50%',
-                                transform: `rotate(${activeServoAngle - 90}deg)`,
-                              }}
-                            />
-                            <div className="w-2 h-2 rounded-full bg-slate-300 z-10" />
+                          {/* Mavi SG90 Servo Gövdesi + Dönen Beyaz Kol */}
+                          <div className="relative w-14 h-9 rounded bg-sky-600 border border-sky-400 flex items-center justify-center shadow">
+                            <span className="absolute -left-2 w-2 h-3 bg-sky-500 border border-sky-400 rounded-l" />
+                            <span className="absolute -right-2 w-2 h-3 bg-sky-500 border border-sky-400 rounded-r" />
+                            <div className="relative w-6 h-6 rounded-full bg-sky-800 border border-sky-300 flex items-center justify-center">
+                              <div
+                                className="absolute w-1.5 h-5 bg-white rounded-full origin-bottom transition-transform duration-150 shadow"
+                                style={{
+                                  bottom: '50%',
+                                  transform: `rotate(${activeServoAngle - 90}deg)`,
+                                }}
+                              />
+                              <div className="w-2 h-2 rounded-full bg-slate-300 z-10" />
+                            </div>
                           </div>
-                          <span className="text-[9px] font-mono text-sky-300">{activeServoAngle}°</span>
+                          <span className="text-[8.5px] font-mono text-sky-300 mt-0.5">{activeServoAngle}°</span>
                         </div>
                       )}
 
                       {comp.type === 'ultrasonic' && (
-                        <div className="w-full space-y-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                          {/* Mavi HC-SR04 PCB + Çift Gümüş Ultrasonik Kapsül + Kristal */}
+                          <div className="w-24 h-8 rounded bg-sky-700 border border-sky-400 px-1.5 flex items-center justify-between shadow">
+                            <div className="w-6 h-6 rounded-full bg-slate-300 border-2 border-slate-500 flex items-center justify-center">
+                              <div className="w-3.5 h-3.5 rounded-full bg-slate-700 border border-slate-500" />
+                            </div>
+                            <div className="w-3 h-1.5 rounded-full bg-slate-200 border border-slate-500" />
+                            <div className="w-6 h-6 rounded-full bg-slate-300 border-2 border-slate-500 flex items-center justify-center">
+                              <div className="w-3.5 h-3.5 rounded-full bg-slate-700 border border-slate-500" />
+                            </div>
+                          </div>
                           <input
                             type="range"
                             min={2}
@@ -1809,49 +1970,63 @@ export const ArduinoStudio: React.FC<{
                             onChange={(e) =>
                               setDistanceMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
                             }
-                            className="w-full accent-cyan-400 cursor-pointer"
+                            className="w-full h-1.5 accent-cyan-400 cursor-pointer"
                           />
-                          <div className="text-[9px] font-mono text-center text-cyan-300">
+                          <div className="text-[8.5px] font-mono text-cyan-300">
                             {distanceMap[comp.id] ?? 48} cm
                           </div>
                         </div>
                       )}
 
                       {comp.type === 'lcd' && (
-                        <div className="w-full rounded bg-[#143d22] border border-emerald-700 px-1.5 py-0.5 font-mono text-[9.5px] leading-tight text-emerald-200 overflow-hidden">
-                          <div className="truncate">
-                            {manual?.active ? 'LCD TEST OK!    ' : board.lcdLines[0] || '                '}
-                          </div>
-                          <div className="truncate">
-                            {manual?.active ? 'KODARENA UNO/M  ' : board.lcdLines[1] || '                '}
+                        <div className="w-full rounded bg-emerald-950 border-2 border-emerald-700 p-1 shadow-inner">
+                          <div className="w-full rounded-sm bg-[#2d7a36] border border-emerald-900 px-1.5 py-0.5 font-mono text-[9.5px] leading-tight text-[#d9f99d] overflow-hidden shadow-inner">
+                            <div className="truncate">
+                              {manual?.active ? 'LCD TEST OK!    ' : board.lcdLines[0] || '                '}
+                            </div>
+                            <div className="truncate">
+                              {manual?.active ? 'KODARENA UNO/M  ' : board.lcdLines[1] || '                '}
+                            </div>
                           </div>
                         </div>
                       )}
 
                       {comp.type === 'sevenseg' && (
-                        <div className="w-10 h-10 rounded bg-slate-950 border border-slate-700 flex items-center justify-center font-mono text-2xl font-black text-rose-400 shadow-inner">
-                          {segDigit !== null ? segDigit : '-'}
+                        <div className="w-10 h-11 rounded bg-slate-950 border-2 border-slate-700 flex items-center justify-center font-mono text-2xl font-black text-rose-500 shadow-inner relative">
+                          <span>{segDigit !== null ? segDigit : '-'}</span>
+                          <span className="absolute bottom-1 right-1 w-1 h-1 rounded-full bg-rose-400" />
                         </div>
                       )}
 
                       {comp.type === 'relay' && (
-                        <div className="flex items-center gap-1.5 text-[10px] font-mono">
-                          <Lightbulb className={`w-4 h-4 ${relayOn ? 'text-amber-300' : 'text-slate-600'}`} />
-                          <span className={relayOn ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
-                            {relayOn ? 'KONTAK AÇIK' : 'KAPALI'}
-                          </span>
+                        <div className="flex items-center gap-1.5">
+                          {/* Mavi SRD-05VDC Küp Röle */}
+                          <div className="w-8 h-8 rounded bg-sky-600 border border-sky-400 flex flex-col items-center justify-center text-[6px] font-mono text-white leading-tight shadow">
+                            <span>SRD</span>
+                            <span>05V</span>
+                          </div>
+                          <div className="text-[9px] font-mono">
+                            <div className={relayOn ? 'text-emerald-300 font-bold' : 'text-slate-400'}>
+                              {relayOn ? '● AÇIK' : '○ KAPALI'}
+                            </div>
+                          </div>
                         </div>
                       )}
 
                       {comp.type === 'motor' && (
                         <div className="flex flex-col items-center">
-                          <Fan
-                            className={`w-7 h-7 ${
-                              motorPwm > 0 ? 'text-cyan-400 animate-spin' : 'text-slate-600'
+                          {/* Metal Şaft + 4 Kanatlı Fan Pervanesi */}
+                          <div
+                            className={`w-9 h-9 rounded-full border border-slate-600 bg-slate-950 flex items-center justify-center relative ${
+                              motorPwm > 0 ? 'animate-spin' : ''
                             }`}
-                          />
-                          <span className="text-[9px] font-mono text-cyan-300">
-                            {motorPwm > 0 ? `Dönüyor (${Math.round((motorPwm / 255) * 100)}%)` : 'Durgun'}
+                          >
+                            <span className="absolute w-7 h-1.5 rounded-full bg-cyan-400/80" />
+                            <span className="absolute w-1.5 h-7 rounded-full bg-cyan-400/80" />
+                            <span className="w-2.5 h-2.5 rounded-full bg-slate-300 border border-slate-600 z-10" />
+                          </div>
+                          <span className="text-[8.5px] font-mono text-cyan-300 mt-0.5">
+                            {motorPwm > 0 ? `%${Math.round((motorPwm / 255) * 100)}` : 'Durgun'}
                           </span>
                         </div>
                       )}
