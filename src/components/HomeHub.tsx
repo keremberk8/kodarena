@@ -11,10 +11,12 @@ import {
 import { ALL_CODE_LANGUAGES } from '../utils/langHelpers';
 import { getRank } from '../utils/storage';
 import { hasUserApiKey } from '../utils/aiSettings';
-import { ClubConfig, computeClientScore, fetchClubConfig } from '../utils/authClient';
+import { ClubConfig, ClubQuest, computeClientScore, fetchClubConfig } from '../utils/authClient';
 import { sound } from '../utils/sound';
 import { ConcreteMascotOutfit, emitMascotEvent } from '../engine/mentorBrain';
 import { MascotAnimator } from './MascotAnimator';
+import { QuestSubmitModal } from './QuestSubmitModal';
+import { PwaInstallBanner } from './PwaInstallBanner';
 import {
   AlertTriangle,
   AppWindow,
@@ -33,6 +35,8 @@ import {
   Github,
   KeyRound,
   Megaphone,
+  MessageSquare,
+  Send,
   Shirt,
   Smartphone,
   Swords,
@@ -98,6 +102,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const [annDismissed, setAnnDismissed] = useState(false);
   const [hasKey, setHasKey] = useState(() => hasUserApiKey());
   const [clubConfig, setClubConfig] = useState<ClubConfig>({ announcements: [], quests: [], motd: '' });
+  const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [activeQuest, setActiveQuest] = useState<ClubQuest | null>(null);
   const currentHero = HERO_OUTFITS[heroOutfitIdx];
   const activeLevel: SkillLevel = profile.skillLevel ?? 'baslangic';
   const unifiedScore = computeClientScore(profile).totalScore;
@@ -163,6 +169,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-28 overflow-x-clip">
+      <PwaInstallBanner />
+
       {/* Live Club Announcement Banner (Managed by Baş Admin) */}
       {!annDismissed && topAnnouncement && (
         <div className="rounded-2xl border border-sky-500/35 bg-sky-500/10 px-4 py-3 flex items-start justify-between gap-3">
@@ -300,6 +308,28 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                 </button>
               )}
 
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setActiveQuest(null);
+                  setSubmitModalOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 transition cursor-pointer"
+              >
+                <Send className="w-4 h-4 text-emerald-300" />
+                <span>Ödev Teslim Et (AI)</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => go('community')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 transition cursor-pointer"
+              >
+                <MessageSquare className="w-4 h-4 text-indigo-300" />
+                <span>Kulüp Sohbet</span>
+              </button>
+
               <a
                 href="/downloads/KODARENA.apk"
                 download="KODARENA.apk"
@@ -428,23 +458,51 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             {clubConfig.quests.slice(0, 6).map((q) => (
               <div
                 key={q.id}
-                className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-2"
+                className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-2.5 flex flex-col justify-between"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold">
-                    {q.language}
-                  </span>
-                  <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">
-                    +{q.rewardPoints} Puan
-                  </span>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold">
+                      {q.language}
+                    </span>
+                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">
+                      +{q.rewardPoints} Puan
+                    </span>
+                  </div>
+                  <div className="text-sm font-bold text-white">{q.title}</div>
+                  <p className="text-xs text-slate-300 leading-relaxed">{q.description}</p>
                 </div>
-                <div className="text-sm font-bold text-white">{q.title}</div>
-                <p className="text-xs text-slate-300 leading-relaxed">{q.description}</p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    setActiveQuest(q);
+                    setSubmitModalOpen(true);
+                  }}
+                  className="w-full py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
+                >
+                  Tamamladım / Kodu AI İncelesin
+                </button>
               </div>
             ))}
           </div>
         </section>
       )}
+
+      <QuestSubmitModal
+        open={submitModalOpen}
+        username={authUsername ?? null}
+        quest={activeQuest}
+        onClose={() => setSubmitModalOpen(false)}
+        onAwarded={(pts) => {
+          onUpdateProfile((p) => ({ ...p, xp: p.xp + pts }));
+          emitMascotEvent({
+            mood: 'celebrate',
+            message: `Aferimm aslanıımm! Ödevin onaylandı ve +${pts} Puan hesabına yazıldı! 🏆`,
+          });
+        }}
+      />
 
       {/* Featured Cards */}
       <section className="grid sm:grid-cols-2 gap-4">

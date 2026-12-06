@@ -8,6 +8,7 @@ import {
   TurtleCommand,
 } from '../../types';
 import { runCode } from '../../engine/codeRunner';
+import { runRealCode } from '../../engine/realCodeRunner';
 import { renderTurtleCommands, TurtleState } from '../../engine/turtleCanvas';
 import { CodeEditor } from '../../components/CodeEditor';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
@@ -962,6 +963,8 @@ export const SandboxView: React.FC<{
 
   // Execution result
   const [result, setResult] = useState<ExecutionResult | null>(null);
+  const [engineMode, setEngineMode] = useState<'fast' | 'real'>('fast');
+  const [realRunning, setRealRunning] = useState<boolean>(false);
   const [copiedOutput, setCopiedOutput] = useState<boolean>(false);
 
   // Turtle animation state
@@ -1051,7 +1054,7 @@ export const SandboxView: React.FC<{
 
   // Execute code helper
   const executeCode = useCallback(
-    (
+    async (
       overrideCode?: string,
       overrideLang?: CodeLanguage,
       overrideMode?: WorkspaceMode,
@@ -1063,12 +1066,19 @@ export const SandboxView: React.FC<{
       const rawInput = overrideInputText ?? inputText;
       const inputs = rawInput.length > 0 ? rawInput.replace(/\r\n/g, '\n').split('\n') : [];
 
-      const res = runCode({
-        language: targetLang,
-        code: targetCode,
-        inputs,
-        enableTurtle: targetMode === 'turtle',
-      });
+      let res: ExecutionResult;
+      if (engineMode === 'real' && targetMode !== 'turtle') {
+        setRealRunning(true);
+        res = await runRealCode(targetLang, targetCode, inputs);
+        setRealRunning(false);
+      } else {
+        res = runCode({
+          language: targetLang,
+          code: targetCode,
+          inputs,
+          enableTurtle: targetMode === 'turtle',
+        });
+      }
 
       setResult(res);
 
@@ -1104,7 +1114,7 @@ export const SandboxView: React.FC<{
         }
       }
     },
-    [code, language, mode, inputText, profile.badges, onUpdateProfile]
+    [code, language, mode, inputText, engineMode, profile.badges, onUpdateProfile]
   );
 
   // Render turtle canvas whenever step, commands, or mode changes
@@ -1712,15 +1722,67 @@ export const SandboxView: React.FC<{
             )}
           </div>
 
+          {/* Engine Mode Selector (Fast Simulator vs Real Pyodide / Judge0 Compiler) */}
+          {mode !== 'turtle' && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2">
+              <span className="text-[11px] text-slate-400">
+                Çalıştırma Motoru:{' '}
+                <strong className="text-slate-200">
+                  {engineMode === 'real'
+                    ? language === 'python'
+                      ? 'Gerçek Python (Pyodide Tarayıcı)'
+                      : 'Gerçek Bulut Derleyici (Judge0)'
+                    : 'Hızlı Dahili Simülatör'}
+                </strong>
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    setEngineMode('fast');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                    engineMode === 'fast'
+                      ? 'bg-emerald-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  ⚡ Hızlı Simülatör
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    setEngineMode('real');
+                  }}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                    engineMode === 'real'
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  🚀 Gerçek Derleyici
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Code Editor */}
           <CodeEditor
             value={code}
             onChange={setCode}
             language={language}
             onLanguageChange={handleLanguageChange}
-            onRun={() => executeCode()}
+            onRun={() => void executeCode()}
             onReset={handleReset}
-            runLabel={mode === 'turtle' ? 'Çiz & Çalıştır' : 'Çalıştır'}
+            runLabel={
+              realRunning
+                ? 'Derleniyor...'
+                : mode === 'turtle'
+                ? 'Çiz & Çalıştır'
+                : 'Çalıştır'
+            }
             errorLine={result && !result.success ? result.errorLine ?? null : null}
             minHeight="340px"
             accentClass="from-indigo-600 to-indigo-500"

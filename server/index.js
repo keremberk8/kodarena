@@ -17,6 +17,7 @@ import {
   INITIAL_CLUB_SNIPPETS,
 } from './challenges.js';
 import { getAiStatus, handleAiChat, isAiConfigured } from './aiService.js';
+import { dbGet, dbSet, getDbStatus, initDb } from './db.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,6 +164,7 @@ app.get('/api/server-info', (_req, res) => {
     lanUrls: isCloudHosting ? [] : getLanUrls(),
     onlineRoomsCount: rooms.size,
     aiConfigured: isAiConfigured(),
+    dbMode: getDbStatus(),
     serverTime: new Date().toISOString(),
   });
 });
@@ -389,7 +391,7 @@ const ACCOUNTS_DIR = path.resolve(__dirname, 'data');
 const ACCOUNTS_FILE = path.join(ACCOUNTS_DIR, 'accounts.json');
 const CLUB_CONFIG_FILE = path.join(ACCOUNTS_DIR, 'club_config.json');
 const SUPERADMIN_USERNAME = 'admin';
-const SUPERADMIN_USERNAMES = new Set(['admin', 'keremberk8']);
+const SUPERADMIN_USERNAMES = new Set(['admin']);
 const DEMO_BOT_USERNAMES = new Set(['ada_dev', 'deniz_py', 'can_arduino']);
 const SESSION_SECRET = process.env.SESSION_SECRET || 'kodarena-session-secret-v2';
 
@@ -547,7 +549,6 @@ function loadAccountsStore() {
     }
   };
 
-  ensureSuperAdmin('keremberk8', process.env.SUPERADMIN_PASSWORD || 'kerem2026');
   ensureSuperAdmin('admin', process.env.ADMIN_PASSWORD || 'Patates123');
 
   list.forEach((a) => {
@@ -555,6 +556,8 @@ function loadAccountsStore() {
     a.banned = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? false : Boolean(a.banned);
     a.banReason = typeof a.banReason === 'string' ? a.banReason : '';
     a.bonusPoints = Number(a.bonusPoints) || 0;
+    a.weeklyPoints = Math.max(0, Number(a.weeklyPoints) || 0);
+    a.weeklyStarsCount = Math.max(0, Number(a.weeklyStarsCount) || 0);
     a.totalScore = computeUnifiedScore(a);
   });
 
@@ -568,6 +571,90 @@ let accountsStore = loadAccountsStore();
 
 function saveAccountsStore() {
   saveAccountsStoreData(accountsStore);
+  void dbSet('accounts', accountsStore);
+}
+
+function getIsoWeekKey(date = new Date()) {
+  const d = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+  const dayNum = d.getUTCDay() || 7;
+  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+let weeklyLeagueStore = {
+  weekKey: getIsoWeekKey(),
+  hallOfFame: [],
+};
+let submissionsStore = [];
+let clubChatStore = [
+  {
+    id: 'chat-welcome',
+    author: 'admin',
+    avatar: '👑',
+    role: 'superadmin',
+    category: 'project',
+    message: 'Kulüp Sohbet & Kod Panosu açıldı! Takıldığın kodları buraya at, arkadaşların veya Kod Hoca AI hemen incelesin.',
+    language: 'python',
+    code: '',
+    likes: 1,
+    createdAt: new Date().toISOString(),
+  },
+];
+
+function saveWeeklyLeagueStore() {
+  void dbSet('weekly_league', weeklyLeagueStore);
+}
+
+function saveSubmissionsStore() {
+  void dbSet('submissions', submissionsStore);
+}
+
+function saveClubChatStore() {
+  void dbSet('club_chat', clubChatStore);
+}
+
+function rolloverWeeklyLeagueIfNeeded(force = false) {
+  const currentKey = getIsoWeekKey();
+  if (!force && weeklyLeagueStore.weekKey === currentKey) {
+    return null;
+  }
+  const finishedKey = weeklyLeagueStore.weekKey || currentKey;
+  const top3 = [...accountsStore]
+    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()) && (a.weeklyPoints || 0) > 0)
+    .sort((a, b) => (b.weeklyPoints || 0) - (a.weeklyPoints || 0))
+    .slice(0, 3);
+
+  const winners = top3.map((a, idx) => {
+    a.weeklyStarsCount = (a.weeklyStarsCount || 0) + 1;
+    a.badgesCount = (a.badgesCount || 0) + 1;
+    a.bonusPoints = (a.bonusPoints || 0) + (idx === 0 ? 150 : idx === 1 ? 100 : 60);
+    a.totalScore = computeUnifiedScore(a);
+    return {
+      rank: idx + 1,
+      username: a.username,
+      avatar: a.avatar || '🦊',
+      weeklyPoints: a.weeklyPoints || 0,
+    };
+  });
+
+  if (winners.length > 0) {
+    weeklyLeagueStore.hallOfFame.unshift({
+      weekKey: finishedKey,
+      closedAt: new Date().toISOString(),
+      winners,
+    });
+    if (weeklyLeagueStore.hallOfFame.length > 12) weeklyLeagueStore.hallOfFame.length = 12;
+  }
+
+  accountsStore.forEach((a) => {
+    a.weeklyPoints = 0;
+  });
+  weeklyLeagueStore.weekKey = currentKey;
+  saveAccountsStore();
+  saveWeeklyLeagueStore();
+  return winners;
 }
 
 function loadClubConfig() {
@@ -631,6 +718,7 @@ function saveClubConfig() {
   } catch {
     // Cloud dosya sistemi salt-okunur olursa bellekte devam eder
   }
+  void dbSet('club_config', clubConfig);
 }
 
 function toPublicAccount(a, rank = 0) {
@@ -642,6 +730,8 @@ function toPublicAccount(a, rank = 0) {
     banned: Boolean(a.banned),
     banReason: a.banReason || '',
     bonusPoints: Number(a.bonusPoints) || 0,
+    weeklyPoints: Math.max(0, Number(a.weeklyPoints) || 0),
+    weeklyStarsCount: Math.max(0, Number(a.weeklyStarsCount) || 0),
     skillLevel: a.skillLevel || 'baslangic',
     placementRank: a.placementRank || undefined,
     xp: a.xp || 0,
@@ -794,6 +884,7 @@ app.post('/api/leaderboard/sync', (req, res) => {
     placementRank: typeof req.body?.placementRank === 'string' ? req.body.placementRank : undefined,
   };
 
+  const prevScore = cur.totalScore ?? computeUnifiedScore(cur);
   cur.avatar = nextStats.avatar || cur.avatar;
   cur.xp = Math.max(cur.xp || 0, nextStats.xp);
   cur.lessonsCount = Math.max(cur.lessonsCount || 0, nextStats.lessonsCount);
@@ -803,6 +894,11 @@ app.post('/api/leaderboard/sync', (req, res) => {
   cur.skillLevel = nextStats.skillLevel;
   if (nextStats.placementRank) cur.placementRank = nextStats.placementRank;
   cur.totalScore = computeUnifiedScore(cur);
+  const gained = Math.max(0, cur.totalScore - prevScore);
+  if (gained > 0) {
+    rolloverWeeklyLeagueIfNeeded(false);
+    cur.weeklyPoints = (cur.weeklyPoints || 0) + gained;
+  }
   cur.updatedAt = new Date().toISOString();
   saveAccountsStore();
 
@@ -865,8 +961,308 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     maintenanceMessage: clubConfig.maintenanceMessage || '',
     xpMultiplier: clubConfig.xpMultiplier || 1,
     disabledModules: Array.isArray(clubConfig.disabledModules) ? clubConfig.disabledModules : [],
+    dbMode: getDbStatus(),
     logs: adminLogs,
   });
+});
+
+// ============================================================================
+// HAFTALIK LİG, AI ÖDEV/GÖREV NOTLANDIRMA, KULÜP SOHBET & GERÇEK DERLEYİCİ
+// ============================================================================
+
+app.get('/api/leaderboard/weekly', (_req, res) => {
+  rolloverWeeklyLeagueIfNeeded(false);
+  const sorted = accountsStore
+    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()))
+    .map((a) => ({ ...a, totalScore: computeUnifiedScore(a) }))
+    .sort((a, b) => (b.weeklyPoints || 0) - (a.weeklyPoints || 0) || (b.totalScore || 0) - (a.totalScore || 0));
+  const leaderboard = sorted.slice(0, 100).map((a, idx) => toPublicAccount(a, idx + 1));
+  return res.json({
+    ok: true,
+    weekKey: weeklyLeagueStore.weekKey,
+    leaderboard,
+    hallOfFame: weeklyLeagueStore.hallOfFame,
+  });
+});
+
+app.post('/api/admin/weekly/close', requireAdmin, (req, res) => {
+  const winners = rolloverWeeklyLeagueIfNeeded(true) || [];
+  pushAdminLog(req.adminUser.username, 'Haftalık ligi kapattı ve yıldız dağıttı', `${winners.length} kazanan`);
+  return res.json({ ok: true, winners, weekKey: weeklyLeagueStore.weekKey, hallOfFame: weeklyLeagueStore.hallOfFame });
+});
+
+function parseAiGradeJson(rawReply) {
+  const text = String(rawReply || '').trim();
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    const parsed = JSON.parse(match[0]);
+    const score = Math.max(0, Math.min(100, Math.round(Number(parsed.score) || 0)));
+    const passed = typeof parsed.passed === 'boolean' ? parsed.passed : score >= 60;
+    const feedback = typeof parsed.feedback === 'string' && parsed.feedback.trim()
+      ? parsed.feedback.trim().slice(0, 600)
+      : 'Kod değerlendirildi.';
+    return { score, passed, feedback };
+  } catch {
+    return null;
+  }
+}
+
+function heuristicGradeCode(code, language) {
+  const lines = String(code || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  if (lines.length < 2) {
+    return {
+      score: 25,
+      passed: false,
+      feedback: 'Kod çok kısa görünüyor. En az birkaç mantıksal adım, değişken veya çıktı komutu ekleyip tekrar gönder.',
+    };
+  }
+  let score = 55;
+  if (lines.length >= 5) score += 15;
+  if (/for|while|if|switch|def |function |class |void |int |Setup|loop/i.test(code)) score += 15;
+  if (/print|Console\.|Serial\.|return|document\.|System\.out|cout/i.test(code)) score += 10;
+  if (/\/\/|#/.test(code)) score += 5;
+  score = Math.min(95, score);
+  return {
+    score,
+    passed: score >= 60,
+    feedback: `${language} kodun temel yapıya ve çalışma akışına sahip (${lines.length} aktif satır). AI anahtarı bağlandığında daha derin satır analizi yapılır; şu an otomatik kulüp kontrolünden geçti!`,
+  };
+}
+
+app.post('/api/submissions/grade', async (req, res) => {
+  try {
+    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const questId = typeof req.body?.questId === 'string' ? req.body.questId.trim() : '';
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : 'Kulüp Ödevi';
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim().slice(0, 40) : 'Ödev';
+    const language = typeof req.body?.language === 'string' ? req.body.language.trim().slice(0, 30) : 'python';
+    const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 15000) : '';
+    const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 400) : '';
+
+    if (code.trim().length < 5) {
+      return res.status(400).json({ ok: false, error: 'Lütfen incelenecek kodu yaz veya yapıştır.' });
+    }
+
+    const matchedQuest = questId ? clubConfig.quests.find((q) => q.id === questId) : null;
+    const rewardBase = matchedQuest ? Math.max(20, Number(matchedQuest.rewardPoints) || 100) : 100;
+
+    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    const userConfig = {
+      apiKey: typeof req.headers['x-user-api-key'] === 'string' ? req.headers['x-user-api-key'] : '',
+      provider: typeof req.headers['x-user-ai-provider'] === 'string' ? req.headers['x-user-ai-provider'] : '',
+      model: typeof req.headers['x-user-ai-model'] === 'string' ? req.headers['x-user-ai-model'] : '',
+    };
+
+    let graded = null;
+    let usedAi = false;
+    const aiResp = await handleAiChat(
+      {
+        messages: [
+          {
+            role: 'user',
+            content: `Başlık: ${title}\nKategori: ${category}\nGörev Açıklaması: ${matchedQuest?.description || notes || 'Öğrenci çözümü'}\nÖğrenci Kodu:\n${code}`,
+          },
+        ],
+        context: { mode: 'grade', language, topic: title, code },
+      },
+      clientIp,
+      userConfig
+    );
+
+    if (aiResp?.ok && aiResp.reply) {
+      const parsed = parseAiGradeJson(aiResp.reply);
+      if (parsed) {
+        graded = parsed;
+        usedAi = true;
+      }
+    }
+    if (!graded) {
+      graded = heuristicGradeCode(code, language);
+    }
+
+    const awardedPoints = graded.passed ? Math.max(10, Math.round((rewardBase * graded.score) / 100)) : 0;
+
+    if (username && awardedPoints > 0) {
+      const acc = accountsStore.find((a) => a.username.toLowerCase() === username.toLowerCase());
+      if (acc && !acc.banned) {
+        rolloverWeeklyLeagueIfNeeded(false);
+        acc.bonusPoints = (acc.bonusPoints || 0) + awardedPoints;
+        acc.weeklyPoints = (acc.weeklyPoints || 0) + awardedPoints;
+        acc.totalScore = computeUnifiedScore(acc);
+        acc.updatedAt = new Date().toISOString();
+        saveAccountsStore();
+      }
+    }
+
+    const submission = {
+      id: nextUid('sub'),
+      username: username || 'Misafir',
+      questId: questId || null,
+      title,
+      category,
+      language,
+      code: code.slice(0, 8000),
+      notes,
+      score: graded.score,
+      passed: graded.passed,
+      feedback: graded.feedback,
+      awardedPoints,
+      status: graded.passed ? 'approved' : 'needs_work',
+      gradedBy: usedAi ? 'Kod Hoca AI' : 'Otomatik Kontrol',
+      createdAt: new Date().toISOString(),
+    };
+    submissionsStore.unshift(submission);
+    if (submissionsStore.length > 100) submissionsStore.length = 100;
+    saveSubmissionsStore();
+
+    return res.json({ ok: true, submission, awardedPoints });
+  } catch {
+    return res.status(500).json({ ok: false, error: 'Ödev değerlendirme sırasında hata oluştu.' });
+  }
+});
+
+app.get('/api/submissions', (req, res) => {
+  const userFilter = typeof req.query?.username === 'string' ? req.query.username.trim().toLowerCase() : '';
+  const items = userFilter
+    ? submissionsStore.filter((s) => String(s.username || '').toLowerCase() === userFilter)
+    : submissionsStore.slice(0, 50);
+  return res.json({ ok: true, submissions: items });
+});
+
+app.patch('/api/admin/submissions/:id', requireAdmin, (req, res) => {
+  const id = String(req.params.id || '');
+  const sub = submissionsStore.find((s) => s.id === id);
+  if (!sub) return res.status(404).json({ ok: false, error: 'Teslim bulunamadı.' });
+  const prevAward = Number(sub.awardedPoints) || 0;
+  const nextAward = Math.max(0, Math.min(5000, Number(req.body?.awardedPoints ?? prevAward) || 0));
+  const delta = nextAward - prevAward;
+  if (typeof req.body?.status === 'string' && ['approved', 'rejected', 'needs_work'].includes(req.body.status)) {
+    sub.status = req.body.status;
+  }
+  if (typeof req.body?.feedback === 'string') {
+    sub.feedback = req.body.feedback.trim().slice(0, 600);
+  }
+  sub.awardedPoints = nextAward;
+  if (delta !== 0 && sub.username && sub.username !== 'Misafir') {
+    const acc = accountsStore.find((a) => a.username.toLowerCase() === sub.username.toLowerCase());
+    if (acc) {
+      acc.bonusPoints = (acc.bonusPoints || 0) + delta;
+      acc.weeklyPoints = Math.max(0, (acc.weeklyPoints || 0) + delta);
+      acc.totalScore = computeUnifiedScore(acc);
+      saveAccountsStore();
+    }
+  }
+  saveSubmissionsStore();
+  pushAdminLog(req.adminUser.username, 'Ödev teslimini güncelledi', `${sub.username} (${nextAward} P)`);
+  return res.json({ ok: true, submission: sub });
+});
+
+app.delete('/api/admin/submissions/:id', requireAdmin, (req, res) => {
+  const id = String(req.params.id || '');
+  submissionsStore = submissionsStore.filter((s) => s.id !== id);
+  saveSubmissionsStore();
+  return res.json({ ok: true });
+});
+
+app.get('/api/club/chat', (_req, res) => {
+  return res.json({ ok: true, messages: clubChatStore });
+});
+
+app.post('/api/club/chat', (req, res) => {
+  const author = typeof req.body?.author === 'string' && req.body.author.trim() ? req.body.author.trim().slice(0, 28) : 'Kulüp Üyesi';
+  const avatar = typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊';
+  const role = typeof req.body?.role === 'string' ? req.body.role : 'member';
+  const category = req.body?.category === 'help' ? 'help' : 'project';
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
+  const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
+  const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 8000) : '';
+  if (!message && !code.trim()) {
+    return res.status(400).json({ ok: false, error: 'Mesaj veya kod alanı boş olamaz.' });
+  }
+  const msg = {
+    id: nextUid('chat'),
+    author,
+    avatar,
+    role,
+    category,
+    message: message || 'Kodumu inceler misiniz?',
+    language,
+    code,
+    likes: 0,
+    createdAt: new Date().toISOString(),
+  };
+  clubChatStore.unshift(msg);
+  if (clubChatStore.length > 80) clubChatStore.length = 80;
+  saveClubChatStore();
+  io.emit('club:chat:new', msg);
+  return res.status(201).json({ ok: true, message: msg });
+});
+
+app.post('/api/club/chat/:id/like', (req, res) => {
+  const id = String(req.params.id || '');
+  const item = clubChatStore.find((m) => m.id === id);
+  if (!item) return res.status(404).json({ ok: false, error: 'Mesaj bulunamadı.' });
+  item.likes = (item.likes || 0) + 1;
+  saveClubChatStore();
+  return res.json({ ok: true, likes: item.likes });
+});
+
+app.delete('/api/admin/chat/:id', requireAdmin, (req, res) => {
+  const id = String(req.params.id || '');
+  clubChatStore = clubChatStore.filter((m) => m.id !== id);
+  saveClubChatStore();
+  return res.json({ ok: true });
+});
+
+const JUDGE0_LANG_IDS = {
+  python: 71,
+  csharp: 51,
+  cpp: 54,
+  java: 62,
+  javascript: 63,
+  typescript: 74,
+};
+
+app.post('/api/code/execute', async (req, res) => {
+  const language = typeof req.body?.language === 'string' ? req.body.language : 'python';
+  const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 30000) : '';
+  const stdin = typeof req.body?.stdin === 'string' ? req.body.stdin.slice(0, 4000) : '';
+  const langId = JUDGE0_LANG_IDS[language];
+  if (!langId || !code.trim()) {
+    return res.status(400).json({ ok: false, error: 'Geçerli dil ve kod gerekli.' });
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 18000);
+  try {
+    const resp = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        language_id: langId,
+        source_code: code,
+        stdin,
+      }),
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data) {
+      return res.status(502).json({ ok: false, error: 'Gerçek derleyici servisine ulaşılamadı.' });
+    }
+    return res.json({
+      ok: true,
+      stdout: data.stdout || '',
+      stderr: data.stderr || '',
+      compileOutput: data.compile_output || '',
+      message: data.message || '',
+      status: data.status?.description || 'Completed',
+      time: data.time || null,
+    });
+  } catch {
+    return res.status(504).json({ ok: false, error: 'Derleyici zaman aşımına uğradı.' });
+  } finally {
+    clearTimeout(timer);
+  }
 });
 
 app.post('/api/admin/users', requireAdmin, (req, res) => {
@@ -3013,10 +3409,80 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
-server.listen(PORT, '0.0.0.0', () => {
-  const urls = getLanUrls();
-  console.log(`\n⚔️  KODARENA Çok Oyunculu Sunucusu hazır: http://localhost:${PORT}`);
-  if (urls.length) {
-    console.log(`📡 Kulüp LAN Adresleri: ${urls.join('  |  ')}\n`);
+async function bootstrapStores() {
+  await initDb();
+  const dbAcc = await dbGet('accounts', null);
+  if (Array.isArray(dbAcc) && dbAcc.length > 0) {
+    accountsStore = dbAcc.filter(
+      (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
+    );
+    const hasAdmin = accountsStore.some((a) => a.username.toLowerCase() === 'admin');
+    if (!hasAdmin) {
+      accountsStore.unshift({
+        username: 'admin',
+        avatar: '👑',
+        role: 'superadmin',
+        banned: false,
+        banReason: '',
+        passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'Patates123'),
+        skillLevel: 'ileri',
+        placementRank: 'efsane',
+        xp: 0,
+        lessonsCount: 0,
+        challengesCount: 0,
+        gamePoints: 0,
+        badgesCount: 0,
+        bonusPoints: 0,
+        weeklyPoints: 0,
+        weeklyStarsCount: 0,
+        totalScore: 0,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    accountsStore.forEach((a) => {
+      const isSup = SUPERADMIN_USERNAMES.has(a.username.toLowerCase());
+      a.role = isSup ? 'superadmin' : (a.role || 'member');
+      a.banned = isSup ? false : Boolean(a.banned);
+      a.weeklyPoints = Math.max(0, Number(a.weeklyPoints) || 0);
+      a.weeklyStarsCount = Math.max(0, Number(a.weeklyStarsCount) || 0);
+      a.totalScore = computeUnifiedScore(a);
+    });
+  } else {
+    void dbSet('accounts', accountsStore);
   }
-});
+
+  const dbCfg = await dbGet('club_config', null);
+  if (dbCfg && typeof dbCfg === 'object') {
+    clubConfig = { ...clubConfig, ...dbCfg };
+  } else {
+    void dbSet('club_config', clubConfig);
+  }
+
+  const dbSubs = await dbGet('submissions', null);
+  if (Array.isArray(dbSubs)) submissionsStore = dbSubs;
+
+  const dbChat = await dbGet('club_chat', null);
+  if (Array.isArray(dbChat) && dbChat.length > 0) clubChatStore = dbChat;
+
+  const dbLeague = await dbGet('weekly_league', null);
+  if (dbLeague && typeof dbLeague === 'object') {
+    weeklyLeagueStore = {
+      weekKey: dbLeague.weekKey || getIsoWeekKey(),
+      hallOfFame: Array.isArray(dbLeague.hallOfFame) ? dbLeague.hallOfFame : [],
+    };
+  }
+}
+
+bootstrapStores()
+  .catch((err) => {
+    console.warn('[DB] Başlangıç yükleme uyarısı:', err?.message || err);
+  })
+  .finally(() => {
+    server.listen(PORT, '0.0.0.0', () => {
+      const urls = getLanUrls();
+      console.log(`\n⚔️  KODARENA Çok Oyunculu Sunucusu hazır: http://localhost:${PORT}`);
+      if (urls.length) {
+        console.log(`📡 Kulüp LAN Adresleri: ${urls.join('  |  ')}\n`);
+      }
+    });
+  });

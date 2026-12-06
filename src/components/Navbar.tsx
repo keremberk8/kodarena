@@ -40,6 +40,7 @@ import {
   Trophy,
   Unlock,
   UserPlus,
+  Users,
   Volume2,
   VolumeX,
   X,
@@ -122,6 +123,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     [
       { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
       { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
+      { id: 'community', label: 'Kulüp Sohbet', desc: 'Canlı Sohbet & Kod Yardım Panosu', icon: <Users className="w-4 h-4" /> },
       { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
       { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
       { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },

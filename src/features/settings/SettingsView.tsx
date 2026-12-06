@@ -94,6 +94,7 @@ const ACCENT_OPTIONS: { id: AccentColor; label: string; dot: string }[] = [
 const MODULE_TOGGLES: { id: string; label: string }[] = [
   { id: 'games', label: '5 Seçkin Oyun' },
   { id: 'multiplayer', label: 'Çok Oyunculu Arena' },
+  { id: 'community', label: 'Kulüp Sohbet & Kod Panosu' },
   { id: 'github', label: 'GitHub Repo İnceleyici' },
   { id: 'advisor', label: 'Ödev Önerici' },
   { id: 'winforms', label: 'C# Formlar (OOP)' },
@@ -926,6 +927,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-xs font-semibold text-sky-200 cursor-pointer"
               >
                 <UserPlus className="w-4 h-4" /> Arkadaşını Davet Et
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    localStorage.removeItem('kodarena_pwa_dismissed_v1');
+                  } catch {
+                    // ignore
+                  }
+                  if (typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+                    const perm = await Notification.requestPermission();
+                    if (perm === 'granted') {
+                      new Notification('KODARENA Hatırlatıcı Açık!', {
+                        body: 'Günlük seri ve kulüp görevleri bildirimi etkinleştirildi.',
+                        icon: '/mascot/casual.png',
+                      });
+                    }
+                  }
+                  notify('ok', 'PWA kurulum & seri hatırlatma rehberi ana sayfada yeniden açıldı.');
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-xs font-semibold text-amber-200 cursor-pointer"
+              >
+                <Sparkles className="w-4 h-4" /> PWA &amp; Seri Bildirimi Aç
               </button>
             </div>
           </section>

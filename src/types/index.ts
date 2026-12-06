@@ -53,7 +53,8 @@ export type AppRoute =
   | 'advisor'
   | 'leaderboard'
   | 'admin'
-  | 'settings';
+  | 'settings'
+  | 'community';
 
 export type UserRole = 'superadmin' | 'admin' | 'member';
 

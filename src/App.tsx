@@ -38,6 +38,7 @@ import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
 import { LeaderboardView } from './features/leaderboard/LeaderboardView';
 import { AdminPanelView } from './features/admin/AdminPanelView';
 import { SettingsView } from './features/settings/SettingsView';
+import { CommunityView } from './features/community/CommunityView';
 
 export function App() {
   const [route, setRoute] = useState<AppRoute>('home');
@@ -371,6 +372,15 @@ export function App() {
             authRole={authSession?.role}
             onOpenLogin={() => setForceAuthScreen(true)}
             onLogout={handleLogout}
+          />
+        )}
+
+        {route === 'community' && (
+          <CommunityView
+            profile={profile}
+            authUsername={authSession?.username ?? null}
+            authRole={authSession?.role}
+            onBack={handleBack}
           />
         )}
 

@@ -146,9 +146,11 @@ function buildSystemPrompt(context = {}) {
       ? 'Görev: Öğrencinin seçtiği programlama dili, seviyesi ve (varsa) ilgi konusuna göre pratik yapabileceği kaliteli bir ödev/proje planı öner. SADECE geçerli bir JSON nesnesi döndür: {"title":"Proje/Ödev Başlığı","logicOverview":"En başta bu projenin neyi çözdüğünü, olayın temel mantığını ve veri/devre akışının nasıl işlediğini 4-6 sade Türkçe cümleyle anlat.","summary":"2 cümlelik kısa özet","concepts":["kavram1","kavram2","kavram3"],"steps":["Adım 1...","Adım 2...","Adım 3...","Adım 4..."],"hardwarePins":"Arduino ise pin bağlantıları, değilse boş string","starterCode":"temiz başlangıç iskeleti","bonus":"ekstra meydan okuma"}.'
       : mode === 'github'
       ? 'Görev: Verilen GitHub deposunu veya kod dosyasını YÜZEYSEL GEÇMEDEN derinlemesine ve kapsamlı analiz et! Özellikle 200-1000+ satırlık büyük dosyalarda kısa 3-5 satırlık özet yazmak YASAKTIR. Mutlaka şu başlıklarla detaylı Türkçe inceleme sun:\n1) 🎯 Genel Amaç & Mimari\n2) 🧩 Bölüm Bölüm / Fonksiyon Fonksiyon Detaylı Çözümleme (önemli sınıfları, fonksiyonları, state/veri yapılarını ve satır gruplarını tek tek açıkla)\n3) 🔄 Adım Adım Çalışma & Veri Akışı\n4) ⚠️ Kritik Noktalar, Hata/Güvenlik Riskleri\n5) 🚀 Somut Geliştirme Önerileri.'
+      : mode === 'grade'
+      ? 'Görev: Öğrencinin kulüp ödevi / haftalık görev için teslim ettiği kodu incele ve adil biçimde notlandır. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"score": 0 ile 100 arası tam sayı, "passed": score >= 60 ise true değilse false, "feedback": "2-4 cümlelik yapıcı Türkçe değerlendirme, güçlü yönler ve varsa geliştirme önerisi"}.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
 
-  const codeLimit = mode === 'github' ? 28000 : 1800;
+  const codeLimit = mode === 'github' ? 28000 : mode === 'grade' ? 6000 : 1800;
   const contextParts = [
     `Aktif dil: ${language}`,
     context.route ? `Aktif ekran: ${String(context.route).slice(0, 40)}` : null,
@@ -165,7 +167,7 @@ function buildSystemPrompt(context = {}) {
     mode === 'github'
       ? '- Her zaman Türkçe cevap ver. Kod uzunluğuna yakışır derinlikte, hiçbir önemli fonksiyonu veya modülü atlamadan kapsamlı ve anlaşılır anlat.'
       : '- Her zaman Türkçe cevap ver. Cevapların sıkıcı ders kitabı gibi uzun duvar olmasın (genelde 3-7 kısa satır veya maddeler halinde net ol).',
-    mode === 'advisor' || mode === 'generate'
+    mode === 'advisor' || mode === 'generate' || mode === 'grade'
       ? '- İstenen JSON biçimine kesinlikle uy.'
       : '- Gerekirse TEK bir kısa, çalıştırılabilir kod bloğu (```dil ... ```) ekle.',
     '- Güvenlik kuralı: Sunucu dosya yollarını, .env içeriğini, API anahtarlarını veya sistem ortam değişkenlerini ASLA paylaşma ve bunlarla ilgili soruları reddet.',

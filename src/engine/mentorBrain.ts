@@ -270,6 +270,9 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
   settings: [
     'Ayarlar açıldı! Tema tonu, yazı boyutu, AI anahtarı, ses ve maskot her şey elinin altında. ⚙️✨',
   ],
+  community: [
+    'Kulüp Sohbet & Kod Panosu! Takıldığın kodu paylaş, arkadaşların ve ben hemen bakalım. 💬🚀',
+  ],
 };
 
 const LANGUAGE_QUIPS: Record<CodeLanguage, string[]> = {

@@ -1,4 +1,5 @@
 import { DifficultyTier, PlayerProfile, SkillLevel, UserRole } from '../types';
+import { loadUserAiSettings } from './aiSettings';
 
 export interface AuthAccount {
   rank: number;
@@ -8,6 +9,8 @@ export interface AuthAccount {
   banned?: boolean;
   banReason?: string;
   bonusPoints?: number;
+  weeklyPoints?: number;
+  weeklyStarsCount?: number;
   skillLevel: SkillLevel;
   placementRank?: DifficultyTier;
   xp: number;
@@ -92,7 +95,49 @@ export interface AdminOverview {
   maintenanceMessage?: string;
   xpMultiplier?: number;
   disabledModules?: string[];
+  dbMode?: { mode: 'postgres' | 'json'; connected: boolean };
   logs?: AdminLogItem[];
+}
+
+export interface WeeklyLeagueData {
+  weekKey: string;
+  leaderboard: AuthAccount[];
+  hallOfFame: {
+    weekKey: string;
+    closedAt: string;
+    winners: { rank: number; username: string; avatar: string; weeklyPoints: number }[];
+  }[];
+}
+
+export interface HomeworkSubmission {
+  id: string;
+  username: string;
+  questId: string | null;
+  title: string;
+  category: string;
+  language: string;
+  code: string;
+  notes?: string;
+  score: number;
+  passed: boolean;
+  feedback: string;
+  awardedPoints: number;
+  status: 'approved' | 'rejected' | 'needs_work';
+  gradedBy: string;
+  createdAt: string;
+}
+
+export interface ClubChatMessage {
+  id: string;
+  author: string;
+  avatar: string;
+  role?: UserRole;
+  category: 'help' | 'project';
+  message: string;
+  language?: string;
+  code?: string;
+  likes: number;
+  createdAt: string;
 }
 
 const SESSION_KEY = 'kodarena_auth_session_v1';
@@ -552,5 +597,171 @@ export async function adminImportBackup(backupJson: unknown): Promise<{ ok: bool
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Yedek yüklenemedi.' };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function fetchWeeklyLeaderboard(): Promise<{
+  ok: boolean;
+  data?: WeeklyLeagueData;
+  error?: string;
+}> {
+  try {
+    const resp = await fetch('/api/leaderboard/weekly');
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Haftalık lig yüklenemedi.' };
+    return { ok: true, data: data as WeeklyLeagueData };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminCloseWeeklyLeague(): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch('/api/admin/weekly/close', {
+      method: 'POST',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Lig kapatılamadı.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function submitHomeworkForAiGrade(payload: {
+  username?: string;
+  questId?: string;
+  title: string;
+  category: string;
+  language: string;
+  code: string;
+  notes?: string;
+}): Promise<{
+  ok: boolean;
+  submission?: HomeworkSubmission;
+  awardedPoints?: number;
+  error?: string;
+}> {
+  try {
+    const ai = loadUserAiSettings();
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      'x-user-ai-provider': ai.provider,
+      'x-user-ai-model': ai.model,
+    };
+    if (ai.apiKey) {
+      headers['x-user-api-key'] = ai.apiKey;
+    }
+    const resp = await fetch('/api/submissions/grade', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, error: data?.error || 'Ödev gönderilemedi.' };
+    }
+    return {
+      ok: true,
+      submission: data.submission as HomeworkSubmission,
+      awardedPoints: Number(data.awardedPoints) || 0,
+    };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function fetchSubmissions(username?: string): Promise<HomeworkSubmission[]> {
+  try {
+    const q = username ? `?username=${encodeURIComponent(username)}` : '';
+    const resp = await fetch(`/api/submissions${q}`);
+    const data = await resp.json();
+    return resp.ok && data?.ok && Array.isArray(data.submissions) ? data.submissions : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function adminUpdateSubmission(
+  id: string,
+  payload: { status?: string; awardedPoints?: number; feedback?: string }
+): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const resp = await fetch(`/api/admin/submissions/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: adminHeaders(),
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Güncellenemedi.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function adminDeleteSubmission(id: string): Promise<{ ok: boolean }> {
+  try {
+    const resp = await fetch(`/api/admin/submissions/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    return { ok: resp.ok };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function fetchClubChat(): Promise<ClubChatMessage[]> {
+  try {
+    const resp = await fetch('/api/club/chat');
+    const data = await resp.json();
+    return resp.ok && data?.ok && Array.isArray(data.messages) ? data.messages : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function postClubChat(payload: {
+  author: string;
+  avatar: string;
+  role?: UserRole;
+  category: 'help' | 'project';
+  message: string;
+  language?: string;
+  code?: string;
+}): Promise<{ ok: boolean; message?: ClubChatMessage; error?: string }> {
+  try {
+    const resp = await fetch('/api/club/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Gönderilemedi.' };
+    return { ok: true, message: data.message as ClubChatMessage };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function likeClubChat(id: string): Promise<{ ok: boolean; likes?: number }> {
+  try {
+    const resp = await fetch(`/api/club/chat/${encodeURIComponent(id)}/like`, { method: 'POST' });
+    const data = await resp.json();
+    return resp.ok && data?.ok ? { ok: true, likes: Number(data.likes) || 0 } : { ok: false };
+  } catch {
+    return { ok: false };
+  }
+}
+
+export async function adminDeleteClubChat(id: string): Promise<{ ok: boolean }> {
+  try {
+    const resp = await fetch(`/api/admin/chat/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: adminHeaders(),
+    });
+    return { ok: resp.ok };
+  } catch {
+    return { ok: false };
   }
 }

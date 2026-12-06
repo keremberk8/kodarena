@@ -3,8 +3,10 @@ import { PlayerProfile, SKILL_LEVELS } from '../../types';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import {
   AuthAccount,
+  WeeklyLeagueData,
   computeClientScore,
   fetchLeaderboard,
+  fetchWeeklyLeaderboard,
   syncLeaderboardScore,
 } from '../../utils/authClient';
 import { sound } from '../../utils/sound';
@@ -23,7 +25,9 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   onBack,
   onOpenInvite,
 }) => {
+  const [tab, setTab] = useState<'overall' | 'weekly'>('overall');
   const [rows, setRows] = useState<AuthAccount[]>([]);
+  const [weeklyData, setWeeklyData] = useState<WeeklyLeagueData | null>(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -33,12 +37,15 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   const loadBoard = async () => {
     setLoading(true);
     setError(null);
-    const res = await fetchLeaderboard();
+    const [res, wRes] = await Promise.all([fetchLeaderboard(), fetchWeeklyLeaderboard()]);
     setLoading(false);
     if (res.ok) {
       setRows(res.leaderboard);
     } else {
       setError(res.error || 'Sıralama yüklenemedi.');
+    }
+    if (wRes.ok && wRes.data) {
+      setWeeklyData(wRes.data);
     }
   };
 
@@ -46,6 +53,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     const run = async () => {
       if (loggedInUsername) {
         const res = await syncLeaderboardScore(loggedInUsername, profile);
+        const wRes = await fetchWeeklyLeaderboard();
+        if (wRes.ok && wRes.data) setWeeklyData(wRes.data);
         if (res.ok && res.leaderboard) {
           setRows(res.leaderboard);
           setLoading(false);
@@ -63,6 +72,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     setSyncing(true);
     if (loggedInUsername) {
       const res = await syncLeaderboardScore(loggedInUsername, profile);
+      const wRes = await fetchWeeklyLeaderboard();
+      if (wRes.ok && wRes.data) setWeeklyData(wRes.data);
       if (res.ok && res.leaderboard) {
         sound.correct();
         setRows(res.leaderboard);
@@ -74,7 +85,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     setSyncing(false);
   };
 
-  const top3 = rows.slice(0, 3);
+  const activeRows = tab === 'weekly' && weeklyData ? weeklyData.leaderboard : rows;
+  const top3 = activeRows.slice(0, 3);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
@@ -125,6 +137,34 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         </div>
       </section>
 
+      {/* Overall vs Weekly League Switcher */}
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#131C2E]">
+        <button
+          type="button"
+          onClick={() => {
+            sound.click();
+            setTab('overall');
+          }}
+          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+            tab === 'overall' ? 'bg-emerald-500 text-slate-950' : 'text-slate-300 hover:bg-[#0B1220]'
+          }`}
+        >
+          🏆 Genel Sıralama ({rows.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            sound.click();
+            setTab('weekly');
+          }}
+          className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+            tab === 'weekly' ? 'bg-amber-400 text-slate-950' : 'text-slate-300 hover:bg-[#0B1220]'
+          }`}
+        >
+          ⚡ Haftanın Kod Şampiyonu {weeklyData ? `(${weeklyData.weekKey})` : ''}
+        </button>
+      </div>
+
       {/* Top 3 Podium */}
       {top3.length > 0 && (
         <div className="grid sm:grid-cols-3 gap-4">
@@ -159,13 +199,20 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                       🛡️ Admin
                     </span>
                   )}
+                  {(entry.weeklyStarsCount || 0) > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
+                      🏆 ×{entry.weeklyStarsCount}
+                    </span>
+                  )}
                   {isMe && (
                     <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px]">
                       SEN
                     </span>
                   )}
                 </div>
-                <div className="text-xl font-bold text-amber-300">{entry.totalScore} Puan</div>
+                <div className="text-xl font-bold text-amber-300">
+                  {tab === 'weekly' ? `${entry.weeklyPoints || 0} Haftalık` : `${entry.totalScore} Puan`}
+                </div>
                 <div className="text-[11px] text-slate-400">
                   {SKILL_LEVELS[entry.skillLevel]?.emoji} {SKILL_LEVELS[entry.skillLevel]?.label} ·{' '}
                   {entry.lessonsCount} Ders · {entry.challengesCount} Görev
@@ -181,7 +228,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-bold text-white">
             <Trophy className="w-4 h-4 text-amber-400" />
-            <span>Tüm Sıralama ({rows.length})</span>
+            <span>
+              {tab === 'weekly'
+                ? `Haftalık Lig (${activeRows.length})`
+                : `Tüm Sıralama (${activeRows.length})`}
+            </span>
           </div>
           {!loggedInUsername && (
             <span className="text-[11px] text-amber-300">
@@ -194,7 +245,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           <div className="p-8 text-center text-sm text-slate-400">Sıralama yükleniyor...</div>
         ) : error ? (
           <div className="p-6 text-center text-sm text-rose-300">{error}</div>
-        ) : rows.length === 0 ? (
+        ) : activeRows.length === 0 ? (
           <div className="p-8 text-center text-sm text-slate-400">
             Henüz sıralamaya katılan üye yok. İlk puanı toplayan sen ol!
           </div>
@@ -209,11 +260,13 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   <th className="px-4 py-3 hidden sm:table-cell">Ders</th>
                   <th className="px-4 py-3 hidden sm:table-cell">Görev</th>
                   <th className="px-4 py-3 hidden md:table-cell">Oyun</th>
-                  <th className="px-4 py-3 text-right">Toplam Puan</th>
+                  <th className="px-4 py-3 text-right">
+                    {tab === 'weekly' ? 'Haftalık Puan' : 'Toplam Puan'}
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
-                {rows.map((r) => {
+                {activeRows.map((r) => {
                   const isMe =
                     loggedInUsername &&
                     r.username.toLowerCase() === loggedInUsername.toLowerCase();
@@ -229,6 +282,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           <span className="font-semibold text-white truncate max-w-[120px] sm:max-w-[200px]">
                             {r.username}
                           </span>
+                          {(r.weeklyStarsCount || 0) > 0 && (
+                            <span
+                              className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0"
+                              title="Haftanın Yıldızı Rozeti"
+                            >
+                              🏆 {r.weeklyStarsCount}
+                            </span>
+                          )}
                           {r.role === 'superadmin' && (
                             <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold shrink-0">
                               <Crown className="w-2.5 h-2.5" /> Baş Admin
@@ -259,7 +320,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                         {r.gamePoints}
                       </td>
                       <td className="px-4 py-3 text-right font-bold text-amber-300">
-                        {r.totalScore}
+                        {tab === 'weekly' ? r.weeklyPoints || 0 : r.totalScore}
                       </td>
                     </tr>
                   );
@@ -269,6 +330,27 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
           </div>
         )}
       </section>
+
+      {tab === 'weekly' && weeklyData && weeklyData.hallOfFame.length > 0 && (
+        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <h3 className="text-sm font-bold text-white">🏛️ Önceki Haftaların Yıldızları</h3>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {weeklyData.hallOfFame.slice(0, 4).map((hf) => (
+              <div key={hf.weekKey} className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 space-y-1.5">
+                <div className="text-xs font-bold text-amber-300">{hf.weekKey} Şampiyonları</div>
+                {hf.winners.map((w) => (
+                  <div key={w.username} className="flex items-center justify-between text-xs text-slate-300">
+                    <span>
+                      #{w.rank} {w.avatar} {w.username}
+                    </span>
+                    <span className="font-bold text-emerald-300">{w.weeklyPoints} P</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 };
