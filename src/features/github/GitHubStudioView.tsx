@@ -190,7 +190,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
     setAiError(null);
 
     const fileListPreview = repoData.files
-      .slice(0, 45)
+      .slice(0, 75)
       .map((f) => `- ${f.path}`)
       .join('\n');
 
@@ -199,17 +199,17 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
 
     if (kind === 'file' && selectedFile) {
       const lineCount = selectedFile.totalLines || selectedFile.content.split('\n').length;
-      prompt = `"${repoData.full_name}" reposundaki "${selectedFile.path}" dosyasını (${lineCount} satır) ÜSTÜNKÖRÜ ÖZETLEMEDEN derinlemesine analiz et! Her önemli sınıfı, fonksiyonu, state/veri yapısını, adım adım çalışma akışını, kritik noktaları ve geliştirme önerilerini kapsamlı Türkçe başlıklarla anlat.`;
+      prompt = `"${repoData.full_name}" reposundaki "${selectedFile.path}" dosyasını (${lineCount} satır) ÜSTÜNKÖRÜ ÖZETLEMEDEN derinlemesine analiz et! Her önemli sınıfı, fonksiyonu, state/veri yapısını, adım adım çalışma akışını, kritik noktaları ve geliştirme önerilerini kapsamlı Türkçe başlıklarla anlat. Sadece kodda/dosyada gerçekten gördüğün öğelerden bahset; olmayan dosya veya kütüphane uydurma ve analizi yarım bırakmadan tamamla.`;
       codePayload = selectedFile.content.slice(0, 27500);
     } else if (kind === 'review') {
       prompt = selectedFile
-        ? `"${selectedFile.path}" dosyasını (${selectedFile.totalLines || selectedFile.content.split('\n').length} satır) detaylı incele: güçlü yanları, olası bug/güvenlik riskleri, performans ve okunabilirlik için somut iyileştirme önerilerini bölüm bölüm anlat.`
-        : `"${repoData.full_name}" projesinin tüm yapısını ve README bilgisini derinlemesine incele; mimari değerlendirme ve geliştirme yol haritası sun.`;
+        ? `"${selectedFile.path}" dosyasını (${selectedFile.totalLines || selectedFile.content.split('\n').length} satır) detaylı incele: güçlü yanları, olası bug/güvenlik riskleri, performans ve okunabilirlik için somut iyileştirme önerilerini bölüm bölüm anlat. Sadece dosyada gerçekten bulunan yapılardan bahset ve yanıtı eksiksiz tamamla.`
+        : `"${repoData.full_name}" projesinin tüm yapısını ve README bilgisini derinlemesine incele; mimari değerlendirme ve geliştirme yol haritası sun. Sadece dosya ağacında ve README'de gerçekten gördüğün teknolojileri yaz, yanıtı yarıda kesmeden tamamla.`;
       codePayload = selectedFile
         ? selectedFile.content.slice(0, 27500)
         : `Dosyalar:\n${fileListPreview}\n\nREADME:\n${repoData.readme.slice(0, 5000)}`;
     } else {
-      prompt = `"${repoData.full_name}" GitHub reposunun ne işe yaradığını, uçtan uca nasıl çalıştığını, klasör/dosya mimarisini, giriş noktasını ve varsa açık olan dosyanın rolünü detaylı şekilde anlat.`;
+      prompt = `"${repoData.full_name}" GitHub reposunun ne işe yaradığını, uçtan uca nasıl çalıştığını, klasör/dosya mimarisini, giriş noktasını ve varsa açık olan dosyanın rolünü detaylı şekilde anlat. Sadece verilen dosya ağacında ve README'de gerçekten bulunan teknolojileri yaz (uydurma ekleme) ve tüm başlıkları eksiksiz tamamla.`;
       codePayload = [
         `Açıklama: ${repoData.description || 'Yok'}`,
         `Ana Dil: ${repoData.language || 'Belirtilmemiş'}`,

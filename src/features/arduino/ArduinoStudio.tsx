@@ -21,6 +21,8 @@ import {
   Bot,
   Cable,
   Cpu,
+  Maximize2,
+  Minimize2,
   Play,
   Plus,
   RotateCcw,
@@ -62,8 +64,8 @@ interface BoardGeometry {
   pins: BoardPinDef[];
 }
 
-const CANVAS_W = 860;
-const CANVAS_H = 520;
+const CANVAS_W = 1060;
+const CANVAS_H = 660;
 
 const BASE_TOP_PINS: { id: string; label: string; pinNum: number | null; kind: BoardPinDef['kind'] }[] = [
   { id: 'GND', label: 'GND', pinNum: null, kind: 'gnd' },
@@ -109,8 +111,8 @@ const EXT_BOTTOM_PINS: { id: string; label: string; pinNum: number | null; kind:
 
 function getBoardGeometry(boardType: ArduinoBoardType): BoardGeometry {
   if (boardType === 'nano') {
-    const x = 230;
-    const y = 345;
+    const x = 330;
+    const y = 485;
     const w = 400;
     const h = 148;
     return {
@@ -128,8 +130,8 @@ function getBoardGeometry(boardType: ArduinoBoardType): BoardGeometry {
     };
   }
   if (boardType === 'mega') {
-    const x = 115;
-    const y = 315;
+    const x = 215;
+    const y = 450;
     const w = 630;
     const h = 186;
     const topAll = [...BASE_TOP_PINS, ...MEGA_EXTRA_TOP];
@@ -147,8 +149,8 @@ function getBoardGeometry(boardType: ArduinoBoardType): BoardGeometry {
       ],
     };
   }
-  const x = 225;
-  const y = 315;
+  const x = 325;
+  const y = 450;
   const w = 410;
   const h = 186;
   return {
@@ -238,6 +240,37 @@ const COMP_PINS: Record<ArduinoComponentType, { id: string; label: string; offse
     { id: 'SIG', label: 'PWM', offsetX: 38 },
     { id: 'GND', label: 'GND', offsetX: 90 },
   ],
+  oled: [
+    { id: 'SDA', label: 'SDA', offsetX: 32 },
+    { id: 'SCL', label: 'SCL', offsetX: 68 },
+    { id: '5V', label: 'VCC', offsetX: 104 },
+    { id: 'GND', label: 'GND', offsetX: 140 },
+  ],
+  joystick: [
+    { id: 'SIG', label: 'VRx', offsetX: 34 },
+    { id: '5V', label: '5V', offsetX: 76 },
+    { id: 'GND', label: 'GND', offsetX: 116 },
+  ],
+  soil: [
+    { id: 'SIG', label: 'A0', offsetX: 34 },
+    { id: '5V', label: 'VCC', offsetX: 74 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
+  ],
+  gas: [
+    { id: 'SIG', label: 'AOUT', offsetX: 34 },
+    { id: '5V', label: 'VCC', offsetX: 76 },
+    { id: 'GND', label: 'GND', offsetX: 114 },
+  ],
+  stepper: [
+    { id: 'SIG', label: 'IN1', offsetX: 38 },
+    { id: '5V', label: '5V', offsetX: 76 },
+    { id: 'GND', label: 'GND', offsetX: 112 },
+  ],
+  neopixel: [
+    { id: 'SIG', label: 'DIN', offsetX: 36 },
+    { id: '5V', label: '5V', offsetX: 90 },
+    { id: 'GND', label: 'GND', offsetX: 140 },
+  ],
 };
 
 const COMP_SIZE: Record<ArduinoComponentType, { w: number; h: number }> = {
@@ -256,6 +289,12 @@ const COMP_SIZE: Record<ArduinoComponentType, { w: number; h: number }> = {
   sevenseg: { w: 136, h: 122 },
   relay: { w: 144, h: 116 },
   motor: { w: 130, h: 122 },
+  oled: { w: 172, h: 122 },
+  joystick: { w: 148, h: 126 },
+  soil: { w: 144, h: 122 },
+  gas: { w: 146, h: 122 },
+  stepper: { w: 146, h: 126 },
+  neopixel: { w: 176, h: 114 },
 };
 
 const WIRE_COLORS = [
@@ -281,6 +320,8 @@ const PALETTE_GROUPS: {
       { type: 'rgb-led', label: 'RGB LED', icon: '🌈' },
       { type: 'sevenseg', label: '7-Segment', icon: '8️⃣' },
       { type: 'lcd', label: '16×2 LCD', icon: '📟' },
+      { type: 'oled', label: 'OLED 0.96"', icon: '🖥️' },
+      { type: 'neopixel', label: 'NeoPixel Şerit', icon: '✨' },
     ],
   },
   {
@@ -289,8 +330,11 @@ const PALETTE_GROUPS: {
       { type: 'button', label: 'Push Buton', icon: '🔘' },
       { type: 'switch', label: 'Anahtar (Switch)', icon: '🔀' },
       { type: 'potentiometer', label: 'Potansiyometre', icon: '🎛️' },
+      { type: 'joystick', label: 'XY Joystick', icon: '🕹️' },
       { type: 'ldr', label: 'LDR Işık', icon: '☀️' },
       { type: 'dht11', label: 'DHT11 Isı/Nem', icon: '🌡️' },
+      { type: 'soil', label: 'Toprak Nem', icon: '🌱' },
+      { type: 'gas', label: 'MQ-2 Gaz/Duman', icon: '💨' },
       { type: 'pir', label: 'PIR Hareket', icon: '🏃' },
       { type: 'ultrasonic', label: 'HC-SR04 Mesafe', icon: '📏' },
     ],
@@ -300,6 +344,7 @@ const PALETTE_GROUPS: {
     items: [
       { type: 'buzzer', label: 'Piezo Buzzer', icon: '🔊' },
       { type: 'servo', label: 'Servo Motor', icon: '⚙️' },
+      { type: 'stepper', label: 'Step Motor', icon: '🛞' },
       { type: 'relay', label: '5V Röle', icon: '🔌' },
       { type: 'motor', label: 'DC Motor / Fan', icon: '🌀' },
     ],
@@ -591,9 +636,10 @@ export const ArduinoStudio: React.FC<{
 
   // 2.5D / 3D Perspective Camera State
   const [view3D, setView3D] = useState<boolean>(true);
+  const [wideWorkbench, setWideWorkbench] = useState<boolean>(false);
   const [camRotateX, setCamRotateX] = useState<number>(28);
   const [camRotateY, setCamRotateY] = useState<number>(-10);
-  const [camZoom, setCamZoom] = useState<number>(0.94);
+  const [camZoom, setCamZoom] = useState<number>(1);
   const [orbitMode, setOrbitMode] = useState<boolean>(false);
   const [isOrbitDragging, setIsOrbitDragging] = useState<boolean>(false);
   const orbitDragRef = useRef<{
@@ -633,7 +679,13 @@ export const ArduinoStudio: React.FC<{
         if (bPin && bPin.pinNum !== null) {
           buttonByPin[bPin.pinNum] = isPressed;
         }
-      } else if (comp.type === 'potentiometer' || comp.type === 'ldr') {
+      } else if (
+        comp.type === 'potentiometer' ||
+        comp.type === 'ldr' ||
+        comp.type === 'joystick' ||
+        comp.type === 'soil' ||
+        comp.type === 'gas'
+      ) {
         const val = potValMap[comp.id] ?? 512;
         const sigWire = wires.find((w) => w.fromCompId === comp.id && w.fromPin === 'SIG');
         const bPin = sigWire ? boardPinMap.get(sigWire.toBoardPin) : null;
@@ -1072,13 +1124,13 @@ export const ArduinoStudio: React.FC<{
 
       {/* Main Layout */}
       <div className="grid xl:grid-cols-12 gap-4 items-start">
-        {/* LEFT (7 cols): Categorized Module Palette + Workbench */}
-        <div className="xl:col-span-7 space-y-3">
+        {/* LEFT (8 cols or 12 wide): Categorized Module Palette + Workbench */}
+        <div className={`${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} space-y-3`}>
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-emerald-400" />
-                <span>Modül Paleti (15 Farklı Modül — Tıkla &amp; Tezgaha Ekle):</span>
+                <span>Modül Paleti (21 Farklı Modül — Tıkla &amp; Tezgaha Ekle):</span>
               </div>
 
               <div className="flex items-center gap-1.5 text-xs">
@@ -1265,11 +1317,34 @@ export const ArduinoStudio: React.FC<{
                   sound.click();
                   setCamRotateX(28);
                   setCamRotateY(-10);
-                  setCamZoom(0.94);
+                  setCamZoom(1);
                 }}
                 className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-sans cursor-pointer"
               >
                 Sıfırla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setWideWorkbench((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-sans font-bold border transition cursor-pointer ${
+                  wideWorkbench
+                    ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
+                title="Tezgahı tam genişliğe büyüt/küçült"
+              >
+                {wideWorkbench ? (
+                  <>
+                    <Minimize2 className="w-3 h-3" /> Normal Görünüm
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3 h-3" /> Geniş Tezgah
+                  </>
+                )}
               </button>
             </div>
           </div>
@@ -1618,6 +1693,9 @@ export const ArduinoStudio: React.FC<{
                   'motor',
                   'sevenseg',
                   'lcd',
+                  'oled',
+                  'stepper',
+                  'neopixel',
                 ].includes(comp.type);
 
                 return (
@@ -2031,6 +2109,146 @@ export const ArduinoStudio: React.FC<{
                         </div>
                       )}
 
+                      {comp.type === 'oled' && (
+                        <div className="w-full rounded bg-sky-950/90 border border-sky-700 p-1 shadow-inner">
+                          <div className="rounded bg-slate-950 border border-slate-800 px-1.5 py-1 font-mono text-[9px] leading-tight text-cyan-300">
+                            <div className="truncate font-bold">
+                              {manual?.active ? 'SSD1306 OLED OK' : board.lcdLines[0] || 'OLED 128×64 I2C'}
+                            </div>
+                            <div className="truncate text-sky-400/80">
+                              {manual?.active ? 'KODARENA LAB v2' : board.lcdLines[1] || 'SDA/SCL Hazır'}
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'joystick' && (
+                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                          <div className="w-9 h-9 rounded-full bg-slate-950 border-2 border-slate-600 flex items-center justify-center shadow-inner">
+                            <div
+                              className="w-5 h-5 rounded-full bg-slate-700 border border-slate-400 shadow transition-transform"
+                              style={{
+                                transform: `translateX(${Math.round(((potValMap[comp.id] ?? 512) - 512) / 90)}px)`,
+                              }}
+                            />
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1023}
+                            value={potValMap[comp.id] ?? 512}
+                            onChange={(e) =>
+                              setPotValMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
+                            }
+                            className="w-full h-1.5 accent-indigo-400 cursor-pointer"
+                          />
+                          <div className="text-[8.5px] font-mono text-indigo-300">
+                            X:{potValMap[comp.id] ?? 512}
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'soil' && (
+                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                          <div className="flex items-end gap-1">
+                            <span className="w-1.5 h-6 rounded-b bg-amber-300/80 border border-amber-500" />
+                            <span className="w-4 h-3 rounded-t bg-rose-700 border border-rose-500 text-[7px] text-white flex items-center justify-center">
+                              YL
+                            </span>
+                            <span className="w-1.5 h-6 rounded-b bg-amber-300/80 border border-amber-500" />
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1023}
+                            value={potValMap[comp.id] ?? 420}
+                            onChange={(e) =>
+                              setPotValMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
+                            }
+                            className="w-full h-1.5 accent-emerald-400 cursor-pointer"
+                          />
+                          <div className="text-[8.5px] font-mono text-emerald-300">
+                            Nem:{Math.round(((potValMap[comp.id] ?? 420) / 1023) * 100)}%
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'gas' && (
+                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                          <div
+                            className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-[8px] font-bold ${
+                              (potValMap[comp.id] ?? 180) > 600
+                                ? 'bg-rose-950 border-rose-400 text-rose-200 animate-pulse'
+                                : 'bg-slate-800 border-slate-500 text-slate-200'
+                            }`}
+                          >
+                            MQ2
+                          </div>
+                          <input
+                            type="range"
+                            min={0}
+                            max={1023}
+                            value={potValMap[comp.id] ?? 180}
+                            onChange={(e) =>
+                              setPotValMap((prev) => ({ ...prev, [comp.id]: Number(e.target.value) }))
+                            }
+                            className="w-full h-1.5 accent-rose-400 cursor-pointer"
+                          />
+                          <div className="text-[8.5px] font-mono text-amber-300">
+                            PPM:{potValMap[comp.id] ?? 180}
+                          </div>
+                        </div>
+                      )}
+
+                      {comp.type === 'stepper' && (() => {
+                        const sPin = getPinNumForCompPin(comp.id, 'SIG');
+                        const sSpinning = Boolean(
+                          manual?.active || (sPin !== null && (board.digitalPins[sPin] || (board.pwmPins[sPin] ?? 0) > 0))
+                        );
+                        return (
+                          <div className="flex flex-col items-center">
+                            <div
+                              className={`w-9 h-9 rounded-full bg-slate-800 border-2 border-slate-400 flex items-center justify-center ${
+                                sSpinning ? 'animate-spin' : ''
+                              }`}
+                            >
+                              <div className="w-6 h-1.5 rounded bg-amber-300" />
+                              <div className="w-2 h-2 rounded-full bg-slate-200 absolute" />
+                            </div>
+                            <span className="text-[8.5px] font-mono text-amber-300 mt-0.5">
+                              {sSpinning ? '28BYJ Aktif' : 'Beklemede'}
+                            </span>
+                          </div>
+                        );
+                      })()}
+
+                      {comp.type === 'neopixel' && (() => {
+                        const npPin = getPinNumForCompPin(comp.id, 'SIG');
+                        const npOn = Boolean(
+                          manual?.active || (npPin !== null && (board.digitalPins[npPin] || (board.pwmPins[npPin] ?? 0) > 0))
+                        );
+                        const npColors = ['#ef4444', '#f59e0b', '#10b981', '#38bdf8', '#a855f7'];
+                        return (
+                          <div className="flex flex-col items-center gap-1">
+                            <div className="flex items-center gap-1.5 px-2 py-1.5 rounded bg-slate-950 border border-slate-700">
+                              {npColors.map((col, idx) => (
+                                <span
+                                  key={idx}
+                                  className="w-3.5 h-3.5 rounded-sm border border-slate-600 transition-all"
+                                  style={{
+                                    backgroundColor: npOn ? col : '#1e293b',
+                                    boxShadow: npOn ? `0 0 8px ${col}` : 'none',
+                                  }}
+                                />
+                              ))}
+                            </div>
+                            <span className="text-[8.5px] font-mono text-fuchsia-300">
+                              {npOn ? 'WS2812 RGB' : 'Kapalı'}
+                            </span>
+                          </div>
+                        );
+                      })()}
+
                       {/* Manual Test / Trigger Button for Output Modules */}
                       {isOutputModule && (
                         <button
@@ -2193,8 +2411,8 @@ export const ArduinoStudio: React.FC<{
           </div>
         </div>
 
-        {/* RIGHT (5 cols): Arduino C++ Editor + Quick Snippets + Serial Monitor */}
-        <div className="xl:col-span-5 space-y-3">
+        {/* RIGHT (4 cols or 12 wide): Arduino C++ Editor + Quick Snippets + Serial Monitor */}
+        <div className={`${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-4'} space-y-3`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
               <Activity className="w-4 h-4 text-emerald-400" />

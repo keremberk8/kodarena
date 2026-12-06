@@ -821,6 +821,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 }) => {
   const activeLang: CodeLanguage = profile.preferredLanguage ?? 'python';
   const [showCertModal, setShowCertModal] = useState(false);
+  const [certInitialLang, setCertInitialLang] = useState<CodeLanguage>(activeLang);
 
   const coreLessonIds = useMemo(
     () =>
@@ -879,7 +880,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   }, []);
 
   // Runner navigation state
-  const [levelFilter, setLevelFilter] = useState<'all' | SkillLevel>(profile.skillLevel ?? 'all');
+  const [levelFilter, setLevelFilter] = useState<'all' | SkillLevel>('all');
   const [activeLessonItem, setActiveLessonItem] = useState<FlatLessonItem | null>(null);
   const [runnerPhase, setRunnerPhase] = useState<'intro' | 'active' | 'complete'>('intro');
   const [hasStartedPractice, setHasStartedPractice] = useState(false);
@@ -1513,6 +1514,21 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             </div>
 
             <div className="p-5 sm:p-7 space-y-6">
+              {unit.id === 'unit-9' && (
+                <div className="rounded-2xl border border-violet-500/40 bg-violet-950/30 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-xs sm:text-sm text-violet-100">
+                    <strong>🪟 Görsel Form Tasarımcısı:</strong> Araç Kutusundan forma nesne <strong>sürükle-bırak</strong> yapıp C# olay kodunu yazmaya hazır mısın?
+                  </div>
+                  <button
+                    type="button"
+                    onClick={beginOrResumePractice}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-xs font-extrabold text-white transition cursor-pointer shrink-0"
+                  >
+                    <AppWindow className="w-3.5 h-3.5" />
+                    <span>Etkileşimli Form Tasarımcısına Geç (Sürükle-Bırak)</span>
+                  </button>
+                </div>
+              )}
               {/* ============================================================ */}
               {/* TAB 1: INTERACTIVE LECTURE SLIDES                            */}
               {/* ============================================================ */}
@@ -2227,7 +2243,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               <CertificateModal
                 studentName={profile.name}
                 studentAvatar={profile.avatar}
-                initialLanguage={activeLang}
+                initialLanguage={certInitialLang}
                 statuses={certStatuses}
                 onClose={() => setShowCertModal(false)}
               />
@@ -3074,8 +3090,23 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             <button
               type="button"
               onClick={() => {
+                sound.click();
+                setLevelFilter('all');
+                window.setTimeout(() => {
+                  document.getElementById('unit-9')?.scrollIntoView({ behavior: 'smooth' });
+                }, 60);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-violet-600/20 hover:bg-violet-600/35 border border-violet-400/45 text-violet-200 transition cursor-pointer"
+            >
+              <AppWindow className="w-3.5 h-3.5 text-violet-300" />
+              <span>🪟 C# Görsel Formlar (Sürükle-Bırak)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
                 if (activeCertStatus.unlocked || anyCertUnlocked) {
                   sound.levelUp();
+                  setCertInitialLang(activeLang);
                   setShowCertModal(true);
                 } else {
                   sound.wrong();
@@ -3155,6 +3186,45 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               >
                 B{u.order}: {u.title.replace(/^Bölüm \d+:\s*/, '')} ({doneInUnit}/{u.lessons.length})
               </a>
+            );
+          })}
+        </div>
+
+        {/* 6-Language Graduation Certificate Progress Strip */}
+        <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-bold text-slate-400 mr-1">🎓 Dil Sertifikaları:</span>
+          {(['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript'] as CodeLanguage[]).map((lId) => {
+            const st = certStatuses[lId];
+            const meta = LANGUAGES[lId];
+            return (
+              <button
+                key={lId}
+                type="button"
+                onClick={() => {
+                  if (st.unlocked || anyCertUnlocked) {
+                    sound.click();
+                    setCertInitialLang(lId);
+                    setShowCertModal(true);
+                  } else {
+                    sound.wrong();
+                    const trackLabel = lId === 'csharp' ? 'Bölüm 8–9' : 'Bölüm 1–7';
+                    setLockedToast(
+                      `🎓 ${meta.name} Sertifikası için ${trackLabel} derslerini tamamla (${st.done}/${st.total}).`
+                    );
+                  }
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                  st.unlocked
+                    ? 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
+                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span>{meta.icon}</span>
+                <span>{meta.name}</span>
+                <span className="text-[10px] opacity-80">
+                  {st.unlocked ? '✓ Hazır' : `${st.done}/${st.total}`}
+                </span>
+              </button>
             );
           })}
         </div>
@@ -3405,7 +3475,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         <CertificateModal
           studentName={profile.name}
           studentAvatar={profile.avatar}
-          initialLanguage={activeLang}
+          initialLanguage={certInitialLang}
           statuses={certStatuses}
           onClose={() => setShowCertModal(false)}
         />

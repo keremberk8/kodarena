@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   Code2,
   Layers,
+  Maximize2,
+  Minimize2,
   MousePointer2,
   Play,
   Plus,
@@ -36,7 +38,13 @@ type ControlKind =
   | 'trackbar'
   | 'datetimepicker'
   | 'picturebox'
-  | 'panel';
+  | 'panel'
+  | 'maskedtextbox'
+  | 'linklabel'
+  | 'checkedlistbox'
+  | 'tabcontrol'
+  | 'datagridview'
+  | 'timer';
 
 interface FormControl {
   id: string;
@@ -109,6 +117,12 @@ const DEFAULT_EVENT_FOR_KIND: Record<ControlKind, string> = {
   picturebox: 'Click',
   progressbar: 'Click',
   panel: 'Click',
+  maskedtextbox: 'TextChanged',
+  linklabel: 'Click',
+  checkedlistbox: 'SelectedIndexChanged',
+  tabcontrol: 'SelectedIndexChanged',
+  datagridview: 'CellClick',
+  timer: 'Tick',
 };
 
 const AVAILABLE_EVENTS_FOR_KIND: Record<ControlKind, string[]> = {
@@ -126,6 +140,12 @@ const AVAILABLE_EVENTS_FOR_KIND: Record<ControlKind, string[]> = {
   picturebox: ['Click'],
   progressbar: ['Click'],
   panel: ['Click'],
+  maskedtextbox: ['TextChanged', 'Click'],
+  linklabel: ['Click'],
+  checkedlistbox: ['SelectedIndexChanged', 'Click'],
+  tabcontrol: ['SelectedIndexChanged'],
+  datagridview: ['CellClick'],
+  timer: ['Tick'],
 };
 
 const PROJECTS: WinFormsProject[] = [
@@ -138,8 +158,8 @@ const PROJECTS: WinFormsProject[] = [
     description:
       'Soldaki Araç Kutusundan bileşen ekle, forma sürükle, sağdan özelliklerini ayarla ve bir butona ÇİFT TIKLAYIP hemen Click olay kodunu yaz!',
     formTitle: 'Form1.cs',
-    formW: 640,
-    formH: 448,
+    formW: 820,
+    formH: 560,
     formBackColor: '#f1f5f9',
     controls: [],
     classesCode: `// Models.cs — Kendi C# Sınıflarını Buraya Yazabilirsin
@@ -487,6 +507,17 @@ const TOOLBOX_GROUPS: {
       { kind: 'progressbar', label: 'ProgressBar', icon: '📊', prefix: 'pb', w: 192, h: 24 },
       { kind: 'picturebox', label: 'PictureBox', icon: '🖼️', prefix: 'pic', w: 112, h: 96 },
       { kind: 'panel', label: 'GroupBox', icon: '⬜', prefix: 'grp', w: 240, h: 128 },
+      { kind: 'tabcontrol', label: 'TabControl', icon: '🗂️', prefix: 'tab', w: 260, h: 140 },
+      { kind: 'datagridview', label: 'DataGridView', icon: '📑', prefix: 'dgv', w: 280, h: 136 },
+      { kind: 'timer', label: 'Timer', icon: '⏱️', prefix: 'tmr', w: 112, h: 48 },
+    ],
+  },
+  {
+    group: 'Giriş & Bağlantı',
+    items: [
+      { kind: 'maskedtextbox', label: 'MaskedTextBox', icon: '🔐', prefix: 'mtb', w: 176, h: 32 },
+      { kind: 'linklabel', label: 'LinkLabel', icon: '🔗', prefix: 'lnk', w: 160, h: 24 },
+      { kind: 'checkedlistbox', label: 'CheckedListBox', icon: '☑️', prefix: 'clb', w: 210, h: 112 },
     ],
   },
 ];
@@ -506,8 +537,17 @@ function defaultHandlerStub(ctrlName: string, kind: ControlKind, eventName: stri
   if (kind === 'trackbar' || kind === 'numericupdown') {
     return `// ${ctrlName} değeri değiştiğinde:\nConsole.WriteLine("${ctrlName} yeni değer: " + ${ctrlName}.Value);`;
   }
-  if (kind === 'listbox' || kind === 'combobox') {
+  if (kind === 'listbox' || kind === 'combobox' || kind === 'checkedlistbox') {
     return `// ${ctrlName} seçimi değiştiğinde:\nConsole.WriteLine("Seçilen: " + ${ctrlName}.Text);`;
+  }
+  if (kind === 'timer') {
+    return `// Her Timer tikinde çalışır:\nConsole.WriteLine("${ctrlName} tik!");`;
+  }
+  if (kind === 'datagridview') {
+    return `// Hücreye tıklandığında:\nConsole.WriteLine("${ctrlName} satır seçildi!");`;
+  }
+  if (kind === 'linklabel') {
+    return `// Bağlantıya tıklandığında:\nMessageBox.Show("Bağlantı açılıyor: " + ${ctrlName}.Text, "Link");`;
   }
   return `// ${ctrlName}_${eventName} olayı:\nConsole.WriteLine("${ctrlName} güncellendi: " + ${ctrlName}.Text);`;
 }
@@ -536,6 +576,7 @@ export const WinFormsStudio: React.FC<{
 
   // Visual Studio workspace mode tabs: design | run | code | classes
   const [workspaceTab, setWorkspaceTab] = useState<'design' | 'run' | 'code' | 'classes'>('design');
+  const [wideDesigner, setWideDesigner] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'events'>('props');
   const [logs, setLogs] = useState<string[]>([]);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
@@ -647,7 +688,7 @@ export const WinFormsStudio: React.FC<{
       kind: tool.kind,
       name,
       text:
-        tool.kind === 'textbox' || tool.kind === 'richtextbox'
+        tool.kind === 'textbox' || tool.kind === 'richtextbox' || tool.kind === 'maskedtextbox'
           ? ''
           : tool.kind === 'button'
           ? `Button ${n}`
@@ -657,13 +698,19 @@ export const WinFormsStudio: React.FC<{
           ? '🚀'
           : tool.kind === 'numericupdown'
           ? '1'
+          : tool.kind === 'linklabel'
+          ? 'Kulüp Sitesine Git'
+          : tool.kind === 'tabcontrol'
+          ? 'Sekme 1 | Sekme 2'
+          : tool.kind === 'timer'
+          ? '1000 ms'
           : tool.label,
       x: snap(24 + (controls.length % 5) * 24),
       y: snap(24 + (controls.length % 6) * 32),
       w: tool.w,
       h: tool.h,
       items:
-        tool.kind === 'listbox' || tool.kind === 'combobox'
+        tool.kind === 'listbox' || tool.kind === 'combobox' || tool.kind === 'checkedlistbox'
           ? ['Öğe 1', 'Öğe 2', 'Öğe 3']
           : undefined,
       selectedIndex: tool.kind === 'combobox' ? 0 : -1,
@@ -995,7 +1042,7 @@ export const WinFormsStudio: React.FC<{
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-indigo-400" />
-                Araç Kutusu (14)
+                Araç Kutusu (20)
               </h2>
             </div>
 
@@ -1051,8 +1098,8 @@ export const WinFormsStudio: React.FC<{
           </div>
         </div>
 
-        {/* CENTER COLUMN (6 cols): Visual Studio Tabbed Designer / Runner / Form1.cs / Models.cs */}
-        <div className="xl:col-span-6 space-y-3">
+        {/* CENTER COLUMN (7 cols or 12 wide): Visual Studio Tabbed Designer / Runner / Form1.cs / Models.cs */}
+        <div className={`${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-7'} space-y-3`}>
           {/* VS Document Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1121,9 +1168,33 @@ export const WinFormsStudio: React.FC<{
               </button>
             </div>
 
-            <span className="text-[11px] font-mono text-slate-400">
-              {formW}×{formH}
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-[11px] font-mono text-slate-400">
+                {formW}×{formH}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setWideDesigner((v) => !v);
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                  wideDesigner
+                    ? 'bg-indigo-500/25 border-indigo-400 text-indigo-200'
+                    : 'bg-slate-900 hover:bg-slate-800 border-slate-700 text-slate-300'
+                }`}
+              >
+                {wideDesigner ? (
+                  <>
+                    <Minimize2 className="w-3 h-3" /> Normal
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 className="w-3 h-3" /> Geniş Tasarım
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {/* TAB 1 & 2: DESIGNER OR LIVE FORM SURFACE */}
@@ -1581,6 +1652,90 @@ export const WinFormsStudio: React.FC<{
                           </div>
                         )}
 
+                        {ctl.kind === 'maskedtextbox' && (
+                          <input
+                            type="text"
+                            readOnly={workspaceTab === 'design'}
+                            value={ctl.text}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setControls((prev) =>
+                                prev.map((c) => (c.id === ctl.id ? { ...c, text: val } : c))
+                              );
+                            }}
+                            placeholder="(___) ___-____"
+                            className="w-full h-full px-2.5 rounded border border-indigo-300 bg-white text-slate-900 text-xs font-mono tracking-wider"
+                          />
+                        )}
+
+                        {ctl.kind === 'linklabel' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (workspaceTab === 'run') executeControlEvent(ctl, 'Click');
+                            }}
+                            className="w-full h-full flex items-center text-xs font-semibold text-indigo-600 underline hover:text-indigo-800 truncate cursor-pointer"
+                          >
+                            {ctl.text || 'LinkLabel'}
+                          </button>
+                        )}
+
+                        {ctl.kind === 'checkedlistbox' && (
+                          <div className="w-full h-full rounded border border-slate-300 bg-white text-slate-900 text-xs overflow-y-auto p-1.5 space-y-1">
+                            {(ctl.items && ctl.items.length > 0 ? ctl.items : ['Madde 1', 'Madde 2']).map(
+                              (item, i) => (
+                                <label key={i} className="flex items-center gap-1.5 text-[11px] truncate">
+                                  <input type="checkbox" disabled={workspaceTab === 'design'} className="accent-indigo-600" />
+                                  <span className="truncate">{item}</span>
+                                </label>
+                              )
+                            )}
+                          </div>
+                        )}
+
+                        {ctl.kind === 'tabcontrol' && (
+                          <div className="w-full h-full rounded border border-slate-300 bg-white flex flex-col overflow-hidden">
+                            <div className="flex bg-slate-100 border-b border-slate-300 text-[11px] font-semibold">
+                              <span className="px-3 py-1 bg-white border-r border-slate-300 text-indigo-700">
+                                Sekme 1
+                              </span>
+                              <span className="px-3 py-1 text-slate-500 border-r border-slate-200">
+                                Sekme 2
+                              </span>
+                            </div>
+                            <div className="flex-1 p-2 text-[11px] text-slate-500 flex items-center justify-center">
+                              {ctl.text || 'TabPage İçeriği'}
+                            </div>
+                          </div>
+                        )}
+
+                        {ctl.kind === 'datagridview' && (
+                          <div className="w-full h-full rounded border border-slate-400 bg-white text-slate-900 overflow-hidden flex flex-col text-[10px]">
+                            <div className="grid grid-cols-3 bg-slate-200 border-b border-slate-300 font-bold">
+                              <span className="px-1.5 py-1 border-r border-slate-300">ID</span>
+                              <span className="px-1.5 py-1 border-r border-slate-300">Ad</span>
+                              <span className="px-1.5 py-1">Puan</span>
+                            </div>
+                            <div className="grid grid-cols-3 border-b border-slate-200">
+                              <span className="px-1.5 py-1 border-r border-slate-200">1</span>
+                              <span className="px-1.5 py-1 border-r border-slate-200">Ada</span>
+                              <span className="px-1.5 py-1">95</span>
+                            </div>
+                            <div className="grid grid-cols-3">
+                              <span className="px-1.5 py-1 border-r border-slate-200">2</span>
+                              <span className="px-1.5 py-1 border-r border-slate-200">Kerem</span>
+                              <span className="px-1.5 py-1">100</span>
+                            </div>
+                          </div>
+                        )}
+
+                        {ctl.kind === 'timer' && (
+                          <div className="w-full h-full rounded-lg border border-amber-400 bg-amber-50 text-amber-900 px-2 flex items-center justify-center gap-1.5 text-[11px] font-mono font-bold shadow-sm">
+                            <span>⏱️</span>
+                            <span className="truncate">{ctl.text || '1000 ms'}</span>
+                          </div>
+                        )}
+
                         {workspaceTab === 'design' && isSel && (
                           <div
                             onMouseDown={(e) => startDrag(e, 'resize')}
@@ -1739,8 +1894,8 @@ export const WinFormsStudio: React.FC<{
           )}
         </div>
 
-        {/* RIGHT COLUMN (4 cols): Visual Studio Properties & Events Inspector */}
-        <div className="xl:col-span-4 space-y-3">
+        {/* RIGHT COLUMN (3 cols or 12 wide): Visual Studio Properties & Events Inspector */}
+        <div className={`${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-3'} space-y-3`}>
           <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
             {/* Inspector Header + Tabs */}
             <div className="px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">

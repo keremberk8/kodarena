@@ -15,7 +15,13 @@ export type ArduinoComponentType =
   | 'lcd'
   | 'sevenseg'
   | 'relay'
-  | 'motor';
+  | 'motor'
+  | 'oled'
+  | 'joystick'
+  | 'soil'
+  | 'gas'
+  | 'stepper'
+  | 'neopixel';
 
 export interface ArduinoWire {
   id: string;

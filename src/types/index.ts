@@ -244,7 +244,16 @@ export interface RankInfo {
 // Academy types
 export type ExerciseType = 'predict' | 'fill' | 'parsons' | 'debug' | 'code' | 'winforms';
 
-export type WinFormsControlKind = 'Button' | 'TextBox' | 'Label' | 'ListBox' | 'CheckBox';
+export type WinFormsControlKind =
+  | 'Button'
+  | 'TextBox'
+  | 'Label'
+  | 'ListBox'
+  | 'CheckBox'
+  | 'ComboBox'
+  | 'ProgressBar'
+  | 'RadioButton'
+  | 'NumericUpDown';
 
 export interface WinFormsRequirement {
   type: WinFormsControlKind;

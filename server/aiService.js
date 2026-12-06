@@ -146,7 +146,7 @@ function buildSystemPrompt(context = {}) {
       : mode === 'advisor'
       ? 'Görev: Öğrencinin seçtiği programlama dili, seviyesi ve (varsa) ilgi konusuna göre pratik yapabileceği kaliteli bir ödev/proje planı öner. SADECE geçerli bir JSON nesnesi döndür: {"title":"Proje/Ödev Başlığı","logicOverview":"En başta bu projenin neyi çözdüğünü, olayın temel mantığını ve veri/devre akışının nasıl işlediğini 4-6 sade Türkçe cümleyle anlat.","summary":"2 cümlelik kısa özet","concepts":["kavram1","kavram2","kavram3"],"steps":["Adım 1...","Adım 2...","Adım 3...","Adım 4..."],"hardwarePins":"Arduino ise pin bağlantıları, değilse boş string","starterCode":"temiz başlangıç iskeleti","bonus":"ekstra meydan okuma"}.'
       : mode === 'github'
-      ? 'Görev: Verilen GitHub deposunu veya kod dosyasını YÜZEYSEL GEÇMEDEN derinlemesine ve kapsamlı analiz et! Özellikle 200-1000+ satırlık büyük dosyalarda kısa 3-5 satırlık özet yazmak YASAKTIR. Mutlaka şu başlıklarla detaylı Türkçe inceleme sun:\n1) 🎯 Genel Amaç & Mimari\n2) 🧩 Bölüm Bölüm / Fonksiyon Fonksiyon Detaylı Çözümleme (önemli sınıfları, fonksiyonları, state/veri yapılarını ve satır gruplarını tek tek açıkla)\n3) 🔄 Adım Adım Çalışma & Veri Akışı\n4) ⚠️ Kritik Noktalar, Hata/Güvenlik Riskleri\n5) 🚀 Somut Geliştirme Önerileri.'
+      ? 'Görev: Verilen GitHub deposunu veya kod dosyasını YÜZEYSEL GEÇMEDEN derinlemesine ve kapsamlı analiz et! Özellikle 200-1000+ satırlık büyük dosyalarda kısa 3-5 satırlık özet yazmak YASAKTIR.\nÖNEMLİ DOĞRULUK KURALI: Yalnızca verilen dosya ağacı, README ve kod içinde GERÇEKTEN bulunan dosya yollarını, dilleri, kütüphaneleri ve veritabanlarını yaz. Kodda olmayan PHP, Ruby, React Router, Redux, MongoDB gibi uydurma teknolojiler ekleme! Tüm başlıkları özlü ama eksiksiz tamamla, cümleyi yarıda bırakma.\nMutlaka şu başlıklarla Türkçe inceleme sun:\n1) 🎯 Genel Amaç & Mimari\n2) 🧩 Bölüm Bölüm / Fonksiyon Fonksiyon Detaylı Çözümleme\n3) 🔄 Adım Adım Çalışma & Veri Akışı\n4) ⚠️ Kritik Noktalar, Hata/Güvenlik Riskleri\n5) 🚀 Somut Geliştirme Önerileri.'
       : mode === 'grade'
       ? 'Görev: Öğrencinin kulüp ödevi / haftalık görev için teslim ettiği kodu incele ve adil biçimde notlandır. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"score": 0 ile 100 arası tam sayı, "passed": score >= 60 ise true değilse false, "feedback": "2-4 cümlelik yapıcı Türkçe değerlendirme, güçlü yönler ve varsa geliştirme önerisi"}.'
       : 'Görev: Hem samimi sohbete katıl ("naber", "selam" gibi) hem de kodlama sorularını net cevapla.';
@@ -194,7 +194,7 @@ function sanitizeMessages(rawMessages, maxContentLen = 2500) {
 
 async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTokens, isOpenRouter) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 38000);
+  const timeout = setTimeout(() => controller.abort(), 55000);
   try {
     const headers = {
       Authorization: `Bearer ${apiKey}`,
@@ -235,7 +235,12 @@ async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTok
     if (!rawContent.trim()) {
       return { ok: false, status: 502, error: 'Model boş yanıt döndürdü.' };
     }
-    return { ok: true, reply: rawContent.trim(), usedModel: data?.model || model };
+    return {
+      ok: true,
+      reply: rawContent.trim(),
+      usedModel: data?.model || model,
+      finishReason: data?.choices?.[0]?.finish_reason || null,
+    };
   } catch {
     return { ok: false, status: 504, error: 'AI bağlantı zaman aşımı veya ağ hatası.' };
   } finally {
@@ -394,7 +399,7 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
   const context = body?.context && typeof body.context === 'object' ? body.context : {};
   const mode = context.mode || 'chat';
   const maxContentLen = mode === 'github' ? 14000 : 2500;
-  const maxTokens = mode === 'github' ? 2400 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
+  const maxTokens = mode === 'github' ? 4096 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
 
   const userMessages = sanitizeMessages(body?.messages, maxContentLen);
   if (userMessages.length === 0) {
@@ -474,6 +479,49 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
       );
       if (result.ok) break;
       if (result.status === 401) break;
+    }
+  }
+
+  if (mode === 'github' && result.ok && result.finishReason === 'length' && result.reply) {
+    const contMessages = [
+      ...apiMessages,
+      { role: 'assistant', content: result.reply },
+      {
+        role: 'user',
+        content: 'Kaldığın yerden yarım kalan cümleyi ve eksik başlıkları tekrar etmeden eksiksiz tamamla.',
+      },
+    ];
+    let contRes = null;
+    if (!hasUserKey) {
+      contRes = await callOpenAICompatible(
+        'https://openrouter.ai/api/v1/chat/completions',
+        getApiKey(),
+        result.usedModel || getConfiguredModel(),
+        contMessages,
+        2400,
+        true
+      );
+    } else if (userProvider === 'openai') {
+      contRes = await callOpenAICompatible(
+        'https://api.openai.com/v1/chat/completions',
+        userKey,
+        result.usedModel || 'gpt-4o-mini',
+        contMessages,
+        2400,
+        false
+      );
+    } else if (userProvider !== 'claude' && userProvider !== 'gemini') {
+      contRes = await callOpenAICompatible(
+        'https://openrouter.ai/api/v1/chat/completions',
+        userKey,
+        result.usedModel || 'openrouter/free',
+        contMessages,
+        2400,
+        true
+      );
+    }
+    if (contRes && contRes.ok && contRes.reply) {
+      result.reply = `${result.reply}\n${contRes.reply}`;
     }
   }
 
