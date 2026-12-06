@@ -16,6 +16,7 @@ import { emitMascotEvent } from '../../engine/mentorBrain';
 import { ALL_CODE_LANGUAGES, getLevelRangeForIndex, resolveLangCode } from '../../utils/langHelpers';
 import { sound } from '../../utils/sound';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
+import { sendDirectMessage } from '../../utils/authClient';
 import {
   Swords,
   Flame,
@@ -1221,10 +1222,13 @@ export const MultiplayerArena: React.FC<{
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
   initialRoomCode?: string | null;
-}> = ({ profile, onUpdateProfile, initialRoomCode }) => {
+  duelTarget?: string | null;
+  onClearDuelTarget?: () => void;
+}> = ({ profile, onUpdateProfile, initialRoomCode, duelTarget, onClearDuelTarget }) => {
   // Connection & server info
   const socketRef = useRef<Socket | null>(null);
   const autoJoinDoneRef = useRef<boolean>(false);
+  const autoDuelDoneRef = useRef<string | null>(null);
   const preferredLangRef = useRef<CodeLanguage>(profile.preferredLanguage || 'python');
   const [connected, setConnected] = useState(false);
   const [mySocketId, setMySocketId] = useState<string>('');
@@ -1232,6 +1236,8 @@ export const MultiplayerArena: React.FC<{
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
+  const [activeDuelTarget, setActiveDuelTarget] = useState<string | null>(duelTarget || null);
+  const [duelDmSent, setDuelDmSent] = useState(false);
 
   // Kod Hoca Arena Spikeri quote ticker
   const [spikerSeed, setSpikerSeed] = useState(0);
@@ -1697,6 +1703,34 @@ export const MultiplayerArena: React.FC<{
       socketRef.current = null;
     };
   }, [addToast, clearOfflineTimers, fetchServerInfo]);
+
+  // Auto-create a 1v1 Clash duel room when navigated from Leaderboard
+  useEffect(() => {
+    if (!duelTarget) return;
+    setActiveDuelTarget(duelTarget);
+    setDuelDmSent(false);
+    const sock = socketRef.current;
+    if (!sock || !connected || room || autoDuelDoneRef.current === duelTarget) return;
+    autoDuelDoneRef.current = duelTarget;
+    sock.emit(
+      'create_room',
+      {
+        name: profile.name,
+        avatar: profile.avatar,
+        mode: 'clash',
+        clashSubMode: 'fastest',
+        difficulty: profile.skillLevel ?? 'baslangic',
+      },
+      (res: { ok: boolean; room?: RoomSnapshot; error?: string }) => {
+        if (res?.ok && res.room) {
+          setRoom(res.room);
+          sound.correct();
+        } else if (res?.error) {
+          setHubError(res.error);
+        }
+      }
+    );
+  }, [duelTarget, connected, room, profile.name, profile.avatar, profile.skillLevel]);
 
   // Auto-scroll lobby chat
   useEffect(() => {
@@ -4788,6 +4822,74 @@ export const MultiplayerArena: React.FC<{
 
         {/* Kod Hoca Arena Spikeri Banner */}
         {renderKodHocaSpiker('lobby', room.mode)}
+
+        {/* 1v1 Quick Duel Invite Card */}
+        {activeDuelTarget && (
+          <div className="rounded-2xl border border-rose-500/40 bg-gradient-to-r from-rose-950/60 via-[#131C2E] to-amber-950/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+            <div className="space-y-1">
+              <div className="text-xs font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
+                <Swords className="w-4 h-4" />
+                <span>⚔️ @{activeDuelTarget} için 1v1 Düello Odası Hazır!</span>
+              </div>
+              <p className="text-xs text-slate-300">
+                Linki kopyalayıp arkadaşına at veya doğrudan özel mesaj (DM) ile davet yolla.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopyText(`${window.location.origin}/?room=${room.code}`, 'invite')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-200 cursor-pointer"
+              >
+                {copiedInviteLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    Link Kopyalandı
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-3.5 h-3.5" />
+                    Linki Kopyala
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={duelDmSent}
+                onClick={async () => {
+                  sound.click();
+                  const r = await sendDirectMessage({
+                    from: profile.name,
+                    fromAvatar: profile.avatar,
+                    to: activeDuelTarget,
+                    message: `⚔️ Seni 1v1 Kod Düellosuna davet ediyorum! Oda Kodu: ${room.code} — Hemen katıl: ${window.location.origin}/?room=${room.code}`,
+                  });
+                  if (r.ok) {
+                    sound.correct();
+                    setDuelDmSent(true);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-60 border border-emerald-400/40 text-xs font-bold text-emerald-200 cursor-pointer"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>{duelDmSent ? 'DM Daveti Gönderildi ✓' : 'DM ile Davet At'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveDuelTarget(null);
+                  autoDuelDoneRef.current = null;
+                  onClearDuelTarget?.();
+                }}
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 cursor-pointer"
+              >
+                İptal
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Room Header Banner */}
         <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 shadow-md">

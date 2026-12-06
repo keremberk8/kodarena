@@ -141,6 +141,51 @@ export interface ClubChatMessage {
   createdAt: string;
 }
 
+export interface DirectMessage {
+  id: string;
+  from: string;
+  fromAvatar: string;
+  to: string;
+  message: string;
+  language?: string;
+  code?: string;
+  createdAt: string;
+}
+
+export interface ClubMemberSummary {
+  username: string;
+  avatar: string;
+  role: UserRole;
+  totalScore: number;
+}
+
+export interface DailyPuzzleSolver {
+  username: string;
+  avatar: string;
+  rank: number;
+  awardedPoints: number;
+  elapsedSec: number;
+}
+
+export interface DailyPuzzleResponse {
+  ok: boolean;
+  dateKey: string;
+  puzzle: {
+    id: string;
+    language: string;
+    title: string;
+    code: string;
+    question: string;
+    options: string[];
+    correctIndex?: number;
+    explanation?: string;
+  };
+  solvedByUser: boolean;
+  mySolve: DailyPuzzleSolver | null;
+  totalSolvers: number;
+  firstSolvers: DailyPuzzleSolver[];
+}
+
 const SESSION_KEY = 'kodarena_auth_session_v1';
 
 export function loadAuthSession(): AuthSession | null {
@@ -793,5 +838,89 @@ export async function adminDeleteClubChat(id: string): Promise<{ ok: boolean }> 
     return { ok: resp.ok };
   } catch {
     return { ok: false };
+  }
+}
+
+export async function fetchDailyPuzzle(username?: string | null): Promise<DailyPuzzleResponse | null> {
+  try {
+    const q = username ? `?username=${encodeURIComponent(username)}` : '';
+    const resp = await fetch(`/api/daily-puzzle${q}`);
+    const data = await resp.json();
+    return resp.ok && data?.ok ? (data as DailyPuzzleResponse) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function submitDailyPuzzle(payload: {
+  username?: string | null;
+  answerIndex: number;
+  elapsedSec: number;
+}): Promise<{
+  ok: boolean;
+  correct?: boolean;
+  rank?: number;
+  awardedPoints?: number;
+  explanation?: string;
+  correctIndex?: number;
+  totalSolvers?: number;
+  firstSolvers?: DailyPuzzleSolver[];
+  error?: string;
+}> {
+  try {
+    const resp = await fetch('/api/daily-puzzle/submit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Gönderilemedi.' };
+    return data;
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function fetchClubMembers(): Promise<ClubMemberSummary[]> {
+  try {
+    const resp = await fetch('/api/club/members');
+    const data = await resp.json();
+    return resp.ok && data?.ok && Array.isArray(data.members) ? data.members : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchDirectMessages(me: string, peer?: string): Promise<DirectMessage[]> {
+  try {
+    const q = new URLSearchParams({ me });
+    if (peer) q.set('with', peer);
+    const resp = await fetch(`/api/club/dm?${q.toString()}`);
+    const data = await resp.json();
+    return resp.ok && data?.ok && Array.isArray(data.messages) ? data.messages : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function sendDirectMessage(payload: {
+  from: string;
+  fromAvatar: string;
+  to: string;
+  message: string;
+  language?: string;
+  code?: string;
+}): Promise<{ ok: boolean; message?: DirectMessage; error?: string }> {
+  try {
+    const resp = await fetch('/api/club/dm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json();
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Mesaj gönderilemedi.' };
+    return { ok: true, message: data.message as DirectMessage };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }
 }

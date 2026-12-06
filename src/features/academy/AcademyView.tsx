@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AcademyUnit,
+  AppRoute,
   CodeLanguage,
   CodeTestCase,
   ExecutionResult,
@@ -17,12 +18,14 @@ import { ACADEMY_UNITS } from './curriculum';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { MiniWinFormsExercise } from './MiniWinFormsExercise';
 import { AnimatedMascot } from '../../components/AnimatedMascot';
+import { CertificateModal } from '../../components/CertificateModal';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
 import { sound } from '../../utils/sound';
 import {
   AlertTriangle,
+  AppWindow,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -59,6 +62,7 @@ import {
 interface AcademyViewProps {
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
+  onNavigate?: (route: AppRoute) => void;
   onBack?: () => void;
 }
 
@@ -809,8 +813,29 @@ const ZIGZAG_OFFSETS = [
   '-translate-x-8 sm:-translate-x-16',
 ];
 
-export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfile, onBack }) => {
+export const AcademyView: React.FC<AcademyViewProps> = ({
+  profile,
+  onUpdateProfile,
+  onNavigate,
+  onBack,
+}) => {
   const activeLang: CodeLanguage = profile.preferredLanguage ?? 'python';
+  const [showCertModal, setShowCertModal] = useState(false);
+
+  const csharpLessonIds = useMemo(
+    () =>
+      ACADEMY_UNITS.filter((u) => u.id === 'unit-8' || u.id === 'unit-9').flatMap((u) =>
+        u.lessons.map((l) => l.id)
+      ),
+    []
+  );
+  const csharpDoneCount = useMemo(
+    () => csharpLessonIds.filter((id) => profile.completedLessons.includes(id)).length,
+    [csharpLessonIds, profile.completedLessons]
+  );
+  const certUnlocked =
+    profile.unlockAllMode ||
+    (csharpLessonIds.length > 0 && csharpDoneCount >= csharpLessonIds.length);
 
   // Flatten units -> lessons once
   const allLessons = useMemo<FlatLessonItem[]>(() => {
@@ -2132,6 +2157,32 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
               >
                 Akademi Haritasına Dön
               </button>
+              {unit.id === 'unit-9' && onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    onNavigate('winforms');
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm text-indigo-100 bg-indigo-600/80 hover:bg-indigo-500 border border-indigo-400/50 transition cursor-pointer"
+                >
+                  <AppWindow className="w-4 h-4" />
+                  <span>Tam C# Form Stüdyosunda Projeyi Aç →</span>
+                </button>
+              )}
+              {certUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.levelUp();
+                    setShowCertModal(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 transition cursor-pointer"
+                >
+                  <Award className="w-4 h-4" />
+                  <span>🎓 C# Mezuniyet Sertifikası</span>
+                </button>
+              )}
               {nextAfterCurrent && (
                 <button
                   type="button"
@@ -2143,6 +2194,15 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                 </button>
               )}
             </div>
+            {showCertModal && (
+              <CertificateModal
+                studentName={profile.name}
+                studentAvatar={profile.avatar}
+                csharpLessonsDone={csharpDoneCount}
+                csharpLessonsTotal={csharpLessonIds.length}
+                onClose={() => setShowCertModal(false)}
+              />
+            )}
           </div>
         </div>
       );
@@ -2738,12 +2798,29 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
           {/* EXERCISE TYPE 6: INTERACTIVE C# WINFORMS DESIGNER              */}
           {/* ============================================================== */}
           {currentExercise.type === 'winforms' && currentExercise.winformsTask && (
-            <MiniWinFormsExercise
-              task={currentExercise.winformsTask}
-              solved={feedback?.status === 'correct'}
-              onPass={() => registerCorrect(currentExercise)}
-              onFail={(reason) => registerWrong(reason)}
-            />
+            <div className="space-y-2.5">
+              <MiniWinFormsExercise
+                task={currentExercise.winformsTask}
+                solved={feedback?.status === 'correct'}
+                onPass={() => registerCorrect(currentExercise)}
+                onFail={(reason) => registerWrong(reason)}
+              />
+              {onNavigate && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      onNavigate('winforms');
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-xs font-bold text-indigo-200 cursor-pointer"
+                  >
+                    <AppWindow className="w-3.5 h-3.5" />
+                    <span>Tam C# Form Stüdyosunda Projeyi Aç →</span>
+                  </button>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Action Row when no correct feedback yet */}
@@ -2965,6 +3042,32 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                 <span>{completedCount === 0 ? 'İlk Derse Başla' : 'Kaldığın Yerden Devam Et'}</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => {
+                if (certUnlocked) {
+                  sound.levelUp();
+                  setShowCertModal(true);
+                } else {
+                  sound.wrong();
+                  setLockedToast(
+                    `🎓 C# Mezuniyet Sertifikası için Bölüm 8 ve 9'u tamamla (${csharpDoneCount}/${csharpLessonIds.length} ders tamamlandı).`
+                  );
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                certUnlocked
+                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110'
+                  : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/40'
+              }`}
+            >
+              <Award className={`w-3.5 h-3.5 ${certUnlocked ? 'text-slate-950' : 'text-amber-400'}`} />
+              <span>
+                {certUnlocked
+                  ? '🎓 C# Mezuniyet Sertifikası'
+                  : `🎓 C# Sertifika (${csharpDoneCount}/${csharpLessonIds.length})`}
+              </span>
+            </button>
             <button
               type="button"
               onClick={() =>
@@ -3242,12 +3345,35 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
                       </>
                     )}
                   </div>
+                  {unit.id === 'unit-9' && onNavigate && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        onNavigate('winforms');
+                      }}
+                      className="mt-3 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-400/40 text-xs font-bold text-indigo-200 transition cursor-pointer"
+                    >
+                      <AppWindow className="w-4 h-4 text-indigo-300" />
+                      <span>Tam C# Form Stüdyosunda Projeyi Aç →</span>
+                    </button>
+                  )}
                 </div>
               </div>
             </section>
           );
         })}
       </div>
+
+      {showCertModal && (
+        <CertificateModal
+          studentName={profile.name}
+          studentAvatar={profile.avatar}
+          csharpLessonsDone={csharpDoneCount}
+          csharpLessonsTotal={csharpLessonIds.length}
+          onClose={() => setShowCertModal(false)}
+        />
+      )}
     </div>
   );
 };

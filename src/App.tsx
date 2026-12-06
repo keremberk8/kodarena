@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
 import { AppSettings, applyAppSettingsToDom, loadAppSettings } from './utils/appSettings';
@@ -20,25 +20,64 @@ import { PageHeaderBar } from './components/PageHeaderBar';
 import { AiSettingsModal } from './components/AiSettingsModal';
 import { AuthScreen } from './components/AuthScreen';
 import { InviteModal } from './components/InviteModal';
-import { AcademyView } from './features/academy/AcademyView';
-import { PracticeView } from './features/practice/PracticeView';
-import { GamesHub } from './features/games/GamesHub';
-import { BombDefusalGame } from './features/games/BombDefusalGame';
-import { RoboMazeGame } from './features/games/RoboMazeGame';
-import { LogicCircuitsGame } from './features/games/LogicCircuitsGame';
-import { BugHunterGame } from './features/games/BugHunterGame';
-import { DataFactoryGame } from './features/games/DataFactoryGame';
-import { TowerDefenseGame } from './features/games/TowerDefenseGame';
-import { MultiplayerArena } from './features/multiplayer/MultiplayerArena';
-import { SandboxView } from './features/sandbox/SandboxView';
-import { WinFormsStudio } from './features/winforms/WinFormsStudio';
-import { ArduinoStudio } from './features/arduino/ArduinoStudio';
-import { GitHubStudioView } from './features/github/GitHubStudioView';
-import { ProjectAdvisorView } from './features/advisor/ProjectAdvisorView';
-import { LeaderboardView } from './features/leaderboard/LeaderboardView';
-import { AdminPanelView } from './features/admin/AdminPanelView';
-import { SettingsView } from './features/settings/SettingsView';
-import { CommunityView } from './features/community/CommunityView';
+
+const AcademyView = lazy(() =>
+  import('./features/academy/AcademyView').then((m) => ({ default: m.AcademyView }))
+);
+const PracticeView = lazy(() =>
+  import('./features/practice/PracticeView').then((m) => ({ default: m.PracticeView }))
+);
+const GamesHub = lazy(() =>
+  import('./features/games/GamesHub').then((m) => ({ default: m.GamesHub }))
+);
+const BombDefusalGame = lazy(() =>
+  import('./features/games/BombDefusalGame').then((m) => ({ default: m.BombDefusalGame }))
+);
+const RoboMazeGame = lazy(() =>
+  import('./features/games/RoboMazeGame').then((m) => ({ default: m.RoboMazeGame }))
+);
+const LogicCircuitsGame = lazy(() =>
+  import('./features/games/LogicCircuitsGame').then((m) => ({ default: m.LogicCircuitsGame }))
+);
+const BugHunterGame = lazy(() =>
+  import('./features/games/BugHunterGame').then((m) => ({ default: m.BugHunterGame }))
+);
+const DataFactoryGame = lazy(() =>
+  import('./features/games/DataFactoryGame').then((m) => ({ default: m.DataFactoryGame }))
+);
+const TowerDefenseGame = lazy(() =>
+  import('./features/games/TowerDefenseGame').then((m) => ({ default: m.TowerDefenseGame }))
+);
+const MultiplayerArena = lazy(() =>
+  import('./features/multiplayer/MultiplayerArena').then((m) => ({ default: m.MultiplayerArena }))
+);
+const SandboxView = lazy(() =>
+  import('./features/sandbox/SandboxView').then((m) => ({ default: m.SandboxView }))
+);
+const WinFormsStudio = lazy(() =>
+  import('./features/winforms/WinFormsStudio').then((m) => ({ default: m.WinFormsStudio }))
+);
+const ArduinoStudio = lazy(() =>
+  import('./features/arduino/ArduinoStudio').then((m) => ({ default: m.ArduinoStudio }))
+);
+const GitHubStudioView = lazy(() =>
+  import('./features/github/GitHubStudioView').then((m) => ({ default: m.GitHubStudioView }))
+);
+const ProjectAdvisorView = lazy(() =>
+  import('./features/advisor/ProjectAdvisorView').then((m) => ({ default: m.ProjectAdvisorView }))
+);
+const LeaderboardView = lazy(() =>
+  import('./features/leaderboard/LeaderboardView').then((m) => ({ default: m.LeaderboardView }))
+);
+const AdminPanelView = lazy(() =>
+  import('./features/admin/AdminPanelView').then((m) => ({ default: m.AdminPanelView }))
+);
+const SettingsView = lazy(() =>
+  import('./features/settings/SettingsView').then((m) => ({ default: m.SettingsView }))
+);
+const CommunityView = lazy(() =>
+  import('./features/community/CommunityView').then((m) => ({ default: m.CommunityView }))
+);
 
 export function App() {
   const urlRoomCode = useMemo(() => {
@@ -54,6 +93,8 @@ export function App() {
   const [, setRouteHistory] = useState<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
+  const [duelTarget, setDuelTarget] = useState<string | null>(null);
+  const [dmTarget, setDmTarget] = useState<string | null>(null);
 
   const invitedBy = useMemo(() => {
     try {
@@ -295,26 +336,35 @@ export function App() {
       />
 
       <main className="flex-1">
-        {route === 'home' && (
-          <HomeHub
-            profile={profile}
-            onNavigate={handleNavigate}
-            onUpdateProfile={handleUpdateProfile}
-            onOpenAiSettings={() => setShowAiSettings(true)}
-            onOpenInvite={() => setShowInviteModal(true)}
-            onOpenLogin={() => setForceAuthScreen(true)}
-            authUsername={authSession?.username ?? null}
-            authRole={authSession?.role}
-          />
-        )}
+        <Suspense
+          fallback={
+            <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-sm text-slate-400">
+              <div className="w-7 h-7 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+              <span>Modül yükleniyor...</span>
+            </div>
+          }
+        >
+          {route === 'home' && (
+            <HomeHub
+              profile={profile}
+              onNavigate={handleNavigate}
+              onUpdateProfile={handleUpdateProfile}
+              onOpenAiSettings={() => setShowAiSettings(true)}
+              onOpenInvite={() => setShowInviteModal(true)}
+              onOpenLogin={() => setForceAuthScreen(true)}
+              authUsername={authSession?.username ?? null}
+              authRole={authSession?.role}
+            />
+          )}
 
-        {route === 'academy' && (
-          <AcademyView
-            profile={profile}
-            onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
-          />
-        )}
+          {route === 'academy' && (
+            <AcademyView
+              profile={profile}
+              onUpdateProfile={handleUpdateProfile}
+              onNavigate={handleNavigate}
+              onBack={handleBack}
+            />
+          )}
 
         {route === 'practice' && (
           <PracticeView
@@ -373,6 +423,14 @@ export function App() {
             loggedInUsername={authSession?.username ?? null}
             onBack={handleBack}
             onOpenInvite={() => setShowInviteModal(true)}
+            onDuelUser={(targetUsername) => {
+              setDuelTarget(targetUsername);
+              handleNavigate('multiplayer');
+            }}
+            onMessageUser={(targetUsername) => {
+              setDmTarget(targetUsername);
+              handleNavigate('community');
+            }}
           />
         )}
 
@@ -404,6 +462,7 @@ export function App() {
             profile={profile}
             authUsername={authSession?.username ?? null}
             authRole={authSession?.role}
+            initialDmTarget={dmTarget}
             onBack={handleBack}
           />
         )}
@@ -483,6 +542,8 @@ export function App() {
               profile={profile}
               onUpdateProfile={handleUpdateProfile}
               initialRoomCode={urlRoomCode}
+              duelTarget={duelTarget}
+              onClearDuelTarget={() => setDuelTarget(null)}
             />
           </div>
         )}
@@ -491,9 +552,11 @@ export function App() {
           <SandboxView
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
+            onNavigate={handleNavigate}
             onBack={handleBack}
           />
         )}
+        </Suspense>
       </main>
 
       <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />

@@ -34,7 +34,6 @@ export const BADGE_CATALOG: Record<string, { title: string; icon: string; desc: 
   tower_commander: { title: 'Kale Komutanı', icon: '🏰', desc: 'Algoritma Kalesi\'nde 4+ dalga savundun!' },
   algo_scientist: { title: 'Algoritma Bilgini', icon: '🧬', desc: 'Algo-Lab\'da sıralama & arama ustası oldun!' },
   arena_fighter: { title: 'Arena Gladyatörü', icon: '⚔️', desc: 'Çok oyunculu arenada maç yaptın!' },
-  turtle_artist: { title: 'Kod Ressamı', icon: '🎨', desc: 'Serbest Atölye\'de kaplumbağa çizimi yaptın!' },
   curious_mind: { title: 'Meraklı Çömez', icon: '🙋', desc: 'Kod Hoca\'ya ilk "Bu neden böyle?" sorusunu sordun!' },
   winforms_builder: { title: 'C# Form Mimarı', icon: '🖥️', desc: 'C# WinForms & OOP Stüdyosunda proje tamamladın!' },
   arduino_maker: { title: 'Arduino Maker', icon: '🔌', desc: 'Arduino & Elektronik Stüdyosunda devre çalıştırdın!' },

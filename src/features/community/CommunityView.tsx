@@ -4,10 +4,15 @@ import { CodeLanguage, LANGUAGES, PlayerProfile, UserRole } from '../../types';
 import { ALL_CODE_LANGUAGES } from '../../utils/langHelpers';
 import {
   ClubChatMessage,
+  ClubMemberSummary,
+  DirectMessage,
   adminDeleteClubChat,
   fetchClubChat,
+  fetchClubMembers,
+  fetchDirectMessages,
   likeClubChat,
   postClubChat,
+  sendDirectMessage,
 } from '../../utils/authClient';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
@@ -23,12 +28,16 @@ import {
   Send,
   Sparkles,
   Trash2,
+  UserCheck,
+  Users,
+  Search,
 } from 'lucide-react';
 
 interface CommunityViewProps {
   profile: PlayerProfile;
   authUsername: string | null;
   authRole?: UserRole;
+  initialDmTarget?: string | null;
   onBack: () => void;
 }
 
@@ -36,8 +45,10 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   profile,
   authUsername,
   authRole = 'member',
+  initialDmTarget = null,
   onBack,
 }) => {
+  const [activeTab, setActiveTab] = useState<'public' | 'dm'>(initialDmTarget ? 'dm' : 'public');
   const [messages, setMessages] = useState<ClubChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'help' | 'project'>('all');
@@ -50,13 +61,36 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // DM states
+  const [members, setMembers] = useState<ClubMemberSummary[]>([]);
+  const [memberSearch, setMemberSearch] = useState('');
+  const [selectedPeer, setSelectedPeer] = useState<string | null>(initialDmTarget);
+  const [dmMessages, setDmMessages] = useState<DirectMessage[]>([]);
+  const [dmLoading, setDmLoading] = useState(false);
+  const [dmText, setDmText] = useState('');
+  const [dmCode, setDmCode] = useState('');
+  const [dmShowCode, setDmShowCode] = useState(false);
+  const [dmLanguage, setDmLanguage] = useState<CodeLanguage>(profile.preferredLanguage || 'python');
+  const [dmSending, setDmSending] = useState(false);
+  const [dmError, setDmError] = useState<string | null>(null);
+
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const authorName = authUsername || profile.name;
+
+  useEffect(() => {
+    if (initialDmTarget) {
+      setActiveTab('dm');
+      setSelectedPeer(initialDmTarget);
+    }
+  }, [initialDmTarget]);
 
   useEffect(() => {
     void fetchClubChat().then((list) => {
       setMessages(list);
       setLoading(false);
+    });
+    void fetchClubMembers().then((list) => {
+      setMembers(list);
     });
 
     const socket = io({ transports: ['websocket', 'polling'] });
@@ -64,10 +98,53 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
       if (!msg?.id) return;
       setMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [msg, ...prev]));
     });
+    socket.on('club:dm:new', (msg: DirectMessage) => {
+      if (!msg?.id) return;
+      const myLower = authorName.toLowerCase();
+      if (msg.from.toLowerCase() !== myLower && msg.to.toLowerCase() !== myLower) return;
+      setDmMessages((prev) => (prev.some((x) => x.id === msg.id) ? prev : [...prev, msg]));
+    });
     return () => {
       socket.disconnect();
     };
-  }, []);
+  }, [authorName]);
+
+  useEffect(() => {
+    if (activeTab !== 'dm' || !authorName) return;
+    setDmLoading(true);
+    void fetchDirectMessages(authorName).then((list) => {
+      setDmMessages(list);
+      setDmLoading(false);
+    });
+  }, [activeTab, authorName]);
+
+  const handleSendDm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedPeer || dmSending || (!dmText.trim() && !dmCode.trim())) return;
+    setDmError(null);
+    setDmSending(true);
+    const res = await sendDirectMessage({
+      from: authorName,
+      fromAvatar: profile.avatar,
+      to: selectedPeer,
+      message: dmText.trim(),
+      language: dmLanguage,
+      code: dmShowCode ? dmCode : '',
+    });
+    setDmSending(false);
+    if (res.ok && res.message) {
+      sound.correct();
+      setDmMessages((prev) =>
+        prev.some((x) => x.id === res.message!.id) ? prev : [...prev, res.message!]
+      );
+      setDmText('');
+      setDmCode('');
+      setDmShowCode(false);
+    } else {
+      sound.wrong();
+      setDmError(res.error || 'Özel mesaj gönderilemedi.');
+    }
+  };
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -117,13 +194,313 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   const visibleMessages =
     filter === 'all' ? messages : messages.filter((m) => m.category === filter);
 
+  const peerList = members.filter(
+    (m) =>
+      m.username.toLowerCase() !== authorName.toLowerCase() &&
+      (!memberSearch.trim() ||
+        m.username.toLowerCase().includes(memberSearch.trim().toLowerCase()))
+  );
+
+  const activeThread = selectedPeer
+    ? dmMessages.filter(
+        (m) =>
+          (m.from.toLowerCase() === authorName.toLowerCase() &&
+            m.to.toLowerCase() === selectedPeer.toLowerCase()) ||
+          (m.to.toLowerCase() === authorName.toLowerCase() &&
+            m.from.toLowerCase() === selectedPeer.toLowerCase())
+      )
+    : [];
+
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
       <PageHeaderBar
-        title="Canlı Kulüp Sohbeti & Kod Panosu"
-        subtitle="Kodunu paylaş, arkadaşlarına soru sor veya tek tıkla Kod Hoca AI'a incelet"
+        title="Topluluk, Sohbet & Kod Panosu"
+        subtitle="Kulüp genelinde kod paylaş, Kod Hoca AI'a incelet veya arkadaşınla özel mesajlaş"
         onBack={onBack}
       />
+
+      {/* Top Mode Switcher: Public vs DM */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('public')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+            activeTab === 'public'
+              ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-lg shadow-emerald-500/20'
+              : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:border-slate-700'
+          }`}
+        >
+          <Users className="w-4 h-4" />
+          <span>Toplu Sohbet & Kod Panosu</span>
+          <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[10px]">
+            {messages.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('dm')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
+            activeTab === 'dm'
+              ? 'bg-sky-500 text-slate-950 border-sky-500 shadow-lg shadow-sky-500/20'
+              : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:border-slate-700'
+          }`}
+        >
+          <MessageSquare className="w-4 h-4" />
+          <span>Özel Mesajlar (DM)</span>
+          {selectedPeer && (
+            <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[10px] truncate max-w-[100px]">
+              @{selectedPeer}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {activeTab === 'dm' ? (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          {/* Members Sidebar */}
+          <div className="md:col-span-4 rounded-2xl border border-slate-800 bg-[#131C2E] p-3.5 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Kulüp Üyeleri ({peerList.length})
+            </div>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={memberSearch}
+                onChange={(e) => setMemberSearch(e.target.value)}
+                placeholder="Üye ara..."
+                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1.5 max-h-72 md:max-h-[420px] overflow-y-auto pr-1">
+              {peerList.length === 0 ? (
+                <div className="text-xs text-slate-500 py-6 text-center">
+                  Henüz başka üye bulunamadı.
+                </div>
+              ) : (
+                peerList.map((member) => {
+                  const isActive =
+                    selectedPeer?.toLowerCase() === member.username.toLowerCase();
+                  const countWithPeer = dmMessages.filter(
+                    (m) =>
+                      (m.from.toLowerCase() === member.username.toLowerCase() &&
+                        m.to.toLowerCase() === authorName.toLowerCase()) ||
+                      (m.to.toLowerCase() === member.username.toLowerCase() &&
+                        m.from.toLowerCase() === authorName.toLowerCase())
+                  ).length;
+                  return (
+                    <button
+                      key={member.username}
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setSelectedPeer(member.username);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition cursor-pointer ${
+                        isActive
+                          ? 'bg-sky-500/20 border-sky-500/50 text-white'
+                          : 'bg-[#0B1220] border-slate-800/80 text-slate-300 hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-lg shrink-0">{member.avatar || '🤖'}</span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold truncate">{member.username}</div>
+                          <div className="text-[10px] text-slate-400">
+                            {member.role === 'superadmin'
+                              ? '👑 Baş Admin'
+                              : member.role === 'admin'
+                              ? '🛡️ Admin'
+                              : `${member.totalScore} Puan`}
+                          </div>
+                        </div>
+                      </div>
+                      {countWithPeer > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[10px] font-bold shrink-0">
+                          {countWithPeer}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Active DM Thread */}
+          <div className="md:col-span-8 rounded-2xl border border-slate-800 bg-[#131C2E] p-4 flex flex-col justify-between min-h-[420px] space-y-4">
+            {!selectedPeer ? (
+              <div className="flex-1 flex flex-col items-center justify-center text-center py-12 text-slate-400 space-y-2">
+                <UserCheck className="w-8 h-8 text-sky-400/70" />
+                <div className="text-sm font-semibold text-white">
+                  Birebir Konuşmak İstediğin Kişiyi Seç
+                </div>
+                <p className="text-xs text-slate-400 max-w-sm">
+                  Soldaki kulüp üyesi listesinden bir arkadaşını seçerek özel mesaj veya kod
+                  gönderebilirsin.
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xl">
+                      {members.find(
+                        (m) => m.username.toLowerCase() === selectedPeer.toLowerCase()
+                      )?.avatar || '💬'}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-white truncate">
+                        @{selectedPeer}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Özel Sohbet • Anlık Senkronizasyon
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex-1 space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                  {dmLoading ? (
+                    <div className="text-xs text-slate-400 text-center py-8">
+                      Mesajlar yükleniyor...
+                    </div>
+                  ) : activeThread.length === 0 ? (
+                    <div className="text-xs text-slate-400 text-center py-8">
+                      @{selectedPeer} ile henüz mesaj yok. İlk mesajı sen gönder!
+                    </div>
+                  ) : (
+                    activeThread.map((m) => {
+                      const isMine = m.from.toLowerCase() === authorName.toLowerCase();
+                      return (
+                        <div
+                          key={m.id}
+                          className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
+                        >
+                          <div
+                            className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-3.5 py-2.5 border space-y-2 ${
+                              isMine
+                                ? 'bg-sky-500/15 border-sky-500/35 text-slate-100'
+                                : 'bg-[#0B1220] border-slate-800 text-slate-200'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-3 text-[10px] text-slate-400">
+                              <span className="font-bold text-slate-200">
+                                {m.fromAvatar} {isMine ? 'Sen' : m.from}
+                              </span>
+                              <span>
+                                {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                            </div>
+                            {m.message && (
+                              <p className="text-xs sm:text-sm whitespace-pre-wrap break-words">
+                                {m.message}
+                              </p>
+                            )}
+                            {m.code && (
+                              <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
+                                <div className="px-2.5 py-1 border-b border-slate-800 flex items-center justify-between text-[10px]">
+                                  <span className="font-mono text-slate-400">
+                                    {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      navigator.clipboard?.writeText(m.code || '').catch(() => {});
+                                      setCopiedId(m.id);
+                                      window.setTimeout(() => setCopiedId(null), 1500);
+                                    }}
+                                    className="text-slate-300 hover:text-white cursor-pointer"
+                                  >
+                                    {copiedId === m.id ? 'Kopyalandı' : 'Kopyala'}
+                                  </button>
+                                </div>
+                                <pre className="p-2.5 text-[11px] font-mono text-slate-200 overflow-x-auto max-h-44">
+                                  {m.code}
+                                </pre>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* DM Composer */}
+                <form
+                  onSubmit={(e) => void handleSendDm(e)}
+                  className="pt-3 border-t border-slate-800 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setDmShowCode((v) => !v)}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                        dmShowCode
+                          ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
+                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <Code2 className="w-3.5 h-3.5" />
+                      <span>{dmShowCode ? 'Kodu Gizle' : '+ Kod Ekle'}</span>
+                    </button>
+                    {dmShowCode && (
+                      <select
+                        value={dmLanguage}
+                        onChange={(e) => setDmLanguage(e.target.value as CodeLanguage)}
+                        className="rounded-lg border border-slate-700 bg-[#0B1220] px-2 py-1 text-[11px] text-white"
+                      >
+                        {ALL_CODE_LANGUAGES.map((l) => (
+                          <option key={l} value={l}>
+                            {LANGUAGES[l].name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+
+                  {dmShowCode && (
+                    <textarea
+                      rows={4}
+                      value={dmCode}
+                      onChange={(e) => setDmCode(e.target.value)}
+                      placeholder="Özel kod parçacığını yapıştır..."
+                      className="code-font w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                    />
+                  )}
+
+                  {dmError && <div className="text-xs text-rose-300">{dmError}</div>}
+
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={dmText}
+                      onChange={(e) => setDmText(e.target.value)}
+                      placeholder={`@${selectedPeer} için mesaj yaz...`}
+                      className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={dmSending || (!dmText.trim() && !dmCode.trim())}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-45 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>{dmSending ? '...' : 'Gönder'}</span>
+                    </button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      ) : (
+        <>
 
       {/* Post Composer */}
       <form
@@ -365,6 +742,8 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             </div>
           ))}
         </div>
+      )}
+        </>
       )}
     </div>
   );

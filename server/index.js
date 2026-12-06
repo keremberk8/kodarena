@@ -592,13 +592,162 @@ let clubChatStore = [
     avatar: '👑',
     role: 'superadmin',
     category: 'project',
-    message: 'Kulüp Sohbet & Kod Panosu açıldı! Takıldığın kodları buraya at, arkadaşların veya Kod Hoca AI hemen incelesin.',
+    message: 'Kulüp Topluluk & Kod Panosu açıldı! Takıldığın kodları buraya at veya sağdaki sekmeden üyelerle özel mesajlaş.',
     language: 'python',
     code: '',
     likes: 1,
     createdAt: new Date().toISOString(),
   },
 ];
+
+let dmStore = [];
+
+const DAILY_PUZZLES = [
+  {
+    id: 'dp-py-slice',
+    language: 'python',
+    title: 'Dilimleme Bulmacası',
+    code: 'kelime = "KODARENA"\nprint(kelime[1:4] + kelime[-1])',
+    question: 'Bu Python kodu ekrana ne yazar?',
+    options: ['ODAA', 'KODA', 'ODAN', 'DAR'],
+    correctIndex: 0,
+    explanation: 'kelime[1:4] "ODA" verir, kelime[-1] son harf olan "A" harfidir → "ODAA".',
+  },
+  {
+    id: 'dp-cs-intdiv',
+    language: 'csharp',
+    title: 'C# Tam Sayı Bölmesi',
+    code: 'int a = 9, b = 4;\nint sonuc = (a / b) * 2 + (a % b);\nConsole.WriteLine(sonuc);',
+    question: 'C# çıktısı kaç olur?',
+    options: ['5', '5.5', '4', '6'],
+    correctIndex: 0,
+    explanation: 'C#\'ta 9 / 4 tam sayı bölmesi 2 verir, 9 % 4 kalanı 1\'dir. 2 * 2 + 1 = 5.',
+  },
+  {
+    id: 'dp-js-scope',
+    language: 'javascript',
+    title: 'Döngü & Kalan Operatörü',
+    code: 'let toplam = 0;\nfor (let i = 1; i <= 5; i++) {\n  if (i % 2 === 1) toplam += i;\n}\nconsole.log(toplam);',
+    question: 'Konsola hangi sayı yazılır?',
+    options: ['9', '6', '15', '8'],
+    correctIndex: 0,
+    explanation: '1\'den 5\'e kadar tek sayılar 1, 3 ve 5\'tir; toplamları 1 + 3 + 5 = 9.',
+  },
+  {
+    id: 'dp-cpp-inc',
+    language: 'cpp',
+    title: 'Ön Artırım (Pre-Increment)',
+    code: 'int x = 4;\nint y = ++x * 2;\ncout << x << "-" << y << endl;',
+    question: 'C++ ekran çıktısı nedir?',
+    options: ['5-10', '4-8', '5-8', '4-10'],
+    correctIndex: 0,
+    explanation: '++x önce x\'i 5 yapar, sonra 5 * 2 = 10 olarak y\'ye atar → 5-10.',
+  },
+  {
+    id: 'dp-py-list',
+    language: 'python',
+    title: 'Liste Referansı Tuzağı',
+    code: 'a = [1, 2]\nb = a\nb.append(3)\nprint(len(a))',
+    question: 'Ekrana kaç yazılır?',
+    options: ['3', '2', '1', 'Hata verir'],
+    correctIndex: 0,
+    explanation: 'b = a aynı listeyi gösterir (referans); b.append(3) a\'yı da 3 elemanlı yapar.',
+  },
+  {
+    id: 'dp-cs-oop',
+    language: 'csharp',
+    title: 'C# Yapıcı Metot (Constructor)',
+    code: 'class Puan { public int X = 10; public Puan(int k) { X += k; } }\nvar p = new Puan(5);\nConsole.WriteLine(p.X);',
+    question: 'p.X ekrana kaç yazar?',
+    options: ['15', '5', '10', '0'],
+    correctIndex: 0,
+    explanation: 'X başlangıçta 10\'dur, constructor k=5 ekleyince 15 olur.',
+  },
+  {
+    id: 'dp-py-dict',
+    language: 'python',
+    title: 'Sözlük (Dictionary) Get',
+    code: 'notlar = {"Ali": 80, "Ece": 95}\nprint(notlar.get("Can", 50) + notlar["Ali"])',
+    question: 'Çıktı ne olur?',
+    options: ['130', '80', '50', 'KeyError'],
+    correctIndex: 0,
+    explanation: '"Can" anahtarı olmadığı için get() varsayılan 50 döner; 50 + 80 = 130.',
+  },
+  {
+    id: 'dp-js-truthy',
+    language: 'javascript',
+    title: 'Mantıksal VE / VEYA',
+    code: 'const x = (true && false) || (5 > 2);\nconsole.log(x ? "ACIK" : "KAPALI");',
+    question: 'Konsola ne yazılır?',
+    options: ['ACIK', 'KAPALI', 'true', 'false'],
+    correctIndex: 0,
+    explanation: 'false || true sonucu true olur; ternary operatörü "ACIK" döndürür.',
+  },
+  {
+    id: 'dp-py-rec',
+    language: 'python',
+    title: 'Mini Özyineleme (Recursion)',
+    code: 'def f(n):\n    if n <= 1: return 1\n    return n + f(n - 1)\nprint(f(4))',
+    question: 'f(4) kaç döndürür?',
+    options: ['10', '4', '6', '24'],
+    correctIndex: 0,
+    explanation: '4 + 3 + 2 + 1 = 10 hesaplanır.',
+  },
+  {
+    id: 'dp-cs-str',
+    language: 'csharp',
+    title: 'C# String Interpolation',
+    code: 'string ad = "Kod";\nint lvl = 3;\nConsole.WriteLine($"{ad}-{lvl * 2}");',
+    question: 'Ekran çıktısı nedir?',
+    options: ['Kod-6', 'Kod-32', '{ad}-6', 'Kod-3'],
+    correctIndex: 0,
+    explanation: 'Süslü parantez içindeki lvl * 2 ifadesi 6 olarak hesaplanır → "Kod-6".',
+  },
+  {
+    id: 'dp-py-set',
+    language: 'python',
+    title: 'Küme (Set) Benzersizliği',
+    code: 's = set([10, 20, 10, 30, 20])\nprint(len(s) * 10)',
+    question: 'Ekranda hangi sayı görünür?',
+    options: ['30', '50', '20', '10'],
+    correctIndex: 0,
+    explanation: 'Set tekrarlanan elemanları kaldırır → {10, 20, 30} → 3 * 10 = 30.',
+  },
+  {
+    id: 'dp-cpp-loop',
+    language: 'cpp',
+    title: 'Break ile Döngüden Çıkış',
+    code: 'int s = 0;\nfor(int i=1; i<=10; i++){ if(i==4) break; s += i; }\ncout << s;',
+    question: 'C++ çıktısı kaç olur?',
+    options: ['6', '10', '55', '4'],
+    correctIndex: 0,
+    explanation: 'i=4 olduğunda break çalışır; sadece 1 + 2 + 3 = 6 toplanır.',
+  },
+];
+
+let dailyPuzzleStore = {
+  dateKey: new Date().toISOString().slice(0, 10),
+  solves: [],
+};
+
+function getTodayPuzzleData() {
+  const dateKey = new Date().toISOString().slice(0, 10);
+  if (dailyPuzzleStore.dateKey !== dateKey) {
+    dailyPuzzleStore = { dateKey, solves: [] };
+    void dbSet('daily_puzzle', dailyPuzzleStore);
+  }
+  const dayNum = Math.floor(Date.parse(dateKey) / 86400000);
+  const puzzle = DAILY_PUZZLES[((dayNum % DAILY_PUZZLES.length) + DAILY_PUZZLES.length) % DAILY_PUZZLES.length];
+  return { dateKey, puzzle };
+}
+
+function saveDailyPuzzleStore() {
+  void dbSet('daily_puzzle', dailyPuzzleStore);
+}
+
+function saveDmStore() {
+  void dbSet('club_dms', dmStore);
+}
 
 function saveWeeklyLeagueStore() {
   void dbSet('weekly_league', weeklyLeagueStore);
@@ -1231,6 +1380,163 @@ app.delete('/api/admin/chat/:id', requireAdmin, (req, res) => {
   clubChatStore = clubChatStore.filter((m) => m.id !== id);
   saveClubChatStore();
   return res.json({ ok: true });
+});
+
+app.get('/api/daily-puzzle', (req, res) => {
+  const username = typeof req.query?.username === 'string' ? req.query.username.trim().toLowerCase() : '';
+  const { dateKey, puzzle } = getTodayPuzzleData();
+  const mySolve = username
+    ? dailyPuzzleStore.solves.find((s) => String(s.username || '').toLowerCase() === username) || null
+    : null;
+  return res.json({
+    ok: true,
+    dateKey,
+    puzzle: {
+      id: puzzle.id,
+      language: puzzle.language,
+      title: puzzle.title,
+      code: puzzle.code,
+      question: puzzle.question,
+      options: puzzle.options,
+      ...(mySolve ? { correctIndex: puzzle.correctIndex, explanation: puzzle.explanation } : {}),
+    },
+    solvedByUser: Boolean(mySolve),
+    mySolve,
+    totalSolvers: dailyPuzzleStore.solves.length,
+    firstSolvers: dailyPuzzleStore.solves.slice(0, 5),
+  });
+});
+
+app.post('/api/daily-puzzle/submit', (req, res) => {
+  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const answerIndex = Number(req.body?.answerIndex);
+  const elapsedSec = Math.max(1, Math.min(300, Number(req.body?.elapsedSec) || 60));
+  const { dateKey, puzzle } = getTodayPuzzleData();
+
+  if (!Number.isInteger(answerIndex) || answerIndex < 0 || answerIndex >= puzzle.options.length) {
+    return res.status(400).json({ ok: false, error: 'Geçersiz seçenek.' });
+  }
+
+  const isCorrect = answerIndex === puzzle.correctIndex;
+  if (!isCorrect) {
+    return res.json({
+      ok: true,
+      correct: false,
+      explanation: puzzle.explanation,
+      correctIndex: puzzle.correctIndex,
+      firstSolvers: dailyPuzzleStore.solves.slice(0, 5),
+    });
+  }
+
+  let existingSolve = rawName
+    ? dailyPuzzleStore.solves.find((s) => String(s.username || '').toLowerCase() === rawName.toLowerCase())
+    : null;
+
+  let awardedPoints = 0;
+  let rank = existingSolve?.rank || 0;
+
+  if (!existingSolve) {
+    rank = dailyPuzzleStore.solves.length + 1;
+    const baseReward = rank === 1 ? 120 : rank === 2 ? 100 : rank === 3 ? 85 : 65;
+    const speedBonus = elapsedSec <= 60 ? 15 : 0;
+    awardedPoints = baseReward + speedBonus;
+
+    const acc = rawName
+      ? accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase())
+      : null;
+
+    const entry = {
+      username: acc?.username || rawName || 'Misafir',
+      avatar: acc?.avatar || '🦊',
+      rank,
+      awardedPoints,
+      elapsedSec,
+      dateKey,
+      solvedAt: new Date().toISOString(),
+    };
+    dailyPuzzleStore.solves.push(entry);
+    saveDailyPuzzleStore();
+    existingSolve = entry;
+
+    if (acc && !acc.banned) {
+      rolloverWeeklyLeagueIfNeeded(false);
+      acc.bonusPoints = (acc.bonusPoints || 0) + awardedPoints;
+      acc.weeklyPoints = (acc.weeklyPoints || 0) + awardedPoints;
+      acc.totalScore = computeUnifiedScore(acc);
+      acc.updatedAt = new Date().toISOString();
+      saveAccountsStore();
+    }
+  }
+
+  return res.json({
+    ok: true,
+    correct: true,
+    rank,
+    awardedPoints,
+    explanation: puzzle.explanation,
+    correctIndex: puzzle.correctIndex,
+    mySolve: existingSolve,
+    totalSolvers: dailyPuzzleStore.solves.length,
+    firstSolvers: dailyPuzzleStore.solves.slice(0, 5),
+  });
+});
+
+app.get('/api/club/members', (_req, res) => {
+  const members = accountsStore
+    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()))
+    .map((a) => ({
+      username: a.username,
+      avatar: a.avatar || '🦊',
+      role: a.role || 'member',
+      totalScore: computeUnifiedScore(a),
+    }))
+    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+  return res.json({ ok: true, members });
+});
+
+app.get('/api/club/dm', (req, res) => {
+  const me = typeof req.query?.me === 'string' ? req.query.me.trim().toLowerCase() : '';
+  const peer = typeof req.query?.with === 'string' ? req.query.with.trim().toLowerCase() : '';
+  if (!me) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adı gerekli.' });
+  }
+  const filtered = dmStore.filter((m) => {
+    const f = String(m.from || '').toLowerCase();
+    const t = String(m.to || '').toLowerCase();
+    if (peer) {
+      return (f === me && t === peer) || (f === peer && t === me);
+    }
+    return f === me || t === me;
+  });
+  return res.json({ ok: true, messages: filtered.slice(-80) });
+});
+
+app.post('/api/club/dm', (req, res) => {
+  const from = typeof req.body?.from === 'string' ? req.body.from.trim().slice(0, 28) : '';
+  const fromAvatar = typeof req.body?.fromAvatar === 'string' && req.body.fromAvatar.trim() ? req.body.fromAvatar.trim().slice(0, 8) : '🦊';
+  const to = typeof req.body?.to === 'string' ? req.body.to.trim().slice(0, 28) : '';
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
+  const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
+  const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 8000) : '';
+
+  if (!from || !to || (!message && !code.trim())) {
+    return res.status(400).json({ ok: false, error: 'Gönderici, alıcı ve mesaj gerekli.' });
+  }
+  const msg = {
+    id: nextUid('dm'),
+    from,
+    fromAvatar,
+    to,
+    message: message || 'Sana bir kod gönderdim:',
+    language,
+    code,
+    createdAt: new Date().toISOString(),
+  };
+  dmStore.push(msg);
+  if (dmStore.length > 400) dmStore = dmStore.slice(-400);
+  saveDmStore();
+  io.emit('club:dm:new', msg);
+  return res.status(201).json({ ok: true, message: msg });
 });
 
 const JUDGE0_LANG_IDS = {
@@ -3520,6 +3826,17 @@ async function bootstrapStores() {
 
   const dbChat = await dbGet('club_chat', null);
   if (Array.isArray(dbChat) && dbChat.length > 0) clubChatStore = dbChat;
+
+  const dbDms = await dbGet('club_dms', null);
+  if (Array.isArray(dbDms)) dmStore = dbDms;
+
+  const dbDaily = await dbGet('daily_puzzle', null);
+  if (dbDaily && typeof dbDaily === 'object' && dbDaily.dateKey === new Date().toISOString().slice(0, 10)) {
+    dailyPuzzleStore = {
+      dateKey: dbDaily.dateKey,
+      solves: Array.isArray(dbDaily.solves) ? dbDaily.solves : [],
+    };
+  }
 
   const dbLeague = await dbGet('weekly_league', null);
   if (dbLeague && typeof dbLeague === 'object') {

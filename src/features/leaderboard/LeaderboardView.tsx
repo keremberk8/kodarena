@@ -10,13 +10,15 @@ import {
   syncLeaderboardScore,
 } from '../../utils/authClient';
 import { sound } from '../../utils/sound';
-import { Crown, RefreshCw, Share2, Shield, Trophy } from 'lucide-react';
+import { Crown, MessageSquare, RefreshCw, Share2, Shield, Swords, Trophy } from 'lucide-react';
 
 interface LeaderboardViewProps {
   profile: PlayerProfile;
   loggedInUsername: string | null;
   onBack: () => void;
   onOpenInvite: () => void;
+  onDuelUser?: (username: string) => void;
+  onMessageUser?: (username: string) => void;
 }
 
 export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
@@ -24,6 +26,8 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   loggedInUsername,
   onBack,
   onOpenInvite,
+  onDuelUser,
+  onMessageUser,
 }) => {
   const [tab, setTab] = useState<'overall' | 'weekly'>('overall');
   const [rows, setRows] = useState<AuthAccount[]>([]);
@@ -217,6 +221,35 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   {SKILL_LEVELS[entry.skillLevel]?.emoji} {SKILL_LEVELS[entry.skillLevel]?.label} ·{' '}
                   {entry.lessonsCount} Ders · {entry.challengesCount} Görev
                 </div>
+                {!isMe && (onDuelUser || onMessageUser) && (
+                  <div className="pt-1 flex items-center justify-center gap-1.5">
+                    {onDuelUser && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          onDuelUser(entry.username);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-[11px] font-bold cursor-pointer"
+                      >
+                        <Swords className="w-3 h-3" /> Düello
+                      </button>
+                    )}
+                    {onMessageUser && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sound.click();
+                          onMessageUser(entry.username);
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 text-[11px] font-bold cursor-pointer"
+                        title="Özel Mesaj Gönder"
+                      >
+                        <MessageSquare className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -263,6 +296,9 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                   <th className="px-4 py-3 text-right">
                     {tab === 'weekly' ? 'Haftalık Puan' : 'Toplam Puan'}
                   </th>
+                  {(onDuelUser || onMessageUser) && (
+                    <th className="px-4 py-3 text-right">Etkileşim</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/80">
@@ -322,6 +358,43 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                       <td className="px-4 py-3 text-right font-bold text-amber-300">
                         {tab === 'weekly' ? r.weeklyPoints || 0 : r.totalScore}
                       </td>
+                      {(onDuelUser || onMessageUser) && (
+                        <td className="px-4 py-3 text-right">
+                          {isMe ? (
+                            <span className="text-[11px] text-slate-500">—</span>
+                          ) : (
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {onDuelUser && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sound.click();
+                                    onDuelUser(r.username);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-rose-200 text-[11px] font-bold cursor-pointer"
+                                  title={`@${r.username} ile 1v1 Düello Başlat`}
+                                >
+                                  <Swords className="w-3 h-3" />
+                                  <span className="hidden sm:inline">Düello</span>
+                                </button>
+                              )}
+                              {onMessageUser && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    sound.click();
+                                    onMessageUser(r.username);
+                                  }}
+                                  className="inline-flex items-center justify-center p-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 cursor-pointer"
+                                  title={`@${r.username} kişisine özel mesaj yaz`}
+                                >
+                                  <MessageSquare className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AppRoute,
   CodeLanguage,
   ExecutionResult,
   LANGUAGES,
   PlayerProfile,
   SavedSnippet,
 } from '../../types';
+import { postClubChat } from '../../utils/authClient';
 import { runCode } from '../../engine/codeRunner';
 import { runRealCode } from '../../engine/realCodeRunner';
 import { CodeEditor } from '../../components/CodeEditor';
@@ -24,22 +26,18 @@ import {
   Eraser,
   FileCode2,
   FolderOpen,
-  Heart,
   Layers,
   Plus,
-  RefreshCw,
   Save,
   Share2,
   Sparkles,
   Terminal,
   Trash2,
   Users,
-  Wifi,
-  WifiOff,
 } from 'lucide-react';
 
 export type WorkspaceMode = 'console';
-type LibraryTab = 'templates' | 'locker' | 'club';
+type LibraryTab = 'templates' | 'locker';
 
 interface SandboxTemplate {
   id: string;
@@ -518,55 +516,12 @@ function formatShortDate(iso: string): string {
   }
 }
 
-function normalizeClubSnippet(raw: unknown, idx: number): ClubSnippet | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
-  const code = typeof obj.code === 'string' ? obj.code : '';
-  if (!code.trim()) return null;
-  const language: CodeLanguage =
-    obj.language === 'javascript' ||
-    obj.language === 'csharp' ||
-    obj.language === 'cpp' ||
-    obj.language === 'java' ||
-    obj.language === 'typescript'
-      ? obj.language
-      : 'python';
-  const mode: WorkspaceMode = 'console';
-  const title =
-    typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : 'İsimsiz Kulüp Kodu';
-  const author =
-    typeof obj.author === 'string' && obj.author.trim()
-      ? obj.author.trim()
-      : typeof obj.authorName === 'string' && obj.authorName.trim()
-      ? obj.authorName.trim()
-      : 'Kulüp Üyesi';
-  const avatar =
-    typeof obj.avatar === 'string' && obj.avatar
-      ? obj.avatar
-      : typeof obj.authorAvatar === 'string' && obj.authorAvatar
-      ? obj.authorAvatar
-      : '🦊';
-  const createdAt =
-    typeof obj.createdAt === 'string'
-      ? obj.createdAt
-      : typeof obj.updatedAt === 'string'
-      ? obj.updatedAt
-      : new Date().toISOString();
-  const id =
-    typeof obj.id === 'string' && obj.id
-      ? obj.id
-      : typeof obj.id === 'number'
-      ? String(obj.id)
-      : `club-${idx}-${title}`;
-  const likes = typeof obj.likes === 'number' && Number.isFinite(obj.likes) ? obj.likes : 0;
-  return { id, title, author, avatar, language, mode, code, likes, createdAt };
-}
-
 export const SandboxView: React.FC<{
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
+  onNavigate?: (route: AppRoute) => void;
   onBack?: () => void;
-}> = ({ profile, onUpdateProfile, onBack }) => {
+}> = ({ profile, onUpdateProfile, onNavigate, onBack }) => {
   const initialTemplate = SANDBOX_TEMPLATES[0];
 
   const mode: WorkspaceMode = 'console';
@@ -594,12 +549,7 @@ export const SandboxView: React.FC<{
 
   // Bottom library state
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('templates');
-
-  // Club snippets board state
-  const [clubSnippets, setClubSnippets] = useState<ClubSnippet[]>([]);
-  const [clubStatus, setClubStatus] = useState<'loading' | 'online' | 'offline'>('loading');
   const [isSharing, setIsSharing] = useState<boolean>(false);
-  const [likedIds, setLikedIds] = useState<string[]>([]);
 
   const showToast = useCallback((text: string, kind: 'ok' | 'warn' | 'info' = 'ok') => {
     setToast({ text, kind });
@@ -618,43 +568,6 @@ export const SandboxView: React.FC<{
       }
     };
   }, []);
-
-  // Fetch club snippets from local server gracefully
-  const fetchClubSnippets = useCallback(async (signal?: AbortSignal) => {
-    setClubStatus('loading');
-    try {
-      const res = await fetch('/api/snippets', {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        signal,
-      });
-      const contentType = res.headers.get('content-type') || '';
-      if (!res.ok || !contentType.includes('application/json')) {
-        setClubStatus('offline');
-        return;
-      }
-      const data: unknown = await res.json();
-      const rawList = Array.isArray(data)
-        ? data
-        : data && typeof data === 'object' && Array.isArray((data as { snippets?: unknown[] }).snippets)
-        ? (data as { snippets: unknown[] }).snippets
-        : [];
-      const normalized = rawList
-        .map((item, idx) => normalizeClubSnippet(item, idx))
-        .filter((s): s is ClubSnippet => s !== null);
-      setClubSnippets(normalized);
-      setClubStatus('online');
-    } catch (err) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setClubStatus('offline');
-    }
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    void fetchClubSnippets(controller.signal);
-    return () => controller.abort();
-  }, [fetchClubSnippets]);
 
   // Execute code helper
   const executeCode = useCallback(
@@ -806,7 +719,7 @@ export const SandboxView: React.FC<{
     showToast(`"${title}" silindi.`, 'info');
   };
 
-  // Share to Club Board (POST /api/snippets)
+  // Share directly to Unified Community & Code Board
   const handleShareToClub = async () => {
     if (!code.trim()) {
       sound.wrong();
@@ -816,45 +729,22 @@ export const SandboxView: React.FC<{
     const cleanTitle = snippetTitle.trim() || `${profile.name}'in Kodu`;
     setIsSharing(true);
     try {
-      const res = await fetch('/api/snippets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          title: cleanTitle,
-          code,
-          language,
-          mode,
-          author: profile.name,
-          avatar: profile.avatar,
-        }),
+      const res = await postClubChat({
+        author: profile.name,
+        avatar: profile.avatar,
+        category: 'project',
+        message: `📋 Çalışma Odasından paylaşıldı: ${cleanTitle}`,
+        language,
+        code,
       });
-      const contentType = res.headers.get('content-type') || '';
-      if (!res.ok || !contentType.includes('application/json')) {
-        setClubStatus('offline');
+      if (!res.ok) {
         sound.wrong();
-        showToast(
-          'Kulüp sunucusu çevrimdışı! Kodunu "Kaydet" ile tarayıcına kaydedebilirsin.',
-          'warn'
-        );
+        showToast(res.error || 'Topluluk panosuna gönderilemedi.', 'warn');
         return;
       }
-      const body: unknown = await res.json();
-      const rawCreated =
-        body && typeof body === 'object' && 'snippet' in body
-          ? (body as { snippet: unknown }).snippet
-          : body;
-      const created = normalizeClubSnippet(rawCreated, 0);
-      if (created) {
-        setClubSnippets((prev) => [created, ...prev.filter((s) => s.id !== created.id)]);
-      } else {
-        void fetchClubSnippets();
-      }
-      setClubStatus('online');
-      setLibraryTab('club');
       sound.levelUp();
-      showToast(`"${cleanTitle}" Kulüp Panosunda paylaşıldı!`, 'ok');
+      showToast(`"${cleanTitle}" Topluluk & Kod Panosunda paylaşıldı!`, 'ok');
     } catch {
-      setClubStatus('offline');
       sound.wrong();
       showToast(
         'Kulüp sunucusuna ulaşılamadı (çevrimdışı mod). Yerel kayıtların çalışmaya devam eder!',
@@ -862,44 +752,6 @@ export const SandboxView: React.FC<{
       );
     } finally {
       setIsSharing(false);
-    }
-  };
-
-  // Fork a shared club snippet into editor
-  const handleForkClubSnippet = (item: ClubSnippet) => {
-    sound.click();
-    setLanguage(item.language);
-    setCode(item.code);
-    setSnippetTitle(`${item.title} (Kopya)`);
-    setActiveSnippetId(null);
-    setActiveTemplateId(null);
-    void executeCode(item.code, item.language, 'console', inputText);
-    showToast(`"${item.title}" editörüne kopyalandı ve çalıştırıldı!`, 'ok');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  // Like a shared club snippet (POST /api/snippets/:id/like)
-  const handleLikeClubSnippet = async (id: string) => {
-    if (likedIds.includes(id)) return;
-    sound.click();
-    setLikedIds((prev) => [...prev, id]);
-    setClubSnippets((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, likes: s.likes + 1 } : s))
-    );
-    try {
-      const res = await fetch(`/api/snippets/${encodeURIComponent(id)}/like`, {
-        method: 'POST',
-        headers: { Accept: 'application/json' },
-      });
-      if (res.ok) {
-        const updated: unknown = await res.json();
-        const normalized = normalizeClubSnippet(updated, 0);
-        if (normalized) {
-          setClubSnippets((prev) => prev.map((s) => (s.id === id ? normalized : s)));
-        }
-      }
-    } catch {
-      // keep optimistic state silently
     }
   };
 
@@ -1492,63 +1344,20 @@ export const SandboxView: React.FC<{
               </span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                setLibraryTab('club');
-                void fetchClubSnippets();
-              }}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                libraryTab === 'club'
-                  ? 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/40'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70 border border-transparent'
-              }`}
-            >
-              <Users className="w-4 h-4 text-indigo-400" />
-              <span>📋 Kulüp Panosu</span>
-              <span className="px-1.5 py-0.5 rounded-md text-[10px] bg-slate-950 text-slate-300">
-                {clubStatus === 'online' ? clubSnippets.length : '—'}
-              </span>
-            </button>
-          </div>
-
-          {/* Right contextual controls per tab */}
-          {libraryTab === 'club' && (
-            <div className="flex items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
-                  clubStatus === 'online'
-                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
-                    : clubStatus === 'loading'
-                    ? 'bg-sky-500/15 text-sky-300 border-sky-500/35'
-                    : 'bg-slate-800 text-slate-400 border-slate-700'
-                }`}
-              >
-                {clubStatus === 'online' ? (
-                  <Wifi className="w-3.5 h-3.5" />
-                ) : (
-                  <WifiOff className="w-3.5 h-3.5" />
-                )}
-                {clubStatus === 'online'
-                  ? 'Kulüp Sunucusu Çevrimiçi'
-                  : clubStatus === 'loading'
-                  ? 'Bağlanıyor...'
-                  : 'Çevrimdışı Mod'}
-              </span>
+            {onNavigate && (
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
-                  void fetchClubSnippets();
+                  onNavigate('community');
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 transition cursor-pointer"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ${clubStatus === 'loading' ? 'animate-spin' : ''}`} />
-                <span>Yenile</span>
+                <Users className="w-4 h-4 text-indigo-400" />
+                <span>Topluluk & Kod Panosuna Git →</span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         {/* TAB 1: 8 STARTER TEMPLATES */}
@@ -1667,133 +1476,6 @@ export const SandboxView: React.FC<{
                         title="Kaydı Sil"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* TAB 3: SHARED CLUB SNIPPETS BOARD */}
-        {libraryTab === 'club' && (
-          <div className="space-y-3">
-            {clubStatus === 'offline' && (
-              <div className="rounded-2xl border border-amber-500/35 bg-amber-950/20 p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-start gap-3">
-                  <WifiOff className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
-                  <div className="space-y-1">
-                    <h3 className="text-sm font-extrabold text-amber-200">
-                      Kulüp Sunucusu Şu An Çevrimdışı
-                    </h3>
-                    <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
-                      Yerel ağdaki arkadaşlarınla kod paylaşmak için kulüp sunucusu açık olmalıdır (
-                      <code className="font-mono text-amber-300">npm run dev</code>). Çevrimdışı
-                      modda tüm kod çalıştırma ve <strong>Kişisel Kayıtlarım</strong>{' '}
-                      sorunsuz çalışmaya devam eder!
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    void fetchClubSnippets();
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-500/40 shrink-0 transition cursor-pointer"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" />
-                  <span>Tekrar Dene</span>
-                </button>
-              </div>
-            )}
-
-            {clubStatus === 'online' && clubSnippets.length === 0 && (
-              <div className="rounded-2xl border border-dashed border-slate-700 bg-slate-950/50 p-8 text-center space-y-3">
-                <Users className="w-9 h-9 text-indigo-400/70 mx-auto" />
-                <h3 className="text-sm font-bold text-slate-200">
-                  Kulüp Panosu henüz boş — ilk kodu sen paylaş!
-                </h3>
-                <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Yazdığın havalı bir algoritmayı paylaş, kulüp
-                  arkadaşların tek tıkla kopyalayıp denesin.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => void handleShareToClub()}
-                  disabled={isSharing}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>Şu Anki Kodu Paylaş</span>
-                </button>
-              </div>
-            )}
-
-            {clubSnippets.length > 0 && (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-                {clubSnippets.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded-2xl border border-slate-800 hover:border-indigo-500/45 bg-slate-950/85 p-4 flex flex-col justify-between gap-3 transition"
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-8 h-8 rounded-xl bg-indigo-500/15 border border-indigo-400/30 flex items-center justify-center text-base shrink-0">
-                            {item.avatar}
-                          </span>
-                          <div className="min-w-0">
-                            <h3 className="font-extrabold text-sm text-white truncate">
-                              {item.title}
-                            </h3>
-                            <div className="text-[11px] text-slate-400 truncate">
-                              {item.author} · {formatShortDate(item.createdAt)}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
-                            {item.language === 'python' ? '🐍 PY' : '⚡ JS'}
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
-                            📟
-                          </span>
-                        </div>
-                      </div>
-
-                      <pre className="code-font text-[11px] text-slate-300 bg-slate-900/90 border border-slate-800/80 rounded-xl p-2.5 max-h-24 overflow-hidden whitespace-pre-wrap break-words">
-                        {item.code.split('\n').slice(0, 4).join('\n')}
-                      </pre>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => handleForkClubSnippet(item)}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
-                      >
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Kopyala & Dene</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleLikeClubSnippet(item.id)}
-                        disabled={likedIds.includes(item.id)}
-                        className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                          likedIds.includes(item.id)
-                            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
-                            : 'bg-slate-900 hover:bg-rose-500/15 text-slate-300 hover:text-rose-300 border-slate-800 hover:border-rose-500/35'
-                        }`}
-                        title="Beğen"
-                      >
-                        <Heart
-                          className={`w-3.5 h-3.5 ${
-                            likedIds.includes(item.id) ? 'fill-rose-400 text-rose-400' : ''
-                          }`}
-                        />
-                        <span>{item.likes}</span>
                       </button>
                     </div>
                   </div>

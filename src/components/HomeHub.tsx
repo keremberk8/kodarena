@@ -18,6 +18,7 @@ import { ConcreteMascotOutfit, emitMascotEvent } from '../engine/mentorBrain';
 import { MascotAnimator } from './MascotAnimator';
 import { QuestSubmitModal } from './QuestSubmitModal';
 import { PwaInstallBanner } from './PwaInstallBanner';
+import { DailyPuzzleCard } from './DailyPuzzleCard';
 import {
   AlertTriangle,
   AppWindow,
@@ -507,6 +508,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             message: `Aferimm aslanıımm! Ödevin onaylandı ve +${pts} Puan hesabına yazıldı! 🏆`,
           });
         }}
+      />
+
+      {/* Daily 1-Minute Code Puzzle */}
+      <DailyPuzzleCard
+        username={authUsername ?? null}
+        onRewardXp={(pts) => onUpdateProfile((p) => ({ ...p, xp: p.xp + pts, dailyXp: p.dailyXp + pts }))}
       />
 
       {/* Featured Cards */}
