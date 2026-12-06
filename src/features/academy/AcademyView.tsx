@@ -18,7 +18,7 @@ import { ACADEMY_UNITS } from './curriculum';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { MiniWinFormsExercise } from './MiniWinFormsExercise';
 import { AnimatedMascot } from '../../components/AnimatedMascot';
-import { CertificateModal } from '../../components/CertificateModal';
+import { CertificateModal, LanguageCertStatus } from '../../components/CertificateModal';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
@@ -822,6 +822,18 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   const activeLang: CodeLanguage = profile.preferredLanguage ?? 'python';
   const [showCertModal, setShowCertModal] = useState(false);
 
+  const coreLessonIds = useMemo(
+    () =>
+      ACADEMY_UNITS.filter((u) => u.id !== 'unit-8' && u.id !== 'unit-9').flatMap((u) =>
+        u.lessons.map((l) => l.id)
+      ),
+    []
+  );
+  const coreDoneCount = useMemo(
+    () => coreLessonIds.filter((id) => profile.completedLessons.includes(id)).length,
+    [coreLessonIds, profile.completedLessons]
+  );
+
   const csharpLessonIds = useMemo(
     () =>
       ACADEMY_UNITS.filter((u) => u.id === 'unit-8' || u.id === 'unit-9').flatMap((u) =>
@@ -833,9 +845,26 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
     () => csharpLessonIds.filter((id) => profile.completedLessons.includes(id)).length,
     [csharpLessonIds, profile.completedLessons]
   );
-  const certUnlocked =
-    profile.unlockAllMode ||
-    (csharpLessonIds.length > 0 && csharpDoneCount >= csharpLessonIds.length);
+
+  const certStatuses = useMemo<Record<CodeLanguage, LanguageCertStatus>>(() => {
+    const coreUnlocked =
+      profile.unlockAllMode ||
+      (coreLessonIds.length > 0 && coreDoneCount >= coreLessonIds.length);
+    const csharpUnlocked =
+      profile.unlockAllMode ||
+      (csharpLessonIds.length > 0 && csharpDoneCount >= csharpLessonIds.length);
+    return {
+      python: { language: 'python', done: coreDoneCount, total: coreLessonIds.length, unlocked: coreUnlocked },
+      csharp: { language: 'csharp', done: csharpDoneCount, total: csharpLessonIds.length, unlocked: csharpUnlocked },
+      javascript: { language: 'javascript', done: coreDoneCount, total: coreLessonIds.length, unlocked: coreUnlocked },
+      cpp: { language: 'cpp', done: coreDoneCount, total: coreLessonIds.length, unlocked: coreUnlocked },
+      java: { language: 'java', done: coreDoneCount, total: coreLessonIds.length, unlocked: coreUnlocked },
+      typescript: { language: 'typescript', done: coreDoneCount, total: coreLessonIds.length, unlocked: coreUnlocked },
+    };
+  }, [profile.unlockAllMode, coreDoneCount, coreLessonIds.length, csharpDoneCount, csharpLessonIds.length]);
+
+  const activeCertStatus = certStatuses[activeLang];
+  const anyCertUnlocked = Object.values(certStatuses).some((s) => s.unlocked);
 
   // Flatten units -> lessons once
   const allLessons = useMemo<FlatLessonItem[]>(() => {
@@ -2170,7 +2199,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   <span>Tam C# Form Stüdyosunda Projeyi Aç →</span>
                 </button>
               )}
-              {certUnlocked && (
+              {(activeCertStatus.unlocked || (unit.id === 'unit-9' && certStatuses.csharp.unlocked)) && (
                 <button
                   type="button"
                   onClick={() => {
@@ -2180,7 +2209,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 transition cursor-pointer"
                 >
                   <Award className="w-4 h-4" />
-                  <span>🎓 C# Mezuniyet Sertifikası</span>
+                  <span>🎓 {LANGUAGES[activeLang].name} Mezuniyet Sertifikası</span>
                 </button>
               )}
               {nextAfterCurrent && (
@@ -2198,8 +2227,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               <CertificateModal
                 studentName={profile.name}
                 studentAvatar={profile.avatar}
-                csharpLessonsDone={csharpDoneCount}
-                csharpLessonsTotal={csharpLessonIds.length}
+                initialLanguage={activeLang}
+                statuses={certStatuses}
                 onClose={() => setShowCertModal(false)}
               />
             )}
@@ -3045,27 +3074,34 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (certUnlocked) {
+                if (activeCertStatus.unlocked || anyCertUnlocked) {
                   sound.levelUp();
                   setShowCertModal(true);
                 } else {
                   sound.wrong();
+                  const trackLabel = activeLang === 'csharp' ? 'Bölüm 8 ve 9' : 'Bölüm 1–7';
                   setLockedToast(
-                    `🎓 C# Mezuniyet Sertifikası için Bölüm 8 ve 9'u tamamla (${csharpDoneCount}/${csharpLessonIds.length} ders tamamlandı).`
+                    `🎓 ${LANGUAGES[activeLang].name} Mezuniyet Sertifikası için ${trackLabel} derslerini tamamla (${activeCertStatus.done}/${activeCertStatus.total} ders tamamlandı).`
                   );
                 }
               }}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
-                certUnlocked
+                activeCertStatus.unlocked || anyCertUnlocked
                   ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/40'
               }`}
             >
-              <Award className={`w-3.5 h-3.5 ${certUnlocked ? 'text-slate-950' : 'text-amber-400'}`} />
+              <Award
+                className={`w-3.5 h-3.5 ${
+                  activeCertStatus.unlocked || anyCertUnlocked ? 'text-slate-950' : 'text-amber-400'
+                }`}
+              />
               <span>
-                {certUnlocked
-                  ? '🎓 C# Mezuniyet Sertifikası'
-                  : `🎓 C# Sertifika (${csharpDoneCount}/${csharpLessonIds.length})`}
+                {activeCertStatus.unlocked
+                  ? `🎓 ${LANGUAGES[activeLang].name} Sertifikası`
+                  : anyCertUnlocked
+                  ? '🎓 Sertifikalarım'
+                  : `🎓 ${LANGUAGES[activeLang].name} Sertifika (${activeCertStatus.done}/${activeCertStatus.total})`}
               </span>
             </button>
             <button
@@ -3369,8 +3405,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         <CertificateModal
           studentName={profile.name}
           studentAvatar={profile.avatar}
-          csharpLessonsDone={csharpDoneCount}
-          csharpLessonsTotal={csharpLessonIds.length}
+          initialLanguage={activeLang}
+          statuses={certStatuses}
           onClose={() => setShowCertModal(false)}
         />
       )}
