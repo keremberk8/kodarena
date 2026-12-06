@@ -12,6 +12,7 @@ import {
 import { ALL_CODE_LANGUAGES } from '../utils/langHelpers';
 import { AVATARS, BADGE_CATALOG, getRank } from '../utils/storage';
 import { hasUserApiKey } from '../utils/aiSettings';
+import { ClubConfig } from '../utils/authClient';
 import { sound } from '../utils/sound';
 import {
   AppWindow,
@@ -53,6 +54,7 @@ interface NavbarProps {
   onOpenInvite: () => void;
   authUsername: string | null;
   authRole?: UserRole;
+  clubConfig?: ClubConfig;
   onOpenLogin: () => void;
   onLogout: () => void;
 }
@@ -81,6 +83,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenInvite,
   authUsername,
   authRole = 'member',
+  clubConfig,
   onOpenLogin,
   onLogout,
 }) => {
@@ -103,23 +106,28 @@ export const Navbar: React.FC<NavbarProps> = ({
   const activeLevelKey: SkillLevel = profile.skillLevel ?? 'baslangic';
   const activeLevelInfo = SKILL_LEVELS[activeLevelKey];
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
+  const disabledSet = new Set(clubConfig?.disabledModules || []);
 
-  const primaryNav: { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[] = [
-    { id: 'home', label: 'Ana Sayfa', icon: <Home className="w-4 h-4" /> },
-    { id: 'academy', label: 'Akademi', icon: <BookOpen className="w-4 h-4" /> },
-    { id: 'practice', label: 'Pratik', icon: <Target className="w-4 h-4" /> },
-    { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-4 h-4" />, matchPrefix: 'game' },
-    { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-4 h-4" /> },
-  ];
+  const primaryNav = (
+    [
+      { id: 'home', label: 'Ana Sayfa', icon: <Home className="w-4 h-4" /> },
+      { id: 'academy', label: 'Akademi', icon: <BookOpen className="w-4 h-4" /> },
+      { id: 'practice', label: 'Pratik', icon: <Target className="w-4 h-4" /> },
+      { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-4 h-4" />, matchPrefix: 'game' },
+      { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-4 h-4" /> },
+    ] as { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[]
+  ).filter((item) => isAdmin || !disabledSet.has(item.id));
 
-  const studioNav: { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[] = [
-    { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
-    { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
-    { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
-    { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
-    { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
-    { id: 'multiplayer', label: 'Arena', desc: 'Çok Oyunculu Yarışma', icon: <Swords className="w-4 h-4" /> },
-  ];
+  const studioNav = (
+    [
+      { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
+      { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
+      { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
+      { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
+      { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
+      { id: 'multiplayer', label: 'Arena', desc: 'Çok Oyunculu Yarışma', icon: <Swords className="w-4 h-4" /> },
+    ] as { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[]
+  ).filter((item) => isAdmin || !disabledSet.has(item.id));
 
   const isNavActive = (item: { id: AppRoute; matchPrefix?: string }) => {
     if (route === item.id) return true;
@@ -188,10 +196,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               </div>
               <div className="text-left leading-tight">
                 <div className="font-bold tracking-tight text-sm sm:text-base text-white">
-                  KODARENA
+                  {clubConfig?.siteName || 'KODARENA'}
                 </div>
-                <div className="text-[10px] font-medium text-slate-400 hidden xl:block">
-                  Kodlama &amp; Kulüp Platformu
+                <div className="text-[10px] font-medium text-slate-400 hidden xl:block truncate max-w-[160px]">
+                  {clubConfig?.siteSubtitle || 'Kodlama & Kulüp Platformu'}
                 </div>
               </div>
             </button>

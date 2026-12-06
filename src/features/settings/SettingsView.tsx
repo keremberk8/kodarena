@@ -12,9 +12,13 @@ import {
 import { ALL_CODE_LANGUAGES } from '../../utils/langHelpers';
 import { AVATARS, createDefaultProfile } from '../../utils/storage';
 import {
+  AccentColor,
   AppSettings,
+  CardDensity,
+  CodeFontFamily,
   CodeFontSize,
   FontScale,
+  MascotSpeed,
   ThemeTone,
   loadAppSettings,
   saveAppSettings,
@@ -29,6 +33,7 @@ import { adminUpdateSiteSettings, fetchClubConfig } from '../../utils/authClient
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { sound } from '../../utils/sound';
 import {
+  AlertTriangle,
   Bot,
   CheckCircle2,
   Crown,
@@ -78,6 +83,24 @@ const TONE_OPTIONS: { id: ThemeTone; label: string; swatch: string; desc: string
   { id: 'forest', label: 'Koyu Orman', swatch: '#0A1715', desc: 'Yeşil alt tonlu huzurlu zemin' },
 ];
 
+const ACCENT_OPTIONS: { id: AccentColor; label: string; dot: string }[] = [
+  { id: 'emerald', label: 'Zümrüt', dot: 'bg-emerald-400' },
+  { id: 'sky', label: 'Gökyüzü', dot: 'bg-sky-400' },
+  { id: 'amber', label: 'Kehribar', dot: 'bg-amber-400' },
+  { id: 'indigo', label: 'İndigo', dot: 'bg-indigo-400' },
+  { id: 'rose', label: 'Gül', dot: 'bg-rose-400' },
+];
+
+const MODULE_TOGGLES: { id: string; label: string }[] = [
+  { id: 'games', label: '5 Seçkin Oyun' },
+  { id: 'multiplayer', label: 'Çok Oyunculu Arena' },
+  { id: 'github', label: 'GitHub Repo İnceleyici' },
+  { id: 'advisor', label: 'Ödev Önerici' },
+  { id: 'winforms', label: 'C# Formlar (OOP)' },
+  { id: 'arduino', label: 'Arduino Lab' },
+  { id: 'sandbox', label: 'Çalışma Odası' },
+];
+
 const OUTFIT_LIST: { id: MascotOutfit; label: string; src?: string }[] = [
   { id: 'auto', label: 'Otomatik' },
   { id: 'casual', label: 'Kot Ceket', src: '/mascot/casual.png' },
@@ -113,12 +136,19 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Admin Site Settings State
+  // Admin Mega Site Settings State
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const [siteName, setSiteName] = useState('KODARENA');
+  const [siteSubtitle, setSiteSubtitle] = useState('Kodlama & Kulüp Platformu');
   const [siteMotd, setSiteMotd] = useState('');
   const [allowRegistration, setAllowRegistration] = useState(true);
   const [allowGuest, setAllowGuest] = useState(true);
+  const [maintenanceMode, setMaintenanceMode] = useState(false);
+  const [maintenanceMessage, setMaintenanceMessage] = useState(
+    'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!'
+  );
+  const [xpMultiplier, setXpMultiplier] = useState(1);
+  const [disabledModules, setDisabledModules] = useState<string[]>([]);
   const [savingSite, setSavingSite] = useState(false);
 
   useEffect(() => {
@@ -130,9 +160,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     if (isAdmin) {
       void fetchClubConfig().then((cfg) => {
         if (cfg.siteName) setSiteName(cfg.siteName);
+        if (cfg.siteSubtitle) setSiteSubtitle(cfg.siteSubtitle);
         if (cfg.motd !== undefined) setSiteMotd(cfg.motd);
         setAllowRegistration(cfg.allowRegistration !== false);
         setAllowGuest(cfg.allowGuest !== false);
+        setMaintenanceMode(Boolean(cfg.maintenanceMode));
+        if (cfg.maintenanceMessage) setMaintenanceMessage(cfg.maintenanceMessage);
+        setXpMultiplier(cfg.xpMultiplier || 1);
+        setDisabledModules(cfg.disabledModules || []);
       });
     }
     return () => window.removeEventListener('kodarena:ai-settings-changed', syncAi);
@@ -208,18 +243,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     }
   };
 
+  const toggleModuleDisabled = (modId: string) => {
+    sound.click();
+    setDisabledModules((prev) =>
+      prev.includes(modId) ? prev.filter((x) => x !== modId) : [...prev, modId]
+    );
+  };
+
   const handleSaveSiteSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSite(true);
     const res = await adminUpdateSiteSettings({
       siteName,
+      siteSubtitle,
       motd: siteMotd,
       allowRegistration,
       allowGuest,
+      maintenanceMode,
+      maintenanceMessage,
+      xpMultiplier,
+      disabledModules,
     });
     setSavingSite(false);
-    if (res.ok) notify('ok', 'Genel site ayarları sunucuya kaydedildi!');
-    else notify('err', res.error || 'Site ayarları kaydedilemedi.');
+    if (res.ok) {
+      window.dispatchEvent(new CustomEvent('kodarena:club-config-changed'));
+      notify('ok', 'Mega Site Ayarları sunucuya kaydedildi ve canlıya yansıdı!');
+    } else {
+      notify('err', res.error || 'Site ayarları kaydedilemedi.');
+    }
   };
 
   const tabs: { id: SettingsTab; label: string; icon: React.ReactNode }[] = [
@@ -228,7 +279,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     { id: 'ai_audio', label: 'AI, Ses & Mobil', icon: <Sliders className="w-4 h-4" /> },
     { id: 'data', label: 'Veri & Hesap', icon: <Database className="w-4 h-4" /> },
     ...(isAdmin
-      ? [{ id: 'site' as SettingsTab, label: 'Site Ayarları', icon: <Crown className="w-4 h-4" /> }]
+      ? [{ id: 'site' as SettingsTab, label: 'Mega Ayarlar', icon: <Crown className="w-4 h-4" /> }]
       : []),
   ];
 
@@ -236,7 +287,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
       <PageHeaderBar
         title="Ayarlar"
-        subtitle="Profil, tema tonu, yazı boyutu, AI sağlayıcısı, ses, veri yedeği ve site tercihleri"
+        subtitle="Profil, tema tonu, vurgu rengi, yazı boyutu, editör, AI, ses, veri yedeği ve Mega Ayarlar"
         onBack={onBack}
       />
 
@@ -265,7 +316,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               sound.click();
               setTab(t.id);
             }}
-            className={`flex-1 min-w-[130px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[125px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer ${
               tab === t.id
                 ? 'bg-emerald-500 text-slate-950'
                 : 'text-slate-300 hover:bg-[#0B1220]'
@@ -342,7 +393,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </form>
 
           <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
-            <h2 className="text-sm font-bold text-white">Öğrenme Tercihleri</h2>
+            <h2 className="text-sm font-bold text-white">Öğrenme &amp; Pratik Tercihleri</h2>
 
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-400">Varsayılan Programlama Dili</label>
@@ -424,6 +475,53 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
+            <div className="grid sm:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => updateAppPref((s) => ({ ...s, autoAdvanceQuiz: !s.autoAdvanceQuiz }))}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              >
+                <span className="text-xs font-semibold text-white">Doğruda Sonraki Soru</span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                    appSettings.autoAdvanceQuiz ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {appSettings.autoAdvanceQuiz ? 'AÇIK' : 'KAPALI'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => updateAppPref((s) => ({ ...s, ctrlEnterRun: !s.ctrlEnterRun }))}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              >
+                <span className="text-xs font-semibold text-white">Ctrl+Enter Kod Çalıştır</span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                    appSettings.ctrlEnterRun ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {appSettings.ctrlEnterRun ? 'AÇIK' : 'KAPALI'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => updateAppPref((s) => ({ ...s, dailyReminder: !s.dailyReminder }))}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              >
+                <span className="text-xs font-semibold text-white">Günlük Seri Hatırlatıcı</span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                    appSettings.dailyReminder ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {appSettings.dailyReminder ? 'AÇIK' : 'KAPALI'}
+                </span>
+              </button>
+            </div>
+
             <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800">
               <div>
                 <div className="text-sm font-semibold text-white flex items-center gap-1.5">
@@ -457,7 +555,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {tab === 'appearance' && (
         <div className="space-y-5">
           <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
-            <h2 className="text-sm font-bold text-white">Tema Tonu &amp; Okunabilirlik</h2>
+            <h2 className="text-sm font-bold text-white">Tema Tonu, Vurgu &amp; Okunabilirlik</h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {TONE_OPTIONS.map((t) => {
                 const active = appSettings.themeTone === t.id;
@@ -486,13 +584,34 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               })}
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4 pt-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-400">Vurgu Rengi</label>
+              <div className="flex flex-wrap gap-2">
+                {ACCENT_OPTIONS.map((ac) => (
+                  <button
+                    key={ac.id}
+                    type="button"
+                    onClick={() => updateAppPref((s) => ({ ...s, accentColor: ac.id }))}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
+                      appSettings.accentColor === ac.id
+                        ? 'border-white bg-[#0B1220] text-white'
+                        : 'border-slate-800 bg-[#0B1220]/70 text-slate-400'
+                    }`}
+                  >
+                    <span className={`w-3 h-3 rounded-full ${ac.dot}`} />
+                    <span>{ac.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-400">Genel Yazı Boyutu</label>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5">
                   {(
                     [
-                      { id: 'compact', label: 'Kompakt' },
+                      { id: 'compact', label: 'Küçük' },
                       { id: 'normal', label: 'Normal' },
                       { id: 'large', label: 'Büyük' },
                     ] as { id: FontScale; label: string }[]
@@ -514,8 +633,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-slate-400">Kod Editörü Yazı Boyutu</label>
-                <div className="grid grid-cols-4 gap-2">
+                <label className="text-xs font-medium text-slate-400">Kod Font Boyutu</label>
+                <div className="grid grid-cols-4 gap-1.5">
                   {([12, 13, 14, 16] as CodeFontSize[]).map((px) => (
                     <button
                       key={px}
@@ -527,25 +646,72 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                           : 'bg-[#0B1220] border-slate-800 text-slate-300'
                       }`}
                     >
-                      {px}px
+                      {px}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-400">Kod Font Ailesi</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'jetbrains', label: 'JetBrains' },
+                      { id: 'system', label: 'Sistem' },
+                    ] as { id: CodeFontFamily; label: string }[]
+                  ).map((cf) => (
+                    <button
+                      key={cf.id}
+                      type="button"
+                      onClick={() => updateAppPref((s) => ({ ...s, codeFontFamily: cf.id }))}
+                      className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                        appSettings.codeFontFamily === cf.id
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {cf.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-slate-400">Kart Yoğunluğu</label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'comfortable', label: 'Rahat' },
+                      { id: 'compact', label: 'Kompakt' },
+                    ] as { id: CardDensity; label: string }[]
+                  ).map((cd) => (
+                    <button
+                      key={cd.id}
+                      type="button"
+                      onClick={() => updateAppPref((s) => ({ ...s, cardDensity: cd.id }))}
+                      className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
+                        appSettings.cardDensity === cd.id
+                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {cd.label}
                     </button>
                   ))}
                 </div>
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-3 pt-1">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, reducedMotion: !s.reducedMotion }))}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
               >
-                <div>
-                  <div className="text-xs font-bold text-white">Animasyonları Azalt</div>
-                  <div className="text-[11px] text-slate-400">Sade ve sabit arayüz için aç</div>
-                </div>
+                <span className="text-xs font-bold text-white">Animasyonları Azalt</span>
                 <span
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                     appSettings.reducedMotion ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                   }`}
                 >
@@ -555,23 +721,55 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => updateAppPref((s) => ({ ...s, showMascot: !s.showMascot }))}
-                className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                onClick={() => updateAppPref((s) => ({ ...s, highContrast: !s.highContrast }))}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
               >
-                <div>
-                  <div className="text-xs font-bold text-white flex items-center gap-1.5">
-                    <Bot className="w-3.5 h-3.5 text-emerald-400" /> Sağ Alttaki Kod Hoca
-                  </div>
-                  <div className="text-[11px] text-slate-400">Asistan balonu ve karakter görünümü</div>
-                </div>
+                <span className="text-xs font-bold text-white">Yüksek Kontrast</span>
                 <span
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                    appSettings.highContrast ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {appSettings.highContrast ? 'AÇIK' : 'KAPALI'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => updateAppPref((s) => ({ ...s, showMascot: !s.showMascot }))}
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              >
+                <span className="text-xs font-bold text-white flex items-center gap-1">
+                  <Bot className="w-3.5 h-3.5 text-emerald-400" /> Kod Hoca
+                </span>
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                     appSettings.showMascot ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
                   }`}
                 >
                   {appSettings.showMascot ? 'GÖRÜNÜR' : 'GİZLİ'}
                 </span>
               </button>
+
+              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800">
+                <span className="text-xs font-bold text-white">Hız</span>
+                <div className="flex gap-1">
+                  {(['slow', 'normal', 'fast'] as MascotSpeed[]).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => updateAppPref((s) => ({ ...s, mascotSpeed: sp }))}
+                      className={`px-2 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                        appSettings.mascotSpeed === sp
+                          ? 'bg-emerald-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      {sp === 'slow' ? 'Yavaş' : sp === 'fast' ? 'Hızlı' : 'Normal'}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -670,25 +868,48 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 )}
                 <div>
                   <div className="text-xs font-bold text-white">Oyun &amp; Buton Sesleri</div>
-                  <div className="text-[11px] text-slate-400">Doğru/yanlış ve buton efektleri</div>
+                  <div className="text-[11px] text-slate-400">Doğru/yanlış ve seviye efektleri</div>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const next = !profile.soundEnabled;
-                    sound.setEnabled(next);
-                    if (next) sound.levelUp();
-                    onUpdateProfile((p) => ({ ...p, soundEnabled: next }));
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                    profile.soundEnabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  {profile.soundEnabled ? 'AÇIK' : 'SESSİZ'}
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !profile.soundEnabled;
+                  sound.setEnabled(next);
+                  if (next) sound.levelUp();
+                  onUpdateProfile((p) => ({ ...p, soundEnabled: next }));
+                }}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                  profile.soundEnabled ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                {profile.soundEnabled ? 'AÇIK' : 'SESSİZ'}
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-slate-400">Ses Testi:</span>
+              <button
+                type="button"
+                onClick={() => sound.correct()}
+                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-emerald-300 cursor-pointer"
+              >
+                Doğru
+              </button>
+              <button
+                type="button"
+                onClick={() => sound.wrong()}
+                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-rose-300 cursor-pointer"
+              >
+                Yanlış
+              </button>
+              <button
+                type="button"
+                onClick={() => sound.levelUp()}
+                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-amber-300 cursor-pointer"
+              >
+                Seviye Atla
+              </button>
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -801,22 +1022,27 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* TAB 5: SITE-WIDE ADMIN SETTINGS */}
+      {/* TAB 5: MEGA ADMIN SETTINGS */}
       {tab === 'site' && isAdmin && (
         <form
           onSubmit={(e) => void handleSaveSiteSettings(e)}
-          className="rounded-2xl border border-amber-500/35 bg-[#131C2E] p-5 space-y-4"
+          className="rounded-2xl border border-amber-500/35 bg-[#131C2E] p-5 space-y-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <Shield className="w-4 h-4 text-amber-400" /> Genel Kulüp &amp; Site Ayarları
-            </h2>
+            <div>
+              <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                <Shield className="w-4 h-4 text-amber-400" /> Mega Site Ayarları (Tam Kontrol)
+              </h2>
+              <p className="text-xs text-slate-400">
+                Başlık, alt başlık, bakım modu, XP etkinliği, üyelik erişimi ve tüm modülleri canlı kontrol et.
+              </p>
+            </div>
             <button
               type="button"
               onClick={() => onNavigate('admin')}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer"
             >
-              <Crown className="w-3.5 h-3.5" /> Baş Admin Paneline Git
+              <Crown className="w-3.5 h-3.5" /> Kullanıcılar &amp; Block Paneline Git
             </button>
           </div>
 
@@ -832,18 +1058,29 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-400">Ana Sayfa Karşılama Mesajı (MOTD)</label>
+              <label className="text-xs font-medium text-slate-400">Üst Çubuk Alt Başlığı</label>
               <input
                 type="text"
-                value={siteMotd}
-                onChange={(e) => setSiteMotd(e.target.value)}
-                maxLength={240}
+                value={siteSubtitle}
+                onChange={(e) => setSiteSubtitle(e.target.value)}
+                maxLength={64}
                 className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
               />
             </div>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label className="text-xs font-medium text-slate-400">Ana Sayfa Karşılama Mesajı (MOTD)</label>
+            <input
+              type="text"
+              value={siteMotd}
+              onChange={(e) => setSiteMotd(e.target.value)}
+              maxLength={240}
+              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+            />
+          </div>
+
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => setAllowRegistration((v) => !v)}
@@ -851,7 +1088,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div>
                 <div className="text-xs font-bold text-white">Yeni Üye Kayıtları</div>
-                <div className="text-[11px] text-slate-400">Kayıt Ol formunu aç veya kapat</div>
+                <div className="text-[11px] text-slate-400">Kayıt Ol formunu aç/kapa</div>
               </div>
               <span
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
@@ -869,7 +1106,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             >
               <div>
                 <div className="text-xs font-bold text-white">Misafir Modu Girişi</div>
-                <div className="text-[11px] text-slate-400">Üyeliksiz ziyaretçi erişimi</div>
+                <div className="text-[11px] text-slate-400">Üyeliksiz giriş izni</div>
               </div>
               <span
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
@@ -879,6 +1116,87 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {allowGuest ? 'AÇIK' : 'KAPALI'}
               </span>
             </button>
+
+            <button
+              type="button"
+              onClick={() => setMaintenanceMode((v) => !v)}
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+            >
+              <div>
+                <div className="text-xs font-bold text-white flex items-center gap-1">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-400" /> Bakım Modu
+                </div>
+                <div className="text-[11px] text-slate-400">Yöneticiler hariç kilitle</div>
+              </div>
+              <span
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                  maintenanceMode ? 'bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                {maintenanceMode ? 'AÇIK' : 'KAPALI'}
+              </span>
+            </button>
+          </div>
+
+          {maintenanceMode && (
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-amber-300">Bakım Ekranı Mesajı</label>
+              <input
+                type="text"
+                value={maintenanceMessage}
+                onChange={(e) => setMaintenanceMessage(e.target.value)}
+                maxLength={240}
+                className="w-full rounded-xl border border-amber-500/40 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+              />
+            </div>
+          )}
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-400">Kulüp Etkinliği XP Çarpanı</label>
+              <div className="grid grid-cols-4 gap-2">
+                {[1, 1.5, 2, 3].map((mult) => (
+                  <button
+                    key={mult}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setXpMultiplier(mult);
+                    }}
+                    className={`py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                      xpMultiplier === mult
+                        ? 'bg-amber-400 text-slate-950 border-amber-400'
+                        : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {mult}x XP
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-slate-400">Modül Görünürlüğü (Üyeler İçin)</label>
+              <div className="flex flex-wrap gap-1.5">
+                {MODULE_TOGGLES.map((m) => {
+                  const disabled = disabledModules.includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => toggleModuleDisabled(m.id)}
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                        disabled
+                          ? 'bg-rose-500/15 border-rose-500/35 text-rose-300 line-through'
+                          : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-200'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           <div className="flex justify-end">
@@ -888,7 +1206,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>{savingSite ? 'Kaydediliyor...' : 'Site Ayarlarını Kaydet'}</span>
+              <span>{savingSite ? 'Kaydediliyor...' : 'Mega Ayarları Kaydet'}</span>
             </button>
           </div>
         </form>

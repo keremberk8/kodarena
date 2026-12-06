@@ -21,6 +21,8 @@ import {
 import { sound } from '../../utils/sound';
 import {
   Ban,
+  CheckCircle2,
+  ClipboardList,
   Crown,
   Download,
   Edit3,
@@ -45,7 +47,12 @@ interface AdminPanelViewProps {
   onBack: () => void;
 }
 
-type AdminTab = 'users' | 'announcements' | 'quests' | 'system';
+type AdminTab = 'users' | 'announcements' | 'quests' | 'system' | 'logs';
+
+const isProtectedSuper = (username: string) => {
+  const low = username.toLowerCase();
+  return low === 'admin' || low === 'keremberk8';
+};
 
 export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   currentUsername,
@@ -77,6 +84,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
   const [editSkill, setEditSkill] = useState<SkillLevel>('baslangic');
   const [editRole, setEditRole] = useState<UserRole>('member');
   const [editBanned, setEditBanned] = useState(false);
+  const [editBanReason, setEditBanReason] = useState('');
   const [editNewPw, setEditNewPw] = useState('');
 
   // Announcements state
@@ -166,7 +174,23 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
     setEditSkill(u.skillLevel || 'baslangic');
     setEditRole(u.role || 'member');
     setEditBanned(Boolean(u.banned));
+    setEditBanReason(u.banReason || '');
     setEditNewPw('');
+  };
+
+  const handleToggleBlockUser = async (u: AuthAccount) => {
+    if (isProtectedSuper(u.username)) return;
+    const nextBan = !u.banned;
+    const res = await adminUpdateUser(u.username, {
+      banned: nextBan,
+      banReason: nextBan ? 'Yönetici tarafından engellendi' : '',
+    });
+    if (res.ok) {
+      notify('ok', nextBan ? `@${u.username} engellendi.` : `@${u.username} engeli kaldırıldı.`);
+      await refresh();
+    } else {
+      notify('err', res.error || 'İşlem başarısız.');
+    }
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -202,6 +226,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       skillLevel: editSkill,
       role: isSuperAdmin ? editRole : undefined,
       banned: editBanned,
+      banReason: editBanned ? editBanReason : '',
       newPassword: editNewPw.trim() ? editNewPw.trim() : undefined,
     });
     if (res.ok) {
@@ -378,13 +403,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       )}
 
       {/* Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#131C2E]">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#131C2E]">
         {(
           [
             { id: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
             { id: 'announcements', label: 'Duyurular', icon: <Megaphone className="w-4 h-4" /> },
             { id: 'quests', label: 'Kulüp Görevleri', icon: <Target className="w-4 h-4" /> },
             { id: 'system', label: 'Sistem & Yedek', icon: <Sparkles className="w-4 h-4" /> },
+            { id: 'logs', label: 'Aktivite Logları', icon: <ClipboardList className="w-4 h-4" /> },
           ] as { id: AdminTab; label: string; icon: React.ReactNode }[]
         ).map((t) => (
           <button
@@ -500,7 +526,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           {/* Mobile Card List */}
           <div className="md:hidden space-y-2.5">
             {filteredUsers.map((u) => {
-              const protectedSuper = u.username.toLowerCase() === 'keremberk8';
+              const protectedSuper = isProtectedSuper(u.username);
               return (
                 <div
                   key={u.username}
@@ -515,7 +541,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                           {roleBadge(u.role)}
                           {u.banned && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
-                              BANLI
+                              ENGELLİ
                             </span>
                           )}
                         </div>
@@ -526,7 +552,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <div className="text-[11px] text-slate-400">{u.xp} XP</div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-800/70">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1 border-t border-slate-800/70">
                     <button
                       type="button"
                       onClick={() => openEditModal(u)}
@@ -535,23 +561,37 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <Edit3 className="w-3.5 h-3.5" /> Düzenle
                     </button>
                     {!protectedSuper && (
-                      confirmDeleteUser === u.username ? (
+                      <>
                         <button
                           type="button"
-                          onClick={() => void handleDeleteUser(u.username)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                          onClick={() => void handleToggleBlockUser(u)}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+                            u.banned
+                              ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                              : 'bg-amber-500/15 border-amber-500/35 text-amber-300'
+                          }`}
                         >
-                          Silmeyi Onayla
+                          {u.banned ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                          <span>{u.banned ? 'Engeli Aç' : 'Block'}</span>
                         </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteUser(u.username)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" /> Sil
-                        </button>
-                      )
+                        {confirmDeleteUser === u.username ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeleteUser(u.username)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold cursor-pointer"
+                          >
+                            Silmeyi Onayla
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteUser(u.username)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-300 border border-rose-500/30 text-xs cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" /> Sil
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </div>
@@ -574,7 +614,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-800/80">
                 {filteredUsers.map((u) => {
-                  const protectedSuper = u.username.toLowerCase() === 'keremberk8';
+                  const protectedSuper = isProtectedSuper(u.username);
                   return (
                     <tr key={u.username} className="hover:bg-slate-800/30">
                       <td className="px-3.5 py-2.5">
@@ -585,7 +625,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                           </span>
                           {u.banned && (
                             <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">
-                              BANLI
+                              ENGELLİ
                             </span>
                           )}
                         </div>
@@ -608,24 +648,39 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                             <Edit3 className="w-3.5 h-3.5" /> Düzenle
                           </button>
                           {!protectedSuper && (
-                            confirmDeleteUser === u.username ? (
+                            <>
                               <button
                                 type="button"
-                                onClick={() => void handleDeleteUser(u.username)}
-                                className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer"
+                                onClick={() => void handleToggleBlockUser(u)}
+                                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-xs font-semibold cursor-pointer ${
+                                  u.banned
+                                    ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/35 text-emerald-300'
+                                    : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/35 text-amber-300'
+                                }`}
+                                title={u.banned ? 'Engeli Kaldır' : 'Kullanıcıyı Engelle (Block)'}
                               >
-                                Onayla
+                                {u.banned ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Ban className="w-3.5 h-3.5" />}
+                                <span>{u.banned ? 'Aç' : 'Block'}</span>
                               </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteUser(u.username)}
-                                className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 cursor-pointer"
-                                title="Kullanıcıyı Sil"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            )
+                              {confirmDeleteUser === u.username ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteUser(u.username)}
+                                  className="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer"
+                                >
+                                  Onayla
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmDeleteUser(u.username)}
+                                  className="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 cursor-pointer"
+                                  title="Kullanıcıyı Sil"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </>
                           )}
                         </div>
                       </td>
@@ -960,6 +1015,38 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         </section>
       )}
 
+      {/* TAB 5: ACTIVITY LOGS */}
+      {tab === 'logs' && (
+        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <h2 className="text-sm font-bold text-white">Son Yönetici İşlemleri ({overview?.logs?.length || 0})</h2>
+          {(overview?.logs || []).length === 0 ? (
+            <p className="text-xs text-slate-400">Henüz kayıtlı yönetici işlemi yok.</p>
+          ) : (
+            <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+              {overview?.logs?.map((lg) => (
+                <div
+                  key={lg.id}
+                  className="rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-bold text-amber-300">@{lg.actor}</span>
+                    <span className="text-slate-200">{lg.action}</span>
+                    {lg.target && (
+                      <span className="px-2 py-0.5 rounded bg-slate-800 text-sky-300 font-mono text-[11px]">
+                        {lg.target}
+                      </span>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-slate-500">
+                    {new Date(lg.createdAt).toLocaleString('tr-TR')}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* Edit User Modal */}
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
@@ -1043,34 +1130,48 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               </div>
             </div>
 
-            {isSuperAdmin && editingUser.username.toLowerCase() !== 'keremberk8' && (
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[11px] text-slate-400">Yetki Rolü</label>
-                  <select
-                    value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as UserRole)}
-                    className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
-                  >
-                    <option value="member">Üye</option>
-                    <option value="admin">Admin</option>
-                    <option value="superadmin">Baş Admin</option>
-                  </select>
+            {isSuperAdmin && !isProtectedSuper(editingUser.username) && (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-slate-400">Yetki Rolü</label>
+                    <select
+                      value={editRole}
+                      onChange={(e) => setEditRole(e.target.value as UserRole)}
+                      className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                    >
+                      <option value="member">Üye</option>
+                      <option value="admin">Admin</option>
+                      <option value="superadmin">Baş Admin</option>
+                    </select>
+                  </div>
+                  <div className="flex items-end">
+                    <button
+                      type="button"
+                      onClick={() => setEditBanned((b) => !b)}
+                      className={`w-full py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
+                        editBanned
+                          ? 'bg-rose-600 border-rose-500 text-white'
+                          : 'bg-[#0B1220] border-slate-700 text-slate-300'
+                      }`}
+                    >
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>{editBanned ? 'Engelli (Engeli Aç)' : 'Kullanıcıyı Engelle'}</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-end">
-                  <button
-                    type="button"
-                    onClick={() => setEditBanned((b) => !b)}
-                    className={`w-full py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
-                      editBanned
-                        ? 'bg-rose-600 border-rose-500 text-white'
-                        : 'bg-[#0B1220] border-slate-700 text-slate-300'
-                    }`}
-                  >
-                    <Ban className="w-3.5 h-3.5" />
-                    <span>{editBanned ? 'Hesap Askıda (Aç)' : 'Hesabı Askıya Al'}</span>
-                  </button>
-                </div>
+                {editBanned && (
+                  <div className="space-y-1">
+                    <label className="text-[11px] text-rose-300">Engelleme (Block) Sebebi</label>
+                    <input
+                      type="text"
+                      value={editBanReason}
+                      onChange={(e) => setEditBanReason(e.target.value)}
+                      placeholder="ör. Kural ihlali veya spam"
+                      className="w-full rounded-xl border border-rose-500/40 bg-[#0B1220] px-3 py-2 text-xs text-white"
+                    />
+                  </div>
+                )}
               </div>
             )}
 

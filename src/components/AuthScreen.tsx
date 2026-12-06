@@ -9,6 +9,8 @@ import { AlertCircle, ArrowRight, KeyRound, LogIn, Sparkles, UserPlus } from 'lu
 
 interface AuthScreenProps {
   invitedBy?: string | null;
+  allowRegistration?: boolean;
+  allowGuest?: boolean;
   onAuthenticated: (account: AuthAccount, token?: string) => void;
   onContinueGuest: () => void;
   onOpenAiSettings: () => void;
@@ -16,11 +18,15 @@ interface AuthScreenProps {
 
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   invitedBy,
+  allowRegistration = true,
+  allowGuest = true,
   onAuthenticated,
   onContinueGuest,
   onOpenAiSettings,
 }) => {
-  const [tab, setTab] = useState<'login' | 'register'>('register');
+  const [tab, setTab] = useState<'login' | 'register'>(() =>
+    allowRegistration ? 'register' : 'login'
+  );
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [avatar, setAvatar] = useState('🦊');
@@ -248,9 +254,23 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </div>
             )}
 
+            {tab === 'register' && !allowRegistration && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200">
+                Yeni üye kayıtları şu anda yönetici tarafından kapatıldı. Mevcut hesabınla{' '}
+                <button
+                  type="button"
+                  onClick={() => setTab('login')}
+                  className="underline font-bold cursor-pointer"
+                >
+                  Giriş Yap
+                </button>{' '}
+                sekmesini kullanabilirsin.
+              </div>
+            )}
+
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (tab === 'register' && !allowRegistration)}
               className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 transition cursor-pointer"
             >
               <span>
@@ -266,16 +286,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           <div className="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
             <span>Hesap açınca puanların otomatik sıralamaya girer.</span>
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                onContinueGuest();
-              }}
-              className="text-slate-300 hover:text-white underline cursor-pointer"
-            >
-              Misafir olarak gir →
-            </button>
+            {allowGuest && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  onContinueGuest();
+                }}
+                className="text-slate-300 hover:text-white underline cursor-pointer"
+              >
+                Misafir olarak gir →
+              </button>
+            )}
           </div>
         </div>
       </div>

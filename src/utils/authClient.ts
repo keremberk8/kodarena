@@ -6,6 +6,7 @@ export interface AuthAccount {
   avatar: string;
   role?: UserRole;
   banned?: boolean;
+  banReason?: string;
   bonusPoints?: number;
   skillLevel: SkillLevel;
   placementRank?: DifficultyTier;
@@ -16,6 +17,14 @@ export interface AuthAccount {
   badgesCount: number;
   totalScore: number;
   updatedAt?: string;
+}
+
+export interface AdminLogItem {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  createdAt: string;
 }
 
 export interface AuthSession {
@@ -53,8 +62,13 @@ export interface ClubConfig {
   quests: ClubQuest[];
   motd: string;
   siteName?: string;
+  siteSubtitle?: string;
   allowRegistration?: boolean;
   allowGuest?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  xpMultiplier?: number;
+  disabledModules?: string[];
 }
 
 export interface AdminOverview {
@@ -70,6 +84,15 @@ export interface AdminOverview {
   announcements: ClubAnnouncement[];
   quests: ClubQuest[];
   motd: string;
+  siteName?: string;
+  siteSubtitle?: string;
+  allowRegistration?: boolean;
+  allowGuest?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  xpMultiplier?: number;
+  disabledModules?: string[];
+  logs?: AdminLogItem[];
 }
 
 const SESSION_KEY = 'kodarena_auth_session_v1';
@@ -256,8 +279,13 @@ export async function fetchClubConfig(): Promise<ClubConfig> {
         quests: Array.isArray(data.quests) ? data.quests : [],
         motd: typeof data.motd === 'string' ? data.motd : '',
         siteName: typeof data.siteName === 'string' ? data.siteName : 'KODARENA',
+        siteSubtitle: typeof data.siteSubtitle === 'string' ? data.siteSubtitle : 'Kodlama & Kulüp Platformu',
         allowRegistration: data.allowRegistration !== false,
         allowGuest: data.allowGuest !== false,
+        maintenanceMode: Boolean(data.maintenanceMode),
+        maintenanceMessage: typeof data.maintenanceMessage === 'string' ? data.maintenanceMessage : '',
+        xpMultiplier: Number(data.xpMultiplier) || 1,
+        disabledModules: Array.isArray(data.disabledModules) ? data.disabledModules : [],
       };
     }
   } catch {
@@ -268,8 +296,13 @@ export async function fetchClubConfig(): Promise<ClubConfig> {
     quests: [],
     motd: '',
     siteName: 'KODARENA',
+    siteSubtitle: 'Kodlama & Kulüp Platformu',
     allowRegistration: true,
     allowGuest: true,
+    maintenanceMode: false,
+    maintenanceMessage: '',
+    xpMultiplier: 1,
+    disabledModules: [],
   };
 }
 
@@ -330,6 +363,7 @@ export async function adminUpdateUser(
     gamePoints: number;
     bonusPoints: number;
     banned: boolean;
+    banReason: string;
     role: UserRole;
     newPassword: string;
   }>
@@ -458,9 +492,14 @@ export async function adminUpdateMotd(motd: string): Promise<{ ok: boolean; erro
 
 export async function adminUpdateSiteSettings(payload: {
   siteName?: string;
+  siteSubtitle?: string;
   motd?: string;
   allowRegistration?: boolean;
   allowGuest?: boolean;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  xpMultiplier?: number;
+  disabledModules?: string[];
 }): Promise<{ ok: boolean; error?: string }> {
   try {
     const resp = await fetch('/api/admin/site-settings', {

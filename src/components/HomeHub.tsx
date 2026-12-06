@@ -105,9 +105,14 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
   useEffect(() => {
     const sync = () => setHasKey(hasUserApiKey());
+    const loadCfg = () => void fetchClubConfig().then((cfg) => setClubConfig(cfg));
+    loadCfg();
     window.addEventListener('kodarena:ai-settings-changed', sync);
-    void fetchClubConfig().then((cfg) => setClubConfig(cfg));
-    return () => window.removeEventListener('kodarena:ai-settings-changed', sync);
+    window.addEventListener('kodarena:club-config-changed', loadCfg);
+    return () => {
+      window.removeEventListener('kodarena:ai-settings-changed', sync);
+      window.removeEventListener('kodarena:club-config-changed', loadCfg);
+    };
   }, []);
 
   const go = (r: AppRoute) => {
@@ -223,6 +228,14 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               <span>Canlı Sıralama</span>
               <span className="text-slate-600">·</span>
               <span>Claude / Codex / Gemini</span>
+              {(clubConfig.xpMultiplier || 1) > 1 && (
+                <>
+                  <span className="text-slate-600">·</span>
+                  <span className="text-amber-300 font-bold">
+                    ⚡ {clubConfig.xpMultiplier}x XP Etkinliği!
+                  </span>
+                </>
+              )}
             </div>
 
             <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-white leading-tight">

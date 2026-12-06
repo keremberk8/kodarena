@@ -6,6 +6,8 @@ import { sound } from './utils/sound';
 import {
   AuthAccount,
   AuthSession,
+  ClubConfig,
+  fetchClubConfig,
   loadAuthSession,
   logoutAuthSession,
   saveAuthSession,
@@ -74,14 +76,34 @@ export function App() {
     return initial;
   });
 
+  const [clubConfig, setClubConfig] = useState<ClubConfig>({
+    announcements: [],
+    quests: [],
+    motd: '',
+    siteName: 'KODARENA',
+    siteSubtitle: 'Kodlama & Kulüp Platformu',
+    allowRegistration: true,
+    allowGuest: true,
+    maintenanceMode: false,
+    maintenanceMessage: '',
+    xpMultiplier: 1,
+    disabledModules: [],
+  });
+
   useEffect(() => {
     saveProfile(profile);
   }, [profile]);
 
   useEffect(() => {
     const onAppSettings = () => setAppSettings(loadAppSettings());
+    const loadCfg = () => void fetchClubConfig().then((cfg) => setClubConfig(cfg));
+    loadCfg();
     window.addEventListener('kodarena:app-settings-changed', onAppSettings);
-    return () => window.removeEventListener('kodarena:app-settings-changed', onAppSettings);
+    window.addEventListener('kodarena:club-config-changed', loadCfg);
+    return () => {
+      window.removeEventListener('kodarena:app-settings-changed', onAppSettings);
+      window.removeEventListener('kodarena:club-config-changed', loadCfg);
+    };
   }, []);
 
   useEffect(() => {
@@ -183,18 +205,47 @@ export function App() {
   };
 
   const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
+  const isAdminUser = authSession?.role === 'superadmin' || authSession?.role === 'admin';
 
   if (showAuthGate) {
     return (
       <>
         <AuthScreen
           invitedBy={invitedBy}
+          allowRegistration={clubConfig.allowRegistration}
+          allowGuest={clubConfig.allowGuest}
           onAuthenticated={handleAuthenticated}
           onContinueGuest={handleContinueGuest}
           onOpenAiSettings={() => setShowAiSettings(true)}
         />
         <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
       </>
+    );
+  }
+
+  if (clubConfig.maintenanceMode && !isAdminUser) {
+    return (
+      <div className="min-h-screen bg-[#0B1220] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-2xl border border-amber-500/35 bg-[#131C2E] p-7 text-center space-y-4 shadow-2xl">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center mx-auto text-2xl">
+            🛠️
+          </div>
+          <h1 className="text-xl font-bold text-white">
+            {clubConfig.siteName || 'KODARENA'} Bakım Modunda
+          </h1>
+          <p className="text-sm text-slate-300 leading-relaxed">
+            {clubConfig.maintenanceMessage ||
+              'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!'}
+          </p>
+          <button
+            type="button"
+            onClick={() => setForceAuthScreen(true)}
+            className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer"
+          >
+            Yönetici Girişi
+          </button>
+        </div>
+      </div>
     );
   }
 
@@ -213,6 +264,7 @@ export function App() {
         onOpenInvite={() => setShowInviteModal(true)}
         authUsername={authSession?.username ?? null}
         authRole={authSession?.role}
+        clubConfig={clubConfig}
         onOpenLogin={() => setForceAuthScreen(true)}
         onLogout={handleLogout}
       />

@@ -30,6 +30,20 @@
     transition-duration: 0.01ms !important;
   }
 
+  html.high-contrast body {
+    filter: contrast(1.08);
+  }
+
+  html[data-code-font="system"] code,
+  html[data-code-font="system"] pre,
+  html[data-code-font="system"] textarea.code-font {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  html[data-density="compact"] main {
+    letter-spacing: -0.005em;
+  }
+
   code, pre, textarea.code-font {
     font-family: var(--font-mono);
     font-size: var(--code-font-size, 13px);

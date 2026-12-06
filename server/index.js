@@ -151,6 +151,10 @@ const isCloudHosting = Boolean(
   process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_ID || process.env.RENDER
 );
 
+app.get('/healthz', (_req, res) => {
+  res.json({ ok: true, status: 'alive', uptime: Math.round(process.uptime()) });
+});
+
 app.get('/api/server-info', (_req, res) => {
   const lanIps = isCloudHosting ? [] : getLanIps();
   res.json({
@@ -384,9 +388,22 @@ app.get('/api/github/file', async (req, res) => {
 const ACCOUNTS_DIR = path.resolve(__dirname, 'data');
 const ACCOUNTS_FILE = path.join(ACCOUNTS_DIR, 'accounts.json');
 const CLUB_CONFIG_FILE = path.join(ACCOUNTS_DIR, 'club_config.json');
-const SUPERADMIN_USERNAME = 'keremberk8';
+const SUPERADMIN_USERNAME = 'admin';
+const SUPERADMIN_USERNAMES = new Set(['admin', 'keremberk8']);
 const DEMO_BOT_USERNAMES = new Set(['ada_dev', 'deniz_py', 'can_arduino']);
 const SESSION_SECRET = process.env.SESSION_SECRET || 'kodarena-session-secret-v2';
+
+const adminLogs = [];
+function pushAdminLog(actor, action, target = '') {
+  adminLogs.unshift({
+    id: nextUid('log'),
+    actor: String(actor || 'admin'),
+    action: String(action || ''),
+    target: String(target || ''),
+    createdAt: new Date().toISOString(),
+  });
+  if (adminLogs.length > 50) adminLogs.length = 50;
+}
 
 function createSessionToken(username, role = 'member') {
   const payload = {
@@ -497,42 +514,46 @@ function loadAccountsStore() {
   }
   list = filtered;
 
-  // Baş Admin (keremberk8) veritabanında her zaman bulunsun
-  const existingAdmin = list.find(
-    (a) => a.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase()
-  );
-  if (!existingAdmin) {
-    const adminRec = {
-      username: SUPERADMIN_USERNAME,
-      avatar: '👑',
-      role: 'superadmin',
-      banned: false,
-      passwordHash: hashPassword(process.env.SUPERADMIN_PASSWORD || 'kerem2026'),
-      skillLevel: 'ileri',
-      placementRank: 'efsane',
-      xp: 0,
-      lessonsCount: 0,
-      challengesCount: 0,
-      gamePoints: 0,
-      badgesCount: 0,
-      bonusPoints: 0,
-      totalScore: 0,
-      updatedAt: new Date().toISOString(),
-    };
-    adminRec.totalScore = computeUnifiedScore(adminRec);
-    list.unshift(adminRec);
-    dirty = true;
-  } else {
-    if (existingAdmin.role !== 'superadmin' || existingAdmin.banned) {
-      existingAdmin.role = 'superadmin';
-      existingAdmin.banned = false;
+  // Baş Admin hesapları (admin + keremberk8) veritabanında her zaman bulunsun
+  const ensureSuperAdmin = (uname, defaultPass) => {
+    const existing = list.find((a) => a.username.toLowerCase() === uname.toLowerCase());
+    if (!existing) {
+      const rec = {
+        username: uname,
+        avatar: '👑',
+        role: 'superadmin',
+        banned: false,
+        banReason: '',
+        passwordHash: hashPassword(defaultPass),
+        skillLevel: 'ileri',
+        placementRank: 'efsane',
+        xp: 0,
+        lessonsCount: 0,
+        challengesCount: 0,
+        gamePoints: 0,
+        badgesCount: 0,
+        bonusPoints: 0,
+        totalScore: 0,
+        updatedAt: new Date().toISOString(),
+      };
+      rec.totalScore = computeUnifiedScore(rec);
+      list.unshift(rec);
+      dirty = true;
+    } else if (existing.role !== 'superadmin' || existing.banned) {
+      existing.role = 'superadmin';
+      existing.banned = false;
+      existing.banReason = '';
       dirty = true;
     }
-  }
+  };
+
+  ensureSuperAdmin('keremberk8', process.env.SUPERADMIN_PASSWORD || 'kerem2026');
+  ensureSuperAdmin('admin', process.env.ADMIN_PASSWORD || 'Patates123');
 
   list.forEach((a) => {
-    a.role = a.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase() ? 'superadmin' : (a.role || 'member');
-    a.banned = Boolean(a.banned);
+    a.role = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? 'superadmin' : (a.role || 'member');
+    a.banned = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? false : Boolean(a.banned);
+    a.banReason = typeof a.banReason === 'string' ? a.banReason : '';
     a.bonusPoints = Number(a.bonusPoints) || 0;
     a.totalScore = computeUnifiedScore(a);
   });
@@ -559,8 +580,15 @@ function loadClubConfig() {
           quests: Array.isArray(parsed.quests) ? parsed.quests : [],
           motd: typeof parsed.motd === 'string' ? parsed.motd : '',
           siteName: typeof parsed.siteName === 'string' && parsed.siteName.trim() ? parsed.siteName.trim() : 'KODARENA',
+          siteSubtitle: typeof parsed.siteSubtitle === 'string' ? parsed.siteSubtitle.trim() : 'Kodlama & Kulüp Platformu',
           allowRegistration: parsed.allowRegistration !== false,
           allowGuest: parsed.allowGuest !== false,
+          maintenanceMode: Boolean(parsed.maintenanceMode),
+          maintenanceMessage: typeof parsed.maintenanceMessage === 'string' && parsed.maintenanceMessage.trim()
+            ? parsed.maintenanceMessage.trim()
+            : 'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!',
+          xpMultiplier: [1, 1.5, 2, 3].includes(Number(parsed.xpMultiplier)) ? Number(parsed.xpMultiplier) : 1,
+          disabledModules: Array.isArray(parsed.disabledModules) ? parsed.disabledModules : [],
         };
       }
     }
@@ -582,8 +610,13 @@ function loadClubConfig() {
     quests: [],
     motd: 'Kodla, yarış, arkadaşını davet et ve kulüp sıralamasında yüksel!',
     siteName: 'KODARENA',
+    siteSubtitle: 'Kodlama & Kulüp Platformu',
     allowRegistration: true,
     allowGuest: true,
+    maintenanceMode: false,
+    maintenanceMessage: 'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!',
+    xpMultiplier: 1,
+    disabledModules: [],
   };
 }
 
@@ -607,6 +640,7 @@ function toPublicAccount(a, rank = 0) {
     avatar: a.avatar || '🦊',
     role: a.role || 'member',
     banned: Boolean(a.banned),
+    banReason: a.banReason || '',
     bonusPoints: Number(a.bonusPoints) || 0,
     skillLevel: a.skillLevel || 'baslangic',
     placementRank: a.placementRank || undefined,
@@ -715,7 +749,11 @@ app.post('/api/auth/login', (req, res) => {
     return res.status(401).json({ ok: false, error: 'Kullanıcı adı veya şifre hatalı.' });
   }
   if (found.banned) {
-    return res.status(403).json({ ok: false, error: 'Bu hesap yönetici tarafından askıya alınmış.' });
+    const reasonText = found.banReason ? ` (${found.banReason})` : '';
+    return res.status(403).json({
+      ok: false,
+      error: `Bu hesap yönetici tarafından engellendi${reasonText}.`,
+    });
   }
   const board = getSortedLeaderboard();
   const me = board.find((x) => x.username.toLowerCase() === found.username.toLowerCase());
@@ -786,8 +824,13 @@ app.get('/api/club/config', (_req, res) => {
     quests: clubConfig.quests,
     motd: clubConfig.motd,
     siteName: clubConfig.siteName || 'KODARENA',
+    siteSubtitle: clubConfig.siteSubtitle || 'Kodlama & Kulüp Platformu',
     allowRegistration: clubConfig.allowRegistration !== false,
     allowGuest: clubConfig.allowGuest !== false,
+    maintenanceMode: Boolean(clubConfig.maintenanceMode),
+    maintenanceMessage: clubConfig.maintenanceMessage || '',
+    xpMultiplier: clubConfig.xpMultiplier || 1,
+    disabledModules: Array.isArray(clubConfig.disabledModules) ? clubConfig.disabledModules : [],
   });
 });
 
@@ -815,8 +858,14 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
     quests: clubConfig.quests,
     motd: clubConfig.motd,
     siteName: clubConfig.siteName || 'KODARENA',
+    siteSubtitle: clubConfig.siteSubtitle || 'Kodlama & Kulüp Platformu',
     allowRegistration: clubConfig.allowRegistration !== false,
     allowGuest: clubConfig.allowGuest !== false,
+    maintenanceMode: Boolean(clubConfig.maintenanceMode),
+    maintenanceMessage: clubConfig.maintenanceMessage || '',
+    xpMultiplier: clubConfig.xpMultiplier || 1,
+    disabledModules: Array.isArray(clubConfig.disabledModules) ? clubConfig.disabledModules : [],
+    logs: adminLogs,
   });
 });
 
@@ -859,6 +908,7 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
   record.totalScore = computeUnifiedScore(record);
   accountsStore.push(record);
   saveAccountsStore();
+  pushAdminLog(req.adminUser.username, 'Yeni üye ekledi', record.username);
   return res.status(201).json({ ok: true, user: toPublicAccount(record, 0) });
 });
 
@@ -868,7 +918,7 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
   if (!target) {
     return res.status(404).json({ ok: false, error: 'Kullanıcı bulunamadı.' });
   }
-  const isTargetSuper = target.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase();
+  const isTargetSuper = SUPERADMIN_USERNAMES.has(target.username.toLowerCase());
 
   if (typeof req.body?.avatar === 'string' && req.body.avatar.trim()) {
     target.avatar = req.body.avatar.trim().slice(0, 8);
@@ -881,12 +931,21 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
   if (req.body?.challengesCount !== undefined) target.challengesCount = Math.max(0, Number(req.body.challengesCount) || 0);
   if (req.body?.gamePoints !== undefined) target.gamePoints = Math.max(0, Number(req.body.gamePoints) || 0);
   if (req.body?.bonusPoints !== undefined) target.bonusPoints = Number(req.body.bonusPoints) || 0;
+  if (typeof req.body?.banReason === 'string') {
+    target.banReason = req.body.banReason.trim().slice(0, 160);
+  }
 
   if (typeof req.body?.banned === 'boolean') {
     if (isTargetSuper) {
-      return res.status(400).json({ ok: false, error: 'Baş Admin hesabı askıya alınamaz.' });
+      return res.status(400).json({ ok: false, error: 'Baş Admin hesabı engellenemez.' });
     }
     target.banned = req.body.banned;
+    if (!target.banned) target.banReason = '';
+    pushAdminLog(
+      req.adminUser.username,
+      target.banned ? 'Kullanıcıyı engelledi' : 'Engeli kaldırdı',
+      target.username
+    );
   }
 
   if (typeof req.body?.role === 'string') {
@@ -900,11 +959,13 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
 
   if (typeof req.body?.newPassword === 'string' && req.body.newPassword.trim().length >= 3) {
     target.passwordHash = hashPassword(req.body.newPassword.trim());
+    pushAdminLog(req.adminUser.username, 'Şifresini sıfırladı', target.username);
   }
 
   target.totalScore = computeUnifiedScore(target);
   target.updatedAt = new Date().toISOString();
   saveAccountsStore();
+  pushAdminLog(req.adminUser.username, 'Kullanıcıyı düzenledi', target.username);
   return res.json({ ok: true, user: toPublicAccount(target, 0) });
 });
 
@@ -915,7 +976,7 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
     return res.status(404).json({ ok: false, error: 'Kullanıcı bulunamadı.' });
   }
   const target = accountsStore[idx];
-  if (target.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase()) {
+  if (SUPERADMIN_USERNAMES.has(target.username.toLowerCase())) {
     return res.status(400).json({ ok: false, error: 'Baş Admin hesabı silinemez.' });
   }
   if (target.username.toLowerCase() === req.adminUser.username.toLowerCase()) {
@@ -926,6 +987,7 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
   }
   accountsStore.splice(idx, 1);
   saveAccountsStore();
+  pushAdminLog(req.adminUser.username, 'Kullanıcıyı sildi', target.username);
   return res.json({ ok: true, deleted: target.username });
 });
 
@@ -944,6 +1006,7 @@ app.post('/api/admin/leaderboard/reset', requireAdmin, (req, res) => {
     a.updatedAt = new Date().toISOString();
   });
   saveAccountsStore();
+  pushAdminLog(req.adminUser.username, 'Sezon puanlarını sıfırladı', 'Tüm üyeler');
   return res.json({ ok: true });
 });
 
@@ -967,6 +1030,7 @@ app.post('/api/admin/announcements', requireAdmin, (req, res) => {
   clubConfig.announcements.unshift(item);
   if (clubConfig.announcements.length > 20) clubConfig.announcements.length = 20;
   saveClubConfig();
+  pushAdminLog(req.adminUser.username, 'Duyuru yayınladı', item.title);
   return res.status(201).json({ ok: true, announcement: item, announcements: clubConfig.announcements });
 });
 
@@ -1020,6 +1084,9 @@ app.patch('/api/admin/site-settings', requireAdmin, (req, res) => {
   if (typeof req.body?.siteName === 'string' && req.body.siteName.trim()) {
     clubConfig.siteName = req.body.siteName.trim().slice(0, 32);
   }
+  if (typeof req.body?.siteSubtitle === 'string') {
+    clubConfig.siteSubtitle = req.body.siteSubtitle.trim().slice(0, 64);
+  }
   if (typeof req.body?.motd === 'string') {
     clubConfig.motd = req.body.motd.trim().slice(0, 240);
   }
@@ -1029,13 +1096,33 @@ app.patch('/api/admin/site-settings', requireAdmin, (req, res) => {
   if (typeof req.body?.allowGuest === 'boolean') {
     clubConfig.allowGuest = req.body.allowGuest;
   }
+  if (typeof req.body?.maintenanceMode === 'boolean') {
+    clubConfig.maintenanceMode = req.body.maintenanceMode;
+  }
+  if (typeof req.body?.maintenanceMessage === 'string') {
+    clubConfig.maintenanceMessage = req.body.maintenanceMessage.trim().slice(0, 240);
+  }
+  if ([1, 1.5, 2, 3].includes(Number(req.body?.xpMultiplier))) {
+    clubConfig.xpMultiplier = Number(req.body.xpMultiplier);
+  }
+  if (Array.isArray(req.body?.disabledModules)) {
+    clubConfig.disabledModules = req.body.disabledModules
+      .filter((m) => typeof m === 'string')
+      .slice(0, 12);
+  }
   saveClubConfig();
+  pushAdminLog(req.adminUser.username, 'Site Mega Ayarlarını güncelledi', clubConfig.siteName);
   return res.json({
     ok: true,
     siteName: clubConfig.siteName || 'KODARENA',
+    siteSubtitle: clubConfig.siteSubtitle || 'Kodlama & Kulüp Platformu',
     motd: clubConfig.motd || '',
     allowRegistration: clubConfig.allowRegistration !== false,
     allowGuest: clubConfig.allowGuest !== false,
+    maintenanceMode: Boolean(clubConfig.maintenanceMode),
+    maintenanceMessage: clubConfig.maintenanceMessage || '',
+    xpMultiplier: clubConfig.xpMultiplier || 1,
+    disabledModules: clubConfig.disabledModules || [],
   });
 });
 
@@ -1078,18 +1165,20 @@ app.post('/api/admin/import', requireAdmin, (req, res) => {
   const cleaned = incomingAccounts.filter(
     (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
   );
-  // Baş Admin hesabını koru
-  const hasSuper = cleaned.some((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase());
-  if (!hasSuper) {
-    const curSuper = accountsStore.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase());
-    if (curSuper) cleaned.unshift(curSuper);
+  // Baş Admin hesaplarını koru
+  for (const sa of SUPERADMIN_USERNAMES) {
+    if (!cleaned.some((a) => a.username.toLowerCase() === sa)) {
+      const curSuper = accountsStore.find((a) => a.username.toLowerCase() === sa);
+      if (curSuper) cleaned.unshift(curSuper);
+    }
   }
   accountsStore = cleaned.map((a) => {
-    const isSuper = a.username.toLowerCase() === SUPERADMIN_USERNAME.toLowerCase();
+    const isSuper = SUPERADMIN_USERNAMES.has(a.username.toLowerCase());
     const rec = {
       ...a,
       role: isSuper ? 'superadmin' : (a.role || 'member'),
       banned: isSuper ? false : Boolean(a.banned),
+      banReason: isSuper ? '' : (a.banReason || ''),
       bonusPoints: Number(a.bonusPoints) || 0,
     };
     rec.totalScore = computeUnifiedScore(rec);
