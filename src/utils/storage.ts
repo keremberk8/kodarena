@@ -39,6 +39,7 @@ export const BADGE_CATALOG: Record<string, { title: string; icon: string; desc: 
   winforms_builder: { title: 'C# Form Mimarı', icon: '🖥️', desc: 'C# WinForms & OOP Stüdyosunda proje tamamladın!' },
   arduino_maker: { title: 'Arduino Maker', icon: '🔌', desc: 'Arduino & Elektronik Stüdyosunda devre çalıştırdın!' },
   unit_8: { title: 'C# OOP & Form Ustası', icon: '🟣', desc: 'Bölüm 8: C# OOP & WinForms ustası' },
+  unit_9: { title: 'C# Görsel Tasarım Ustası', icon: '🪟', desc: 'Bölüm 9: C# Formlar, Toolbox & Nesne Etkileşimi ustası' },
 };
 
 function todayKey(): string {

@@ -15,6 +15,7 @@ import {
 } from '../../types';
 import { ACADEMY_UNITS } from './curriculum';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
+import { MiniWinFormsExercise } from './MiniWinFormsExercise';
 import { AnimatedMascot } from '../../components/AnimatedMascot';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
@@ -144,6 +145,11 @@ const EXERCISE_TYPE_META: Record<
     label: 'Kod Yazma',
     emoji: '💻',
     pillClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35',
+  },
+  winforms: {
+    label: 'C# Form Tasarımı',
+    emoji: '🪟',
+    pillClass: 'bg-violet-500/20 text-violet-200 border-violet-400/40',
   },
 };
 
@@ -2842,8 +2848,20 @@ export const AcademyView: React.FC<AcademyViewProps> = ({ profile, onUpdateProfi
             </div>
           )}
 
+          {/* ============================================================== */}
+          {/* EXERCISE TYPE 6: INTERACTIVE C# WINFORMS DESIGNER              */}
+          {/* ============================================================== */}
+          {currentExercise.type === 'winforms' && currentExercise.winformsTask && (
+            <MiniWinFormsExercise
+              task={currentExercise.winformsTask}
+              solved={feedback?.status === 'correct'}
+              onPass={() => registerCorrect(currentExercise)}
+              onFail={(reason) => registerWrong(reason)}
+            />
+          )}
+
           {/* Action Row when no correct feedback yet */}
-          {feedback?.status !== 'correct' && (
+          {feedback?.status !== 'correct' && currentExercise.type !== 'winforms' && (
             <div className="flex justify-end pt-2">
               {currentExercise.type === 'debug' || currentExercise.type === 'code' ? (
                 <button

@@ -106,7 +106,9 @@ export const Navbar: React.FC<NavbarProps> = ({
   const activeLang = LANGUAGES[profile.preferredLanguage] ?? LANGUAGES.python;
   const activeLevelKey: SkillLevel = profile.skillLevel ?? 'baslangic';
   const activeLevelInfo = SKILL_LEVELS[activeLevelKey];
-  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
+  const isAdmin = Boolean(
+    authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
+  );
   const disabledSet = new Set(clubConfig?.disabledModules || []);
 
   const primaryNav = (
@@ -126,7 +128,7 @@ export const Navbar: React.FC<NavbarProps> = ({
       { id: 'community', label: 'Kulüp Sohbet', desc: 'Canlı Sohbet & Kod Yardım Panosu', icon: <Users className="w-4 h-4" /> },
       { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
       { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
-      { id: 'sandbox', label: 'Çalışma Odası', desc: 'Serbest Kod & Kaplumbağa', icon: <Terminal className="w-4 h-4" /> },
+      { id: 'sandbox', label: 'Çalışma Odası', desc: 'Konsol & Gerçek Derleyici', icon: <Terminal className="w-4 h-4" /> },
       { id: 'multiplayer', label: 'Arena', desc: 'Çok Oyunculu Yarışma', icon: <Swords className="w-4 h-4" /> },
     ] as { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[]
   ).filter((item) => isAdmin || !disabledSet.has(item.id));

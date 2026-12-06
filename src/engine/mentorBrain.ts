@@ -248,9 +248,9 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
     'Hız kadar doğruluk da önemli: Acele edip noktalı virgül kaçıran çok kişi gördüm!',
   ],
   sandbox: [
-    'Serbest Atölye senin tuvalin! İster konsolda deney yap, ister kaplumbağayla sanat çiz! 🎨🐢',
+    'Çalışma Odası senin laboratuvarın! İster hızlı simülatörde ister gerçek derleyicide deney yap! 💻',
     'Bozmaktan korkma! Sandbox bunun için var: Deneme-yanılma en güçlü öğretmendir.',
-    'Kaplumbağaya bir `for` döngüsü ve 144 derece dönüş ver, bakalım nasıl bir yıldız çizecek! ⭐',
+    'C#, Python veya C++ ile bir algoritma yazıp değişkenleri sağdaki tablodan canlı izle! 🔍',
   ],
   github: [
     'GitHub Stüdyosu açıldı! Kullanıcı adını yazıp repolarını getir ya da bir proje linki yapıştır.',
@@ -1592,7 +1592,7 @@ const KNOWLEDGE_BASE: KnowledgeEntry[] = [
     keywords: ['nasil calismali', 'nasil ogren', 'unutuyorum', 'ezber', 'zor', 'baslangic', 'tavsiye', 'ipucu'],
     phrases: ['kodlamaya nasil', 'nasil ogrenirim', 'unutuyorum normal mi', 'ezberlemeli miyim'],
     answer:
-      'Önce rahatla: **Profesyonel yazılımcılar bile her gün dokümantasyona bakıyor!** Kodlama ezber işi değil, **problem çözme kasıdır**.\n\n**Kod Hoca\'nın 4 Altın Kuralı:**\n1. **Sadece izleme, yaz!** 10 dakika kendin kod yazmak, 1 saat video izlemekten değerlidir.\n2. **Boz ve tamir et:** Çalışan örnekte bir sayıyı değiştir, ne olduğunu gözlemle.\n3. **Günde 15 dakika düzenli pratik:** Haftada bir 5 saat yerine her gün 15 dakika + serini koru!\n4. **Mini projeler yap:** Sayı tahmin oyunu, quiz, kaplumbağa deseni — kendi fikrini koda dök!',
+      'Önce rahatla: **Profesyonel yazılımcılar bile her gün dokümantasyona bakıyor!** Kodlama ezber işi değil, **problem çözme kasıdır**.\n\n**Kod Hoca\'nın 4 Altın Kuralı:**\n1. **Sadece izleme, yaz!** 10 dakika kendin kod yazmak, 1 saat video izlemekten değerlidir.\n2. **Boz ve tamir et:** Çalışan örnekte bir sayıyı değiştir, ne olduğunu gözlemle.\n3. **Günde 15 dakika düzenli pratik:** Haftada bir 5 saat yerine her gün 15 dakika + serini koru!\n4. **Mini projeler yap:** Sayı tahmin oyunu, quiz, C# hesap makinesi — kendi fikrini koda dök!',
     analogy:
       'Bisiklet sürmeyi kitaptan okuyarak öğrenemezsin; birkaç kez sendeleyip pedal çevirdikçe beynin dengeyi kendiliğinden kurar. Kodlama da tam böyle!',
     codeByLang: {

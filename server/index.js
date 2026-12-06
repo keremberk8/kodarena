@@ -393,7 +393,7 @@ const CLUB_CONFIG_FILE = path.join(ACCOUNTS_DIR, 'club_config.json');
 const SUPERADMIN_USERNAME = 'admin';
 const SUPERADMIN_USERNAMES = new Set(['admin']);
 const DEMO_BOT_USERNAMES = new Set(['ada_dev', 'deniz_py', 'can_arduino']);
-const SESSION_SECRET = process.env.SESSION_SECRET || 'kodarena-session-secret-v2';
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
 const adminLogs = [];
 function pushAdminLog(actor, action, target = '') {
@@ -516,40 +516,37 @@ function loadAccountsStore() {
   }
   list = filtered;
 
-  // Baş Admin hesapları (admin + keremberk8) veritabanında her zaman bulunsun
-  const ensureSuperAdmin = (uname, defaultPass) => {
-    const existing = list.find((a) => a.username.toLowerCase() === uname.toLowerCase());
-    if (!existing) {
-      const rec = {
-        username: uname,
-        avatar: '👑',
-        role: 'superadmin',
-        banned: false,
-        banReason: '',
-        passwordHash: hashPassword(defaultPass),
-        skillLevel: 'ileri',
-        placementRank: 'efsane',
-        xp: 0,
-        lessonsCount: 0,
-        challengesCount: 0,
-        gamePoints: 0,
-        badgesCount: 0,
-        bonusPoints: 0,
-        totalScore: 0,
-        updatedAt: new Date().toISOString(),
-      };
-      rec.totalScore = computeUnifiedScore(rec);
-      list.unshift(rec);
-      dirty = true;
-    } else if (existing.role !== 'superadmin' || existing.banned) {
-      existing.role = 'superadmin';
-      existing.banned = false;
-      existing.banReason = '';
-      dirty = true;
-    }
-  };
-
-  ensureSuperAdmin('admin', process.env.ADMIN_PASSWORD || 'Patates123');
+  // Baş Admin hesabı (yalnızca env üzerinden ADMIN_PASSWORD tanımlıysa otomatik seed edilir)
+  const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
+  const existingAdmin = list.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
+  if (!existingAdmin && envAdminPass.length >= 4) {
+    const rec = {
+      username: SUPERADMIN_USERNAME,
+      avatar: '👑',
+      role: 'superadmin',
+      banned: false,
+      banReason: '',
+      passwordHash: hashPassword(envAdminPass),
+      skillLevel: 'ileri',
+      placementRank: 'efsane',
+      xp: 0,
+      lessonsCount: 0,
+      challengesCount: 0,
+      gamePoints: 0,
+      badgesCount: 0,
+      bonusPoints: 0,
+      totalScore: 0,
+      updatedAt: new Date().toISOString(),
+    };
+    rec.totalScore = computeUnifiedScore(rec);
+    list.unshift(rec);
+    dirty = true;
+  } else if (existingAdmin && (existingAdmin.role !== 'superadmin' || existingAdmin.banned)) {
+    existingAdmin.role = 'superadmin';
+    existingAdmin.banned = false;
+    existingAdmin.banReason = '';
+    dirty = true;
+  }
 
   list.forEach((a) => {
     a.role = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? 'superadmin' : (a.role || 'member');
@@ -676,6 +673,7 @@ function loadClubConfig() {
             : 'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!',
           xpMultiplier: [1, 1.5, 2, 3].includes(Number(parsed.xpMultiplier)) ? Number(parsed.xpMultiplier) : 1,
           disabledModules: Array.isArray(parsed.disabledModules) ? parsed.disabledModules : [],
+          nonAdminPurgedV1: Boolean(parsed.nonAdminPurgedV1),
         };
       }
     }
@@ -704,6 +702,7 @@ function loadClubConfig() {
     maintenanceMessage: 'Platform şu anda güncelleniyor. Kısa süre sonra tekrar deneyin!',
     xpMultiplier: 1,
     disabledModules: [],
+    nonAdminPurgedV1: false,
   };
 }
 
@@ -765,8 +764,8 @@ function requireAdmin(req, res, next) {
   if (!user || user.banned) {
     return res.status(403).json({ ok: false, error: 'Bu işlem için yetkin yok.' });
   }
-  if (user.role !== 'superadmin' && user.role !== 'admin') {
-    return res.status(403).json({ ok: false, error: 'Yalnızca kulüp yöneticileri erişebilir.' });
+  if (!SUPERADMIN_USERNAMES.has(user.username.toLowerCase()) || user.role !== 'superadmin') {
+    return res.status(403).json({ ok: false, error: 'Bu panel yalnızca Baş Admin (admin) içindir.' });
   }
   req.adminUser = user;
   return next();
@@ -798,10 +797,14 @@ app.post('/api/auth/register', (req, res) => {
     return res.status(409).json({ ok: false, error: 'Bu kullanıcı adı zaten kayıtlı. Giriş Yap sekmesini dene.' });
   }
 
+  const isFirstSuperAdmin =
+    rawName.toLowerCase() === SUPERADMIN_USERNAME &&
+    !accountsStore.some((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
+
   const record = {
     username: rawName,
-    avatar,
-    role: 'member',
+    avatar: isFirstSuperAdmin ? '👑' : avatar,
+    role: isFirstSuperAdmin ? 'superadmin' : 'member',
     banned: false,
     bonusPoints: 0,
     passwordHash: hashPassword(password),
@@ -1385,6 +1388,17 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
   saveAccountsStore();
   pushAdminLog(req.adminUser.username, 'Kullanıcıyı sildi', target.username);
   return res.json({ ok: true, deleted: target.username });
+});
+
+app.post('/api/admin/users/purge-non-admin', requireAdmin, (req, res) => {
+  const before = accountsStore.length;
+  accountsStore = accountsStore.filter((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
+  const removedCount = Math.max(0, before - accountsStore.length);
+  clubConfig.nonAdminPurgedV1 = true;
+  saveAccountsStore();
+  saveClubConfig();
+  pushAdminLog(req.adminUser.username, 'Admin harici tüm kullanıcıları sildi', `${removedCount} hesap`);
+  return res.json({ ok: true, removedCount, remainingCount: accountsStore.length });
 });
 
 app.post('/api/admin/leaderboard/reset', requireAdmin, (req, res) => {
@@ -3416,15 +3430,16 @@ async function bootstrapStores() {
     accountsStore = dbAcc.filter(
       (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
     );
+    const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
     const hasAdmin = accountsStore.some((a) => a.username.toLowerCase() === 'admin');
-    if (!hasAdmin) {
+    if (!hasAdmin && envAdminPass.length >= 4) {
       accountsStore.unshift({
         username: 'admin',
         avatar: '👑',
         role: 'superadmin',
         banned: false,
         banReason: '',
-        passwordHash: hashPassword(process.env.ADMIN_PASSWORD || 'Patates123'),
+        passwordHash: hashPassword(envAdminPass),
         skillLevel: 'ileri',
         placementRank: 'efsane',
         xp: 0,
@@ -3470,6 +3485,18 @@ async function bootstrapStores() {
       weekKey: dbLeague.weekKey || getIsoWeekKey(),
       hallOfFame: Array.isArray(dbLeague.hallOfFame) ? dbLeague.hallOfFame : [],
     };
+  }
+
+  // Tek seferlik: Baş Admin harici eski hesapları temizle
+  if (!clubConfig.nonAdminPurgedV1) {
+    const beforeCount = accountsStore.length;
+    accountsStore = accountsStore.filter((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
+    clubConfig.nonAdminPurgedV1 = true;
+    saveAccountsStore();
+    saveClubConfig();
+    if (beforeCount > accountsStore.length) {
+      console.log(`[ADMIN] Tek seferlik temizlik: ${beforeCount - accountsStore.length} eski kullanıcı silindi.`);
+    }
   }
 }
 

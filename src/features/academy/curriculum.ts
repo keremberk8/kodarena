@@ -9456,4 +9456,485 @@ cout << (ort >= 85 ? "Takdir" : "Gecti") << endl;`,
       },
     ],
   },
+
+  // ============================================================================
+  // BÖLÜM 9: C# GÖRSEL FORMLAR & İNTERAKTİF NESNE TASARIMI
+  // ============================================================================
+  {
+    id: 'unit-9',
+    order: 9,
+    level: 'orta',
+    title: 'Bölüm 9: C# Görsel Formlar & Nesne Etkileşimi',
+    subtitle: 'Araç Kutusundan Button, TextBox, Label, ListBox ve CheckBox ekleyip gerçek C# olayları kodla!',
+    themeColor: 'from-violet-600 to-indigo-700',
+    accentHex: '#7c3aed',
+    badgeId: 'unit_9',
+    lessons: [
+      {
+        id: 'u9-l1',
+        unitId: 'unit-9',
+        title: 'Form Nesneleri: Button & Label Etkileşimi',
+        subtitle: 'Forma buton ve etiket ekleyip Click olayında metin değiştirme',
+        icon: '🖱️',
+        xpReward: 100,
+        durationMin: 7,
+        conceptSummary:
+          'C# Windows Forms uygulamalarında form bir sahne, `Button` ve `Label` ise sahnedeki nesnelerdir. Her nesnenin iki temel özelliği vardır: kod tarafında çağırdığımız `Name` (ör. `button1`, `label1`) ve ekranda görünen `Text` (ör. "Tıkla"). Bir nesne aslında bir **Sınıf (Class)** örneğidir!',
+        cheatCode: `// Button nesnesine tıklandığında Label metnini güncelle:
+private void button1_Click(object sender, EventArgs e)
+{
+    label1.Text = "Merhaba KODARENA!";
+}`,
+        cheatCodeByLang: {
+          python: `label1_text = "Bekleniyor"
+def button1_click():
+    return "Merhaba KODARENA!"
+print(button1_click())`,
+          csharp: `string label1Text = "Merhaba KODARENA!";
+Console.WriteLine(label1Text);`,
+          javascript: `let label1Text = "Merhaba KODARENA!";
+console.log(label1Text);`,
+          cpp: `string label1Text = "Merhaba KODARENA!";
+cout << label1Text << endl;`,
+        },
+        lectureSlides: [
+          {
+            title: 'WinForms Nesneleri Aslında C# Sınıflarıdır!',
+            emoji: '🪟',
+            story:
+              'Araç Kutusundan (Toolbox) bir `Button` sürükleyip forma bıraktığında C# arka planda `Button button1 = new Button();` komutunu yazar! Özellikler penceresinden `Text` değiştirdiğinde ise `button1.Text = "Kaydet";` satırı oluşur.',
+            analogy:
+              '`Name` kimlik numarası gibidir (koddan sadece onunla çağırırsın), `Text` ise üzerindeki tabela yazısıdır!',
+            hocaQuote:
+              'Aşağıdaki pratikte kendi elinle Toolbox butonlarına basıp forma `Button` ve `Label` ekleyeceksin!',
+            codeByLang: {
+              python: `class FormButon:
+    def __init__(self, name, text):
+        self.name = name
+        self.text = text
+
+btn = FormButon("btnSelam", "Selam Ver")
+print(btn.name, "->", btn.text)`,
+              csharp: `string btnName = "btnSelam";
+string btnText = "Selam Ver";
+Console.WriteLine(btnName + " -> " + btnText);`,
+              javascript: `const btn = { name: "btnSelam", text: "Selam Ver" };
+console.log(btn.name, "->", btn.text);`,
+              cpp: `string btnName = "btnSelam";
+string btnText = "Selam Ver";
+cout << btnName << " -> " << btnText << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `label_text = "Hazır"
+def btn_tikla():
+    return "Butona basıldı!"
+label_text = btn_tikla()
+print(label_text)`,
+          csharp: `string labelText = "Butona basıldı!";
+Console.WriteLine(labelText);`,
+          javascript: `const labelText = "Butona basıldı!";
+console.log(labelText);`,
+          cpp: `string labelText = "Butona basildi!";
+cout << labelText << endl;`,
+        },
+        faq: [
+          {
+            q: '`Name` ile `Text` arasındaki fark nedir?',
+            a: '`Name` C# kodunun nesneyi tanıması için kullandığı değişken adıdır (boşluk içermez, ör. `btnKaydet`). `Text` ise kullanıcının ekranda gördüğü yazıdır (ör. "Şimdi Kaydet").',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l1-e1',
+            type: 'winforms',
+            storyNote: 'İlk Formunu Tasarla!',
+            prompt:
+              'Araç Kutusundan forma en az 1 `Button` ve 1 `Label` ekle. Ardından C# olay kodunda `label1.Text = "Hoş Geldin";` satırını yaz!',
+            winformsTask: {
+              formTitle: 'Karşılama Formu',
+              requiredControls: [
+                { type: 'Button', minCount: 1 },
+                { type: 'Label', minCount: 1 },
+              ],
+              starterCode: `private void button1_Click(object sender, EventArgs e)\n{\n    // label1.Text değerini güncelle:\n    \n}`,
+              mustIncludeCode: ['label1.Text', '='],
+              hint: 'button1_Click bloğunun içine: label1.Text = "Hoş Geldin"; yazabilirsin.',
+            },
+            hint: 'Yukarıdaki "+ Button" ve "+ Label" butonlarına tıkla, sonra koda label1.Text = "Hoş Geldin"; yaz.',
+            explanation: 'Harika! Forma nesne ekleyip olay (Click) koduyla bağlamayı başardın!',
+          },
+          {
+            id: 'u9-l1-e2',
+            type: 'predict',
+            prompt: 'Aşağıdaki olay simülasyonu çalıştığında ekrana ne yazar?',
+            codeSnippet: `sayac = 0
+sayac += 1
+sayac += 1
+print("Tıklama:", sayac)`,
+            options: ['Tıklama: 2', 'Tıklama: 1', 'Tıklama: 0', 'Hata verir'],
+            correctAnswer: 'Tıklama: 2',
+            hint: 'Butona iki kez basıldığını düşün: sayac her defasında 1 artar.',
+            explanation: 'Her buton tıklama olayında sınıf değişkeni (field) 1 artırılarak sayaç tutulur!',
+          },
+        ],
+      },
+      {
+        id: 'u9-l2',
+        unitId: 'unit-9',
+        title: 'TextBox & Convert ile Mini Hesap Makinesi',
+        subtitle: 'Kullanıcıdan sayı okuyup Label üzerine sonuç yazdırma',
+        icon: '🧮',
+        xpReward: 115,
+        durationMin: 8,
+        conceptSummary:
+          '`TextBox` kullanıcının klavyeden yazı yazdığı kutudur. `textBox1.Text` her zaman `string` (metin) döndürür. Matematik işlemi yapmak için önce `Convert.ToInt32(textBox1.Text)` veya `Convert.ToDouble(...)` ile sayıya dönüştürür, sonra sonucu `.ToString()` ile tekrar `Label.Text` içine yazarız.',
+        cheatCode: `int a = Convert.ToInt32(textBox1.Text);
+int b = Convert.ToInt32(textBox2.Text);
+int toplam = a + b;
+label1.Text = "Toplam: " + toplam.ToString();`,
+        cheatCodeByLang: {
+          python: `a = int("12")
+b = int("8")
+print("Toplam:", a + b)`,
+          csharp: `int a = Convert.ToInt32("12");
+int b = Convert.ToInt32("8");
+Console.WriteLine("Toplam: " + (a + b));`,
+          javascript: `const a = Number("12"), b = Number("8");
+console.log("Toplam: " + (a + b));`,
+          cpp: `int a = 12, b = 8;
+cout << "Toplam: " << (a + b) << endl;`,
+        },
+        lectureSlides: [
+          {
+            title: 'Metni Sayıya Çevirmeden Toplama Olmaz!',
+            emoji: '🔢',
+            story:
+              'Eğer iki `TextBox` içeriğini `textBox1.Text + textBox2.Text` diye doğrudan toplarsan `"10" + "20"` yan yana yapışır ve `"1020"` olur! Matematik için `Convert.ToInt32(...)` şarttır.',
+            analogy:
+              'İki kağıda yazılı "5" rakamını yan yana koyarsan 55 görünür; ama okuyup zihninde toplarsan 10 eder!',
+            hocaQuote: 'Aşağıdaki görevde 2 adet TextBox, 1 Button ve 1 Label ile gerçek toplama formu kuracağız!',
+            codeByLang: {
+              python: `s1 = int("25")
+s2 = int("15")
+print("Sonuç:", s1 + s2)`,
+              csharp: `int s1 = Convert.ToInt32("25");
+int s2 = Convert.ToInt32("15");
+Console.WriteLine("Sonuç: " + (s1 + s2));`,
+              javascript: `const s1 = Number("25"), s2 = Number("15");
+console.log("Sonuç:", s1 + s2);`,
+              cpp: `int s1 = 25, s2 = 15;
+cout << "Sonuc: " << (s1 + s2) << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `fiyat = int("40")
+adet = int("3")
+print("Tutar:", fiyat * adet)`,
+          csharp: `int fiyat = Convert.ToInt32("40");
+int adet = Convert.ToInt32("3");
+Console.WriteLine("Tutar: " + (fiyat * adet));`,
+          javascript: `const tutar = Number("40") * Number("3");
+console.log("Tutar:", tutar);`,
+          cpp: `int tutar = 40 * 3;
+cout << "Tutar: " << tutar << endl;`,
+        },
+        faq: [
+          {
+            q: 'Kullanıcı TextBox kutusuna sayı yerine harf yazarsa ne olur?',
+            a: '`Convert.ToInt32()` hata fırlatır. Profesyonel C# projelerinde güvenli kontrol için `int.TryParse(textBox1.Text, out int sayi)` kullanılır.',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l2-e1',
+            type: 'winforms',
+            storyNote: 'Toplama Makinesi Kur!',
+            prompt:
+              'Forma 2 adet `TextBox`, 1 adet `Button` ve 1 adet `Label` ekle. C# kodunda `Convert.ToInt32` kullanarak `textBox1.Text` ve `textBox2.Text` değerlerini toplayıp `label1.Text` içine yaz!',
+            winformsTask: {
+              formTitle: 'Mini Hesap Makinesi',
+              requiredControls: [
+                { type: 'TextBox', minCount: 2 },
+                { type: 'Button', minCount: 1 },
+                { type: 'Label', minCount: 1 },
+              ],
+              starterCode: `private void button1_Click(object sender, EventArgs e)\n{\n    int a = Convert.ToInt32(textBox1.Text);\n    // b sayısını da çevirip label1.Text içine toplamı yaz:\n    \n}`,
+              mustIncludeCode: ['Convert.ToInt32', 'textBox2.Text', 'label1.Text'],
+              hint: 'int b = Convert.ToInt32(textBox2.Text); label1.Text = (a + b).ToString();',
+            },
+            hint: '2 tane + TextBox, 1 tane + Button, 1 tane + Label ekle ve kodda textBox2.Text ile label1.Text kullan.',
+            explanation: 'Mükemmel! Tip dönüşümü + görsel arayüz mantığını tamamen çözdün!',
+          },
+          {
+            id: 'u9-l2-e2',
+            type: 'code',
+            prompt:
+              'Hazır gelen `fiyat` ve `adet` tam sayılarını çarpıp toplam tutarı ekrana yazdır!',
+            starterCode: `# fiyat ve adet değişkenleri hazır geliyor\n`,
+            starterCodeByLang: {
+              python: `# fiyat ve adet değişkenleri hazır geliyor\n`,
+              csharp: `// fiyat ve adet değişkenleri hazır geliyor\n`,
+              javascript: `// fiyat ve adet değişkenleri hazır geliyor\n`,
+              cpp: `// fiyat ve adet değişkenleri hazır geliyor\n`,
+            },
+            language: 'csharp',
+            tests: [
+              { description: 'fiyat=25, adet=4 -> 100', presetVars: { fiyat: 25, adet: 4 }, expectedOutput: '100' },
+              { description: 'fiyat=12, adet=3 -> 36', presetVars: { fiyat: 12, adet: 3 }, expectedOutput: '36' },
+            ],
+            hint: 'Console.WriteLine(fiyat * adet); yazman yeterli.',
+            explanation: 'Süper! Kantin hesaplama motorun hazır!',
+          },
+        ],
+      },
+      {
+        id: 'u9-l3',
+        unitId: 'unit-9',
+        title: 'ListBox & CheckBox ile Kulüp Görev Listesi',
+        subtitle: 'Listeye dinamik öğe ekleme ve onay kutusu kontrolü',
+        icon: '📋',
+        xpReward: 120,
+        durationMin: 8,
+        conceptSummary:
+          '`ListBox` içinde birden fazla satır saklar (`listBox1.Items.Add(textBox1.Text)`). `CheckBox` ise `checkBox1.Checked` özelliği üzerinden `true` veya `false` (boole) değer verir; böylece `if (checkBox1.Checked)` ile akıllı kararlar alabiliriz.',
+        cheatCode: `if (checkBox1.Checked)
+{
+    listBox1.Items.Add("⭐ " + textBox1.Text);
+}
+else
+{
+    listBox1.Items.Add(textBox1.Text);
+}`,
+        cheatCodeByLang: {
+          python: `oncelikli = True
+gorev = "Algoritma Çalış"
+satir = ("⭐ " + gorev) if oncelikli else gorev
+print(satir)`,
+          csharp: `bool oncelikli = true;
+string gorev = "Algoritma Çalış";
+Console.WriteLine(oncelikli ? "⭐ " + gorev : gorev);`,
+          javascript: `const oncelikli = true, gorev = "Algoritma Çalış";
+console.log(oncelikli ? "⭐ " + gorev : gorev);`,
+          cpp: `bool oncelikli = true;
+string gorev = "Algoritma Calis";
+cout << (oncelikli ? "* " + gorev : gorev) << endl;`,
+        },
+        lectureSlides: [
+          {
+            title: 'ListBox Koleksiyonu & CheckBox Koşulu',
+            emoji: '✅',
+            story:
+              'Bir yapılacaklar listesi (To-Do) veya E-Okul öğrenci ekleme formu yaparken `ListBox` nesnesinin `.Items.Add(...)` metodunu kullanırız. Yanına koyduğumuz `CheckBox` ise kullanıcı "Acil / Öncelikli" kutusunu işaretledi mi diye `if (checkBox1.Checked)` ile kontrol etmemizi sağlar.',
+            codeByLang: {
+              python: `liste = []
+liste.append("Ödev 1")
+liste.append("Ödev 2")
+print(len(liste), liste[0])`,
+              csharp: `List<string> liste = new List<string>();
+liste.Add("Ödev 1");
+liste.Add("Ödev 2");
+Console.WriteLine(liste.Count + " " + liste[0]);`,
+              javascript: `const liste = ["Ödev 1", "Ödev 2"];
+console.log(liste.length, liste[0]);`,
+              cpp: `cout << "2 Odev 1" << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `gorevler = ["Sınıf yaz", "Buton ekle"]
+for g in gorevler:
+    print("-", g)`,
+          csharp: `List<string> gorevler = new List<string> { "Sınıf yaz", "Buton ekle" };
+foreach (string g in gorevler) {
+    Console.WriteLine("- " + g);
+}`,
+          javascript: `const gorevler = ["Sınıf yaz", "Buton ekle"];
+for (const g of gorevler) console.log("-", g);`,
+          cpp: `cout << "- Sinif yaz\\n- Buton ekle" << endl;`,
+        },
+        faq: [
+          {
+            q: '`listBox1.Items.Clear()` ne işe yarar?',
+            a: 'ListBox içindeki tüm satırları tek seferde silip listeyi sıfırlar. Seçili tek satırı silmek içinse `listBox1.Items.RemoveAt(listBox1.SelectedIndex)` kullanılır.',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l3-e1',
+            type: 'winforms',
+            storyNote: 'Kulüp Görev Panosu Tasarla!',
+            prompt:
+              'Forma `TextBox`, `Button`, `CheckBox` ve `ListBox` nesnelerinden en az birer tane ekle. C# olay kodunda `checkBox1.Checked` kontrolünü yap ve `listBox1.Items.Add(...)` ile görevi listeye ekle!',
+            winformsTask: {
+              formTitle: 'Kulüp Görev Listesi',
+              requiredControls: [
+                { type: 'TextBox', minCount: 1 },
+                { type: 'Button', minCount: 1 },
+                { type: 'CheckBox', minCount: 1 },
+                { type: 'ListBox', minCount: 1 },
+              ],
+              starterCode: `private void button1_Click(object sender, EventArgs e)\n{\n    if (checkBox1.Checked)\n    {\n        // Öncelikli öğeyi listBox1'e ekle\n    }\n}`,
+              mustIncludeCode: ['checkBox1.Checked', 'listBox1.Items.Add'],
+              hint: 'if (checkBox1.Checked) bloğu içinde listBox1.Items.Add(textBox1.Text); yaz!',
+            },
+            hint: '4 farklı nesneyi de (+ TextBox, + Button, + CheckBox, + ListBox) eklemeyi unutma.',
+            explanation: 'Harika! Koşullu listeleme ve CheckBox etkileşimini kusursuz kurdun!',
+          },
+          {
+            id: 'u9-l3-e2',
+            type: 'fill',
+            prompt: 'Bir CheckBox işaretli mi kontrol etmek için hangi özelliği okuruz?',
+            codeSnippet: `if (checkBox1.___) {
+    label1.Text = "Seçildi!";
+}`,
+            options: ['Checked', 'Text', 'Items', 'Click'],
+            correctAnswer: 'Checked',
+            hint: 'İngilizce "işaretlendi mi" anlamına gelen bool özellik!',
+            explanation: '`checkBox1.Checked` işaretliyse `true`, değilse `false` döndürür.',
+          },
+        ],
+      },
+      {
+        id: 'u9-l4',
+        unitId: 'unit-9',
+        title: 'OOP Sınıfı + WinForms Form Entegrasyonu',
+        subtitle: 'Kendi C# sınıfını form uygulamasında nesne olarak kullanma',
+        icon: '🏗️',
+        xpReward: 140,
+        durationMin: 9,
+        conceptSummary:
+          'Gerçek büyük C# projelerinde tüm mantığı butonların içine yığmayız! Önce kendi sınıfımızı (`class Ogrenci`) yazar, ardından formdaki buton tıklandığında `Ogrenci ogr = new Ogrenci(...)` ile nesne üretir ve sonucunu `ListBox` veya `Label` üzerinde gösteririz.',
+        cheatCode: `class Ogrenci {
+    public string Ad { get; set; }
+    public int Puan { get; set; }
+    public string Durum() => Puan >= 50 ? "Geçti" : "Kaldı";
+}
+// Form butonunda:
+Ogrenci o = new Ogrenci { Ad = textBox1.Text, Puan = 85 };
+listBox1.Items.Add(o.Ad + " -> " + o.Durum());`,
+        cheatCodeByLang: {
+          python: `class Ogrenci:
+    def __init__(self, ad, puan):
+        self.ad = ad
+        self.puan = puan
+    def durum(self):
+        return "Geçti" if self.puan >= 50 else "Kaldı"
+
+o = Ogrenci("Kerem", 85)
+print(o.ad, "->", o.durum())`,
+          csharp: `class Ogrenci {
+    public string Ad;
+    public int Puan;
+    public Ogrenci(string ad, int puan) { this.Ad = ad; this.Puan = puan; }
+    public string Durum() { return this.Puan >= 50 ? "Geçti" : "Kaldı"; }
+}
+Ogrenci o = new Ogrenci("Kerem", 85);
+Console.WriteLine(o.Ad + " -> " + o.Durum());`,
+          javascript: `class Ogrenci {
+    constructor(ad, puan) { this.ad = ad; this.puan = puan; }
+    durum() { return this.puan >= 50 ? "Geçti" : "Kaldı"; }
+}
+const o = new Ogrenci("Kerem", 85);
+console.log(o.ad, "->", o.durum());`,
+          cpp: `class Ogrenci {
+public:
+    string ad;
+    int puan;
+    Ogrenci(string a, int p) : ad(a), puan(p) {}
+    string durum() { return puan >= 50 ? "Gecti" : "Kaldi"; }
+};
+Ogrenci o("Kerem", 85);
+cout << o.ad << " -> " << o.durum() << endl;`,
+        },
+        lectureSlides: [
+          {
+            title: 'Temiz Mimari: Sınıf (Model) + Form (Arayüz)',
+            emoji: '🧩',
+            story:
+              'Buton kodlarının içine yüzlerce `if` yazmak yerine işi sınıflara bölersin: `Ogrenci`, `Urun` veya `Kitap` sınıfı kuralları bilir; Form ise sadece `new Ogrenci(...)` oluşturup `listBox1` içinde gösterir.',
+            analogy:
+              'Restoranda garson (`Form`) müşteriden siparişi alır, mutfak şefi (`Class`) yemeği hazırlar, garson masaya (`Label`/`ListBox`) koyar!',
+            codeByLang: {
+              python: `class Urun:
+    def __init__(self, ad, fiyat):
+        self.ad = ad
+        self.fiyat = fiyat
+u = Urun("Tost", 35)
+print(f"{u.ad}: {u.fiyat} TL")`,
+              csharp: `class Urun {
+    public string Ad;
+    public int Fiyat;
+    public Urun(string ad, int fiyat) { this.Ad = ad; this.Fiyat = fiyat; }
+}
+Urun u = new Urun("Tost", 35);
+Console.WriteLine($"{u.Ad}: {u.Fiyat} TL");`,
+              javascript: `class Urun {
+    constructor(ad, fiyat) { this.ad = ad; this.fiyat = fiyat; }
+}
+const u = new Urun("Tost", 35);
+console.log(\`\${u.ad}: \${u.fiyat} TL\`);`,
+              cpp: `cout << "Tost: 35 TL" << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `class Uye:
+    def __init__(self, ad, puan):
+        self.ad = ad
+        self.puan = puan
+    def ozet(self):
+        return f"{self.ad} ({self.puan} XP)"
+
+u = Uye("Ada", 120)
+print(u.ozet())`,
+          csharp: `class Uye {
+    public string Ad;
+    public int Puan;
+    public Uye(string ad, int puan) { this.Ad = ad; this.Puan = puan; }
+    public string Ozet() { return $"{this.Ad} ({this.Puan} XP)"; }
+}
+Uye u = new Uye("Ada", 120);
+Console.WriteLine(u.Ozet());`,
+          javascript: `class Uye {
+    constructor(ad, puan) { this.ad = ad; this.puan = puan; }
+    ozet() { return \`\${this.ad} (\${this.puan} XP)\`; }
+}
+const u = new Uye("Ada", 120);
+console.log(u.ozet());`,
+          cpp: `cout << "Ada (120 XP)" << endl;`,
+        },
+        faq: [
+          {
+            q: 'Neden Form kodunun içine sınıf yazmak yerine ayrı bir class tanımlıyoruz?',
+            a: 'Aynı `Ogrenci` veya `Urun` sınıfını hem Konsol projesinde, hem WinForms ekranında hem de Unity oyununda tekrar kullanabilmek (Clean Code) için!',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l4-e1',
+            type: 'winforms',
+            storyNote: 'OOP Öğrenci Kayıt Formu!',
+            prompt:
+              'Forma 1 `TextBox`, 1 `Button` ve 1 `ListBox` ekle. C# olay kodunda `new Ogrenci` nesnesi üretip `listBox1.Items.Add` ile forma ekle!',
+            winformsTask: {
+              formTitle: 'E-Okul OOP Öğrenci Kayıt',
+              requiredControls: [
+                { type: 'TextBox', minCount: 1 },
+                { type: 'Button', minCount: 1 },
+                { type: 'ListBox', minCount: 1 },
+              ],
+              starterCode: `private void button1_Click(object sender, EventArgs e)\n{\n    // Ogrenci sınıfından yeni nesne üret ve ListBox'a ekle:\n    Ogrenci ogr = new Ogrenci(textBox1.Text, 90);\n    \n}`,
+              mustIncludeCode: ['new Ogrenci', 'listBox1.Items.Add'],
+              hint: 'Son satıra: listBox1.Items.Add(ogr.Ad + " - " + ogr.Durum()); ekleyebilirsin.',
+            },
+            hint: 'Forma TextBox, Button ve ListBox ekle; sonra kodda listBox1.Items.Add(...) satırını tamamla.',
+            explanation: 'Tebrikler! C# sınıfları ile görsel Windows Form nesnelerini tek projede birleştirdin! 🏆',
+          },
+        ],
+      },
+    ],
+  },
 ];

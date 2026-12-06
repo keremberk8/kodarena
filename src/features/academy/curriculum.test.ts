@@ -8,9 +8,9 @@ const LANGS: CodeLanguage[] = ['python', 'csharp', 'javascript', 'cpp'];
 describe('Academy curriculum integrity', () => {
   const lessons = ACADEMY_UNITS.flatMap((u) => u.lessons);
 
-  it('has 8 units and 33 lessons with full course content', () => {
-    expect(ACADEMY_UNITS.length).toBe(8);
-    expect(lessons.length).toBe(33);
+  it('has 9 units and 37 lessons with full course content', () => {
+    expect(ACADEMY_UNITS.length).toBe(9);
+    expect(lessons.length).toBe(37);
     for (const l of lessons) {
       expect(l.lectureSlides && l.lectureSlides.length > 0, `${l.id} lectureSlides`).toBe(true);
       expect(l.faq && l.faq.length > 0, `${l.id} faq`).toBe(true);
@@ -87,8 +87,6 @@ describe('Academy curriculum integrity', () => {
             presetVars: tc?.presetVars ? JSON.parse(JSON.stringify(tc.presetVars)) : undefined,
             maxSteps: 3000,
           });
-          // Starter/debug code may legitimately fail tests or hit runtime bugs on purpose,
-          // but it must never be a transpiler-level syntax crash.
           if (!res.success && res.error && /Unexpected token|Unexpected identifier|Invalid or unexpected|missing \)/i.test(res.error)) {
             failures.push(`${ex.id} [${lang}] ${res.error}`);
           }
@@ -96,5 +94,15 @@ describe('Academy curriculum integrity', () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+
+  it('validates winforms interactive exercises properly', () => {
+    const winformsExercises = lessons.flatMap((l) => l.exercises).filter((e) => e.type === 'winforms');
+    expect(winformsExercises.length).toBeGreaterThanOrEqual(4);
+    for (const ex of winformsExercises) {
+      expect(ex.winformsTask).toBeDefined();
+      expect(ex.winformsTask?.requiredControls.length).toBeGreaterThan(0);
+      expect(ex.winformsTask?.mustIncludeCode.length).toBeGreaterThan(0);
+    }
   });
 });

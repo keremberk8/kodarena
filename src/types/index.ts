@@ -242,7 +242,24 @@ export interface RankInfo {
 }
 
 // Academy types
-export type ExerciseType = 'predict' | 'fill' | 'parsons' | 'debug' | 'code';
+export type ExerciseType = 'predict' | 'fill' | 'parsons' | 'debug' | 'code' | 'winforms';
+
+export type WinFormsControlKind = 'Button' | 'TextBox' | 'Label' | 'ListBox' | 'CheckBox';
+
+export interface WinFormsRequirement {
+  type: WinFormsControlKind;
+  minCount?: number;
+  textContains?: string;
+  nameContains?: string;
+}
+
+export interface WinFormsTask {
+  formTitle: string;
+  requiredControls: WinFormsRequirement[];
+  starterCode: string;
+  mustIncludeCode: string[];
+  hint: string;
+}
 
 export interface CodeTestCase {
   description: string;
@@ -298,6 +315,7 @@ export interface Exercise {
   parsonsBlocks?: string[]; // scrambled blocks
   parsonsOrder?: string[]; // exact expected order
   tests?: CodeTestCase[]; // for debug / code
+  winformsTask?: WinFormsTask; // for interactive winforms builder
   hint: string;
   explanation: string;
 }

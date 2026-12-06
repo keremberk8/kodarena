@@ -41,7 +41,16 @@ import { SettingsView } from './features/settings/SettingsView';
 import { CommunityView } from './features/community/CommunityView';
 
 export function App() {
-  const [route, setRoute] = useState<AppRoute>('home');
+  const urlRoomCode = useMemo(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('room')?.trim().toUpperCase() || null;
+    } catch {
+      return null;
+    }
+  }, []);
+
+  const [route, setRoute] = useState<AppRoute>(urlRoomCode ? 'multiplayer' : 'home');
   const [, setRouteHistory] = useState<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -206,7 +215,8 @@ export function App() {
   };
 
   const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
-  const isAdminUser = authSession?.role === 'superadmin' || authSession?.role === 'admin';
+  const isAdminUser =
+    Boolean(authSession?.username && authSession.username.toLowerCase() === 'admin' && authSession.role === 'superadmin');
 
   if (showAuthGate) {
     return (
@@ -455,7 +465,11 @@ export function App() {
                 }
               />
             </div>
-            <MultiplayerArena profile={profile} onUpdateProfile={handleUpdateProfile} />
+            <MultiplayerArena
+              profile={profile}
+              onUpdateProfile={handleUpdateProfile}
+              initialRoomCode={urlRoomCode}
+            />
           </div>
         )}
 

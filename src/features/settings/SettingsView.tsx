@@ -137,8 +137,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Admin Mega Site Settings State
-  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
+  // Admin Mega Site Settings State (yalnızca Baş Admin 'admin' hesabında görünür)
+  const isAdmin = Boolean(
+    authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
+  );
   const [siteName, setSiteName] = useState('KODARENA');
   const [siteSubtitle, setSiteSubtitle] = useState('Kodlama & Kulüp Platformu');
   const [siteMotd, setSiteMotd] = useState('');

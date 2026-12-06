@@ -9,6 +9,7 @@ import {
   UserRole,
 } from '../types';
 import { ALL_CODE_LANGUAGES } from '../utils/langHelpers';
+import { ACADEMY_UNITS } from '../features/academy/curriculum';
 import { getRank } from '../utils/storage';
 import { hasUserApiKey } from '../utils/aiSettings';
 import { ClubConfig, ClubQuest, computeClientScore, fetchClubConfig } from '../utils/authClient';
@@ -57,6 +58,8 @@ interface HomeHubProps {
   authUsername?: string | null;
   authRole?: UserRole;
 }
+
+const TOTAL_ACADEMY_LESSONS = ACADEMY_UNITS.reduce((sum, u) => sum + u.lessons.length, 0);
 
 const HERO_OUTFITS: { id: ConcreteMascotOutfit; label: string; line: string }[] = [
   {
@@ -107,7 +110,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const currentHero = HERO_OUTFITS[heroOutfitIdx];
   const activeLevel: SkillLevel = profile.skillLevel ?? 'baslangic';
   const unifiedScore = computeClientScore(profile).totalScore;
-  const isAdmin = authRole === 'superadmin' || authRole === 'admin';
+  const isAdmin = Boolean(
+    authUsername && authUsername.toLowerCase() === 'admin' && authRole === 'superadmin'
+  );
 
   useEffect(() => {
     const sync = () => setHasKey(hasUserApiKey());
@@ -427,7 +432,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
               <div className="grid grid-cols-3 gap-1.5 pt-0.5">
                 <div className="rounded-lg bg-[#131C2E] border border-slate-800 p-2 text-center">
-                  <div className="text-sm font-bold text-white">{profile.completedLessons.length}/33</div>
+                  <div className="text-sm font-bold text-white">
+                    {profile.completedLessons.length}/{TOTAL_ACADEMY_LESSONS}
+                  </div>
                   <div className="text-[10px] text-slate-400">Ders</div>
                 </div>
                 <div className="rounded-lg bg-[#131C2E] border border-slate-800 p-2 text-center">

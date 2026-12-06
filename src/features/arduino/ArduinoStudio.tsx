@@ -595,6 +595,20 @@ export const ArduinoStudio: React.FC<{
   const [cursorSvg, setCursorSvg] = useState<{ x: number; y: number } | null>(null);
   const [selectedCompId, setSelectedCompId] = useState<string | null>(null);
 
+  // 2.5D / 3D Perspective Camera State
+  const [view3D, setView3D] = useState<boolean>(true);
+  const [camRotateX, setCamRotateX] = useState<number>(28);
+  const [camRotateY, setCamRotateY] = useState<number>(-10);
+  const [camZoom, setCamZoom] = useState<number>(0.94);
+  const [orbitMode, setOrbitMode] = useState<boolean>(false);
+  const [isOrbitDragging, setIsOrbitDragging] = useState<boolean>(false);
+  const orbitDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origRotX: number;
+    origRotY: number;
+  } | null>(null);
+
   const svgRef = useRef<SVGSVGElement | null>(null);
   const compDragRef = useRef<{
     id: string;
@@ -761,6 +775,17 @@ export const ArduinoStudio: React.FC<{
   const toSvgPoint = (clientX: number, clientY: number): { x: number; y: number } => {
     const svg = svgRef.current;
     if (!svg) return { x: 0, y: 0 };
+    const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+    if (ctm && typeof DOMPoint !== 'undefined') {
+      try {
+        const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse());
+        if (Number.isFinite(pt.x) && Number.isFinite(pt.y)) {
+          return { x: pt.x, y: pt.y };
+        }
+      } catch {
+        // fallback to rect projection
+      }
+    }
     const rect = svg.getBoundingClientRect();
     return {
       x: ((clientX - rect.left) / Math.max(1, rect.width)) * CANVAS_W,
@@ -1129,10 +1154,200 @@ export const ArduinoStudio: React.FC<{
             </div>
           </div>
 
-          {/* Interactive Workbench */}
-          <div className="rounded-xl border border-slate-800 bg-[#0b1322] p-2 overflow-x-auto shadow-xl">
+          {/* 2D / 2.5D 3D Perspective Camera Toolbar */}
+          <div className="rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    setView3D(false);
+                    setOrbitMode(false);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                    !view3D ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  2D Düz
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    setView3D(true);
+                  }}
+                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                    view3D ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  🧊 3D Perspektif
+                </button>
+              </div>
+
+              {view3D && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setOrbitMode((v) => !v);
+                    }}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                      orbitMode
+                        ? 'bg-amber-400 text-slate-950 border-amber-300'
+                        : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border-slate-700'
+                    }`}
+                    title="Aktifken tezgah üzerinde sürükleyerek devreyi 3D döndürebilirsin"
+                  >
+                    <span>🔄 Kamera Döndür (Sürükle)</span>
+                  </button>
+
+                  <div className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setCamRotateX(28);
+                        setCamRotateY(-10);
+                      }}
+                      className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                    >
+                      İzometrik
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setCamRotateX(10);
+                        setCamRotateY(0);
+                      }}
+                      className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                    >
+                      Üst Açı
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setCamRotateX(34);
+                        setCamRotateY(16);
+                      }}
+                      className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 cursor-pointer"
+                    >
+                      Sağ Açı
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] font-mono">
+              {view3D && (
+                <span className="hidden md:inline text-[10px] text-slate-400 mr-1">
+                  X:{Math.round(camRotateX)}° Y:{Math.round(camRotateY)}°
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setCamZoom((z) => Math.max(0.72, Number((z - 0.08).toFixed(2))))}
+                className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer"
+                title="Uzaklaştır"
+              >
+                -
+              </button>
+              <span className="w-10 text-center text-slate-300">{Math.round(camZoom * 100)}%</span>
+              <button
+                type="button"
+                onClick={() => setCamZoom((z) => Math.min(1.2, Number((z + 0.08).toFixed(2))))}
+                className="w-6 h-6 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 cursor-pointer"
+                title="Yakınlaştır"
+              >
+                +
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setCamRotateX(28);
+                  setCamRotateY(-10);
+                  setCamZoom(0.94);
+                }}
+                className="px-2 py-1 rounded bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-sans cursor-pointer"
+              >
+                Sıfırla
+              </button>
+            </div>
+          </div>
+
+          {/* Interactive Workbench (2D / 2.5D Rotatable 3D Stage) */}
+          <div
+            className={`rounded-xl border border-slate-800 bg-[#0b1322] p-2 sm:p-4 overflow-x-auto shadow-xl ${
+              orbitMode && view3D ? 'cursor-grab active:cursor-grabbing' : ''
+            }`}
+            style={{ perspective: '1150px' }}
+            onMouseDown={(e) => {
+              if (view3D && (orbitMode || e.shiftKey)) {
+                e.preventDefault();
+                setIsOrbitDragging(true);
+                orbitDragRef.current = {
+                  startX: e.clientX,
+                  startY: e.clientY,
+                  origRotX: camRotateX,
+                  origRotY: camRotateY,
+                };
+              }
+            }}
+            onMouseMove={(e) => {
+              const oDrag = orbitDragRef.current;
+              if (oDrag) {
+                const dx = e.clientX - oDrag.startX;
+                const dy = e.clientY - oDrag.startY;
+                setCamRotateY(Math.max(-45, Math.min(45, oDrag.origRotY + dx * 0.25)));
+                setCamRotateX(Math.max(0, Math.min(58, oDrag.origRotX - dy * 0.25)));
+              }
+            }}
+            onMouseUp={() => {
+              if (orbitDragRef.current) {
+                orbitDragRef.current = null;
+                setIsOrbitDragging(false);
+              }
+            }}
+            onMouseLeave={() => {
+              if (orbitDragRef.current) {
+                orbitDragRef.current = null;
+                setIsOrbitDragging(false);
+              }
+            }}
+            onTouchStart={(e) => {
+              if (view3D && orbitMode && e.touches[0]) {
+                setIsOrbitDragging(true);
+                orbitDragRef.current = {
+                  startX: e.touches[0].clientX,
+                  startY: e.touches[0].clientY,
+                  origRotX: camRotateX,
+                  origRotY: camRotateY,
+                };
+              }
+            }}
+            onTouchMove={(e) => {
+              const oDrag = orbitDragRef.current;
+              if (oDrag && e.touches[0]) {
+                const dx = e.touches[0].clientX - oDrag.startX;
+                const dy = e.touches[0].clientY - oDrag.startY;
+                setCamRotateY(Math.max(-45, Math.min(45, oDrag.origRotY + dx * 0.3)));
+                setCamRotateX(Math.max(0, Math.min(58, oDrag.origRotX - dy * 0.3)));
+              }
+            }}
+            onTouchEnd={() => {
+              if (orbitDragRef.current) {
+                orbitDragRef.current = null;
+                setIsOrbitDragging(false);
+              }
+            }}
+          >
             <div
-              className="relative mx-auto select-none rounded-lg border border-slate-800 overflow-hidden"
+              className="relative mx-auto select-none rounded-lg border border-slate-700/80 overflow-hidden"
               style={{
                 width: `${CANVAS_W}px`,
                 height: `${CANVAS_H}px`,
@@ -1140,8 +1355,20 @@ export const ArduinoStudio: React.FC<{
                   'radial-gradient(circle, rgba(148,163,184,0.16) 1px, transparent 1px)',
                 backgroundSize: '18px 18px',
                 backgroundColor: '#09101d',
+                transform: view3D
+                  ? `rotateX(${camRotateX}deg) rotateY(${camRotateY}deg) scale(${camZoom})`
+                  : `scale(${camZoom})`,
+                transformStyle: 'preserve-3d',
+                transformOrigin: 'center center',
+                transition: isOrbitDragging
+                  ? 'none'
+                  : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1)',
+                boxShadow: view3D
+                  ? '0 28px 50px -12px rgba(2,6,23,0.92), 0 10px 0 0 rgba(15,23,42,0.95)'
+                  : undefined,
               }}
               onMouseMove={(e) => {
+                if (orbitDragRef.current || (view3D && orbitMode)) return;
                 const pt = toSvgPoint(e.clientX, e.clientY);
                 if (pendingWire) setCursorSvg(pt);
                 const drag = compDragRef.current;
@@ -1168,6 +1395,7 @@ export const ArduinoStudio: React.FC<{
                 compDragRef.current = null;
               }}
               onClick={() => {
+                if (orbitMode) return;
                 if (pendingWire) setPendingWire(null);
                 setSelectedCompId(null);
               }}
@@ -1186,6 +1414,10 @@ export const ArduinoStudio: React.FC<{
                   top: `${boardGeo.y}px`,
                   width: `${boardGeo.w}px`,
                   height: `${boardGeo.h}px`,
+                  transform: view3D ? 'translateZ(12px)' : undefined,
+                  boxShadow: view3D
+                    ? '0 9px 0 rgba(15,23,42,0.95), 0 18px 28px rgba(0,0,0,0.65)'
+                    : undefined,
                 }}
               >
                 {/* USB Port */}
@@ -1342,6 +1574,7 @@ export const ArduinoStudio: React.FC<{
                   <div
                     key={comp.id}
                     onMouseDown={(e) => {
+                      if (view3D && orbitMode) return;
                       e.stopPropagation();
                       setSelectedCompId(comp.id);
                       const pt = toSvgPoint(e.clientX, e.clientY);
@@ -1359,6 +1592,10 @@ export const ArduinoStudio: React.FC<{
                       top: `${comp.y}px`,
                       width: `${sz.w}px`,
                       height: `${sz.h}px`,
+                      transform: view3D ? `translateZ(${isSel ? 24 : 16}px)` : undefined,
+                      boxShadow: view3D
+                        ? '0 6px 0 rgba(15,23,42,0.88), 0 12px 22px rgba(0,0,0,0.5)'
+                        : undefined,
                     }}
                     className={`absolute rounded-xl border bg-slate-900/95 p-2 flex flex-col justify-between cursor-grab active:cursor-grabbing z-10 ${
                       isSel ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-slate-700'
@@ -1670,6 +1907,7 @@ export const ArduinoStudio: React.FC<{
                 ref={svgRef}
                 viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`}
                 className="absolute inset-0 w-full h-full pointer-events-none z-20"
+                style={{ transform: view3D ? 'translateZ(18px)' : undefined }}
               >
                 {wires.map((w) => {
                   const comp = components.find((c) => c.id === w.fromCompId);

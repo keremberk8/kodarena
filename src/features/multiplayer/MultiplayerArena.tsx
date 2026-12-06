@@ -54,6 +54,7 @@ import {
   Bug,
   Flag,
   CornerDownLeft,
+  Link2,
 } from 'lucide-react';
 
 // ============================================================================
@@ -1219,22 +1220,25 @@ function formatPresetVars(vars?: Record<string, unknown>): string {
 export const MultiplayerArena: React.FC<{
   profile: PlayerProfile;
   onUpdateProfile: (updater: (p: PlayerProfile) => PlayerProfile) => void;
-}> = ({ profile, onUpdateProfile }) => {
+  initialRoomCode?: string | null;
+}> = ({ profile, onUpdateProfile, initialRoomCode }) => {
   // Connection & server info
   const socketRef = useRef<Socket | null>(null);
+  const autoJoinDoneRef = useRef<boolean>(false);
   const preferredLangRef = useRef<CodeLanguage>(profile.preferredLanguage || 'python');
   const [connected, setConnected] = useState(false);
   const [mySocketId, setMySocketId] = useState<string>('');
   const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false);
 
   // Kod Hoca Arena Spikeri quote ticker
   const [spikerSeed, setSpikerSeed] = useState(0);
 
   // Hub & Lobby state
   const [openRooms, setOpenRooms] = useState<OpenRoomSummary[]>([]);
-  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [joinCodeInput, setJoinCodeInput] = useState(initialRoomCode || '');
   const [hubError, setHubError] = useState<string | null>(null);
   const [createMode, setCreateMode] = useState<MultiplayerMode>('clash');
   const [createSubMode, setCreateSubMode] = useState<ClashSubMode>('fastest');
@@ -1380,8 +1384,8 @@ export const MultiplayerArena: React.FC<{
 
     const sock = io(window.location.origin, {
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 6,
-      timeout: 4500,
+      reconnectionAttempts: 8,
+      timeout: 8000,
     });
     socketRef.current = sock;
 
@@ -1390,6 +1394,22 @@ export const MultiplayerArena: React.FC<{
       setMySocketId(sock.id || '');
       sock.emit('list_rooms');
       fetchServerInfo();
+      if (initialRoomCode && !autoJoinDoneRef.current) {
+        autoJoinDoneRef.current = true;
+        sock.emit(
+          'join_room',
+          { code: initialRoomCode.toUpperCase(), name: profile.name, avatar: profile.avatar },
+          (res: { ok: boolean; room?: RoomSnapshot; error?: string }) => {
+            if (res?.ok && res.room) {
+              setRoom(res.room);
+              setJoinCodeInput('');
+              sound.correct();
+            } else if (res?.error) {
+              setHubError(res.error);
+            }
+          }
+        );
+      }
     });
 
     sock.on('disconnect', () => {
@@ -1732,27 +1752,32 @@ export const MultiplayerArena: React.FC<{
     [activeBombList, selectedBombUid]
   );
 
-  // Smart LAN join URLs (adapts port if running under Vite dev server on 5173!)
+  // Smart join URLs (adapts for local dev or cloud online server)
   const displayLanUrls = useMemo(() => {
-    if (!serverInfo) return [];
+    if (!serverInfo) return typeof window !== 'undefined' ? [window.location.origin] : [];
     const currentPort = window.location.port;
     const ips = serverInfo.lanIps ?? [];
     if (ips.length > 0 && currentPort && currentPort !== String(serverInfo.port)) {
       return ips.map((ip) => `http://${ip}:${currentPort}`);
     }
-    return serverInfo.lanUrls || [];
+    const urls = serverInfo.lanUrls || [];
+    if (urls.length > 0) return urls;
+    return typeof window !== 'undefined' ? [window.location.origin] : [];
   }, [serverInfo]);
 
   // ============================================================================
   // ONLINE ROOM ACTIONS
   // ============================================================================
 
-  const handleCopyText = (text: string, type: 'url' | 'code') => {
+  const handleCopyText = (text: string, type: 'url' | 'code' | 'invite') => {
     navigator.clipboard?.writeText(text).catch(() => {});
     sound.click();
     if (type === 'url') {
       setCopiedUrl(text);
       window.setTimeout(() => setCopiedUrl(null), 1800);
+    } else if (type === 'invite') {
+      setCopiedInviteLink(true);
+      window.setTimeout(() => setCopiedInviteLink(false), 1800);
     } else {
       setCopiedCode(true);
       window.setTimeout(() => setCopiedCode(false), 1800);
@@ -3244,7 +3269,7 @@ export const MultiplayerArena: React.FC<{
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-sm sm:text-base font-extrabold text-white">
-                Kulüp LAN Bağlantı Kartı
+                🌐 Online Arena Bağlantı Kartı
               </h2>
               <span
                 className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
@@ -3268,8 +3293,8 @@ export const MultiplayerArena: React.FC<{
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {connected
-                ? 'Aynı okul Wi-Fi / LAN ağındaki arkadaşların aşağıdaki adresi tarayıcıya yazarak anında katılabilir!'
-                : 'Sunucu bağlantısı bekleniyor — terminalde `npm run dev` ile başlatabilir veya hemen aşağıdaki Çevrimdışı Bot Arenası ile 4 modda oynayabilirsin!'}
+                ? 'İnternet üzerinden farklı ağlardaki (Wi-Fi / 4G-5G) arkadaşlarınla oda kodu veya davet linkiyle anında yarış!'
+                : 'Sunucu bağlantısı bekleniyor — internet bağlantını kontrol edebilir veya hemen aşağıdaki Çevrimdışı Bot Arenası ile 4 modda oynayabilirsin!'}
             </p>
           </div>
         </div>
@@ -4791,6 +4816,25 @@ export const MultiplayerArena: React.FC<{
                   </>
                 )}
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  handleCopyText(`${window.location.origin}/?room=${room.code}`, 'invite')
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-xs font-bold text-sky-200 transition cursor-pointer"
+              >
+                {copiedInviteLink ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                    Link Kopyalandı!
+                  </>
+                ) : (
+                  <>
+                    <Link2 className="w-3.5 h-3.5" />
+                    Oda Davet Linkini Kopyala
+                  </>
+                )}
+              </button>
             </div>
             <p className="text-xs text-slate-400">
               Arkadaşlarına bu 4 haneli kodu söyle veya bot ekleyip 5 canlı moddan birini başlat!
@@ -5012,7 +5056,7 @@ export const MultiplayerArena: React.FC<{
               ⚔️ Çok Oyunculu Arena
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Kulüp arkadaşlarınla aynı LAN ağında <strong>Clash of Code</strong>,{' '}
+              Farklı ağlardaki arkadaşlarınla internet üzerinden <strong>Clash of Code</strong>,{' '}
               <strong>Bomba Savaşı</strong>, <strong>Kod Kahoot</strong>,{' '}
               <strong>🚀 Bug Rölesi</strong> ve <strong>🧠 Hızlı Derleyici</strong> kapışması yap!
             </p>
@@ -5182,7 +5226,7 @@ export const MultiplayerArena: React.FC<{
               <div className="rounded-xl border border-dashed border-slate-800 p-5 text-center text-xs text-slate-500">
                 {connected
                   ? 'Henüz açık oda yok. Soldan ilk odayı sen oluştur!'
-                  : 'Sunucu bağlandığında LAN üzerindeki tüm açık odalar burada görünür.'}
+                  : 'Sunucu bağlandığında tüm çevrimiçi açık odalar burada görünür.'}
               </div>
             ) : (
               <div className="space-y-2 max-h-60 overflow-y-auto">

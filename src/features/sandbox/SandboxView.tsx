@@ -5,19 +5,16 @@ import {
   LANGUAGES,
   PlayerProfile,
   SavedSnippet,
-  TurtleCommand,
 } from '../../types';
 import { runCode } from '../../engine/codeRunner';
 import { runRealCode } from '../../engine/realCodeRunner';
-import { renderTurtleCommands, TurtleState } from '../../engine/turtleCanvas';
 import { CodeEditor } from '../../components/CodeEditor';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { sound } from '../../utils/sound';
-import { awardXp, upsertSnippet } from '../../utils/storage';
+import { upsertSnippet } from '../../utils/storage';
 import {
   AlertTriangle,
-  Award,
   Check,
   ChevronDown,
   ChevronUp,
@@ -25,18 +22,12 @@ import {
   Copy,
   Download,
   Eraser,
-  FastForward,
   FileCode2,
   FolderOpen,
   Heart,
-  ImageDown,
   Layers,
-  Palette,
-  Pause,
-  Play,
   Plus,
   RefreshCw,
-  RotateCcw,
   Save,
   Share2,
   Sparkles,
@@ -47,9 +38,8 @@ import {
   WifiOff,
 } from 'lucide-react';
 
-export type WorkspaceMode = 'console' | 'turtle';
+export type WorkspaceMode = 'console';
 type LibraryTab = 'templates' | 'locker' | 'club';
-type TemplateFilter = 'all' | WorkspaceMode;
 
 interface SandboxTemplate {
   id: string;
@@ -90,10 +80,6 @@ interface ClubSnippet {
   likes: number;
   createdAt: string;
 }
-
-const CANVAS_W = 560;
-const CANVAS_H = 440;
-const SPEED_CMDS_PER_SEC = [3, 7, 14, 24, 40, 65, 105, 160, 260, 460];
 
 export const SANDBOX_TEMPLATES: SandboxTemplate[] = [
   // ---- 4 CONSOLE TEMPLATES ----
@@ -401,371 +387,6 @@ int main() {
 }`,
     },
   },
-
-  // ---- 4 TURTLE ART TEMPLATES ----
-  {
-    id: 'neon-star-spiral',
-    title: 'Neon Yıldız Spiral',
-    mode: 'turtle',
-    icon: '⭐',
-    tag: 'Spiral Sanat',
-    description: '144° dönüş açısıyla parlayan 6 renkli neon yıldız sarmalı.',
-    code: {
-      python: `# Neon Yıldız Spiral — 144° dönüşle 5 köşeli yıldız sarmalı!
-palet = ["#22d3ee", "#818cf8", "#e879f9", "#fb7185", "#facc15", "#34d399"]
-kalinlik(2)
-
-for i in range(42):
-    renk(palet[i % len(palet)])
-    ileri(16 + i * 5)
-    sag(144)
-
-nokta(6)
-print("Neon Yıldız Spiral tamamlandı!")`,
-      javascript: `// Neon Yıldız Spiral — 144° dönüşle 5 köşeli yıldız sarmalı!
-const palet = ["#22d3ee", "#818cf8", "#e879f9", "#fb7185", "#facc15", "#34d399"];
-kalinlik(2);
-
-for (let i = 0; i < 42; i++) {
-    renk(palet[i % palet.length]);
-    ileri(16 + i * 5);
-    sag(144);
-}
-
-nokta(6);
-console.log("Neon Yıldız Spiral tamamlandı!");`,
-      csharp: `// C# ile Neon Yıldız Spiral!
-string[] palet = { "#22d3ee", "#818cf8", "#e879f9", "#fb7185", "#facc15", "#34d399" };
-kalinlik(2);
-
-for (int i = 0; i < 42; i++) {
-    renk(palet[i % palet.Length]);
-    ileri(16 + i * 5);
-    sag(144);
-}
-nokta(6);
-Console.WriteLine("C# Neon Yıldız Spiral tamamlandı!");`,
-      cpp: `// C++ ile Neon Yıldız Spiral!
-#include <iostream>
-#include <vector>
-using namespace std;
-
-int main() {
-    vector<string> palet = {"#22d3ee", "#818cf8", "#e879f9", "#fb7185", "#facc15", "#34d399"};
-    kalinlik(2);
-    for (int i = 0; i < 42; i++) {
-        renk(palet[i % palet.size()]);
-        ileri(16 + i * 5);
-        sag(144);
-    }
-    nokta(6);
-    cout << "C++ Neon Yildiz Spiral tamamlandi!" << endl;
-    return 0;
-}`,
-    },
-  },
-  {
-    id: 'rainbow-flower',
-    title: 'Gökkuşağı Çiçek',
-    mode: 'turtle',
-    icon: '🌸',
-    tag: 'Dairesel Sanat',
-    description: 'İç ve dış halkalarda dönen dairelerle rengarenk geometrik çiçek.',
-    code: {
-      python: `# Gökkuşağı Çiçek — Dış ve iç yaprak halkaları
-palet = ["#f43f5e", "#fb923c", "#facc15", "#34d399", "#38bdf8", "#a855f7"]
-kalinlik(2)
-
-# Dış 18 yaprak
-for i in range(18):
-    renk(palet[i % 6])
-    kalem_kaldir()
-    ileri(68)
-    kalem_indir()
-    daire(44)
-    kalem_kaldir()
-    geri(68)
-    sag(20)
-
-# İç 12 parlak yaprak
-for j in range(12):
-    renk(palet[(j + 3) % 6])
-    kalem_indir()
-    ileri(36)
-    daire(22)
-    nokta(4)
-    kalem_kaldir()
-    geri(36)
-    sag(30)
-
-# Altın merkez
-kalem_indir()
-renk("#fde047")
-nokta(18)
-renk("#ffffff")
-daire(24)
-print("Gökkuşağı Çiçek çizildi!")`,
-      javascript: `// Gökkuşağı Çiçek — Dış ve iç yaprak halkaları
-const palet = ["#f43f5e", "#fb923c", "#facc15", "#34d399", "#38bdf8", "#a855f7"];
-kalinlik(2);
-
-for (let i = 0; i < 18; i++) {
-    renk(palet[i % 6]);
-    kalem_kaldir();
-    ileri(68);
-    kalem_indir();
-    daire(44);
-    kalem_kaldir();
-    geri(68);
-    sag(20);
-}
-
-for (let j = 0; j < 12; j++) {
-    renk(palet[(j + 3) % 6]);
-    kalem_indir();
-    ileri(36);
-    daire(22);
-    nokta(4);
-    kalem_kaldir();
-    geri(36);
-    sag(30);
-}
-
-kalem_indir();
-renk("#fde047");
-nokta(18);
-renk("#ffffff");
-daire(24);
-console.log("Gökkuşağı Çiçek çizildi!");`,
-      csharp: `// C# Gökkuşağı Çiçek
-string[] palet = { "#f43f5e", "#fb923c", "#facc15", "#34d399", "#38bdf8", "#a855f7" };
-kalinlik(2);
-for (int i = 0; i < 18; i++) {
-    renk(palet[i % 6]);
-    kalem_kaldir();
-    ileri(68);
-    kalem_indir();
-    daire(44);
-    kalem_kaldir();
-    geri(68);
-    sag(20);
-}
-kalem_indir();
-renk("#fde047");
-nokta(18);
-Console.WriteLine("C# Gökkuşağı Çiçek çizildi!");`,
-      cpp: `// C++ Gökkuşağı Çiçek
-vector<string> palet = {"#f43f5e", "#fb923c", "#facc15", "#34d399", "#38bdf8", "#a855f7"};
-kalinlik(2);
-for (int i = 0; i < 18; i++) {
-    renk(palet[i % 6]);
-    kalem_kaldir();
-    ileri(68);
-    kalem_indir();
-    daire(44);
-    kalem_kaldir();
-    geri(68);
-    sag(20);
-}
-kalem_indir();
-renk("#fde047");
-nokta(18);
-cout << "C++ Gokkusagi Cicek cizildi!" << endl;`,
-    },
-  },
-  {
-    id: 'nested-squares',
-    title: 'İç İçe Kareler',
-    mode: 'turtle',
-    icon: '🔷',
-    tag: 'Geometrik Tünel',
-    description: 'Fonksiyon ve kalem kontrolüyle dönerek büyüyen 16 katmanlı kare tüneli.',
-    code: {
-      python: `# İç İçe Kareler — Merkezden dönerek büyüyen geometrik tünel
-palet = ["#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#2dd4bf"]
-kalinlik(2)
-
-def merkezli_kare(kenar):
-    yarim = kenar / 2
-    kalem_kaldir()
-    geri(yarim)
-    sol(90)
-    ileri(yarim)
-    sag(90)
-    kalem_indir()
-    for _ in range(4):
-        ileri(kenar)
-        sag(90)
-    kalem_kaldir()
-    sag(90)
-    ileri(yarim)
-    sol(90)
-    ileri(yarim)
-    kalem_indir()
-
-for k in range(16):
-    renk(palet[k % 5])
-    merkezli_kare(28 + k * 14)
-    sag(12)
-
-print("16 katmanlı kare tüneli hazır!")`,
-      javascript: `// İç İçe Kareler — Merkezden dönerek büyüyen geometrik tünel
-const palet = ["#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#2dd4bf"];
-kalinlik(2);
-
-function merkezliKare(kenar) {
-    const yarim = kenar / 2;
-    kalem_kaldir();
-    geri(yarim);
-    sol(90);
-    ileri(yarim);
-    sag(90);
-    kalem_indir();
-    for (let c = 0; c < 4; c++) {
-        ileri(kenar);
-        sag(90);
-    }
-    kalem_kaldir();
-    sag(90);
-    ileri(yarim);
-    sol(90);
-    ileri(yarim);
-    kalem_indir();
-}
-
-for (let k = 0; k < 16; k++) {
-    renk(palet[k % 5]);
-    merkezliKare(28 + k * 14);
-    sag(12);
-}
-
-console.log("16 katmanlı kare tüneli hazır!");`,
-      csharp: `// C# İç İçe Kareler
-static void MerkezliKare(int kenar) {
-    int yarim = kenar / 2;
-    kalem_kaldir(); geri(yarim); sol(90); ileri(yarim); sag(90); kalem_indir();
-    for (int c = 0; c < 4; c++) { ileri(kenar); sag(90); }
-    kalem_kaldir(); sag(90); ileri(yarim); sol(90); ileri(yarim); kalem_indir();
-}
-string[] palet = { "#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#2dd4bf" };
-kalinlik(2);
-for (int k = 0; k < 16; k++) {
-    renk(palet[k % 5]);
-    MerkezliKare(28 + k * 14);
-    sag(12);
-}
-Console.WriteLine("C# 16 katmanlı kare tüneli hazır!");`,
-      cpp: `// C++ İç İçe Kareler
-void merkezliKare(int kenar) {
-    int yarim = kenar / 2;
-    kalem_kaldir(); geri(yarim); sol(90); ileri(yarim); sag(90); kalem_indir();
-    for (int c = 0; c < 4; c++) { ileri(kenar); sag(90); }
-    kalem_kaldir(); sag(90); ileri(yarim); sol(90); ileri(yarim); kalem_indir();
-}
-int main() {
-    vector<string> palet = {"#38bdf8", "#818cf8", "#c084fc", "#f472b6", "#2dd4bf"};
-    kalinlik(2);
-    for (int k = 0; k < 16; k++) {
-        renk(palet[k % 5]);
-        merkezliKare(28 + k * 14);
-        sag(12);
-    }
-    cout << "C++ 16 katmanli kare tuneli hazir!" << endl;
-    return 0;
-}`,
-    },
-  },
-  {
-    id: 'cyber-sun',
-    title: 'Siber Güneş',
-    mode: 'turtle',
-    icon: '☀️',
-    tag: 'Siberpunk',
-    description: '24 ritmik neon ışın, ışıklı uç noktalar ve enerji halkaları.',
-    code: {
-      python: `# Siber Güneş — Neon ışınlar ve enerji halkaları
-kalinlik(2)
-
-for i in range(24):
-    if i % 2 == 0:
-        renk("#22d3ee")
-        uzunluk = 155
-    else:
-        renk("#f59e0b")
-        uzunluk = 105
-    ileri(uzunluk)
-    nokta(5)
-    geri(uzunluk)
-    sag(15)
-
-renk("#a855f7")
-daire(118)
-renk("#38bdf8")
-daire(72)
-renk("#facc15")
-kalinlik(3)
-daire(36)
-nokta(20)
-print("Siber Güneş parlıyor!")`,
-      javascript: `// Siber Güneş — Neon ışınlar ve enerji halkaları
-kalinlik(2);
-
-for (let i = 0; i < 24; i++) {
-    const uzun = i % 2 === 0;
-    renk(uzun ? "#22d3ee" : "#f59e0b");
-    const uzunluk = uzun ? 155 : 105;
-    ileri(uzunluk);
-    nokta(5);
-    geri(uzunluk);
-    sag(15);
-}
-
-renk("#a855f7");
-daire(118);
-renk("#38bdf8");
-daire(72);
-renk("#facc15");
-kalinlik(3);
-daire(36);
-nokta(20);
-console.log("Siber Güneş parlıyor!");`,
-      csharp: `// C# Siber Güneş
-kalinlik(2);
-for (int i = 0; i < 24; i++) {
-    renk(i % 2 == 0 ? "#22d3ee" : "#f59e0b");
-    int uzunluk = i % 2 == 0 ? 155 : 105;
-    ileri(uzunluk); nokta(5); geri(uzunluk); sag(15);
-}
-renk("#a855f7"); daire(118);
-renk("#38bdf8"); daire(72);
-renk("#facc15"); kalinlik(3); daire(36); nokta(20);
-Console.WriteLine("C# Siber Güneş parlıyor!");`,
-      cpp: `// C++ Siber Güneş
-kalinlik(2);
-for (int i = 0; i < 24; i++) {
-    renk(i % 2 == 0 ? "#22d3ee" : "#f59e0b");
-    int uzunluk = i % 2 == 0 ? 155 : 105;
-    ileri(uzunluk); nokta(5); geri(uzunluk); sag(15);
-}
-renk("#a855f7"); daire(118);
-renk("#38bdf8"); daire(72);
-renk("#facc15"); kalinlik(3); daire(36); nokta(20);
-cout << "C++ Siber Gunes parliyor!" << endl;`,
-    },
-  },
-];
-
-const TURTLE_QUICK_PILLS: { label: string; insert: string; hint: string }[] = [
-  { label: 'ileri(100)', insert: 'ileri(100)', hint: '100 px ileri git' },
-  { label: 'sag(90)', insert: 'sag(90)', hint: '90° sağa dön' },
-  { label: 'sol(60)', insert: 'sol(60)', hint: '60° sola dön' },
-  { label: 'renk("cyan")', insert: 'renk("cyan")', hint: 'Çizgi rengini değiştir' },
-  { label: 'daire(40)', insert: 'daire(40)', hint: '40 px yarıçaplı daire çiz' },
-  { label: 'kalem_kaldir()', insert: 'kalem_kaldir()', hint: 'Çizmeden hareket et' },
-  { label: 'kalem_indir()', insert: 'kalem_indir()', hint: 'Çizmeye devam et' },
-  { label: 'kalinlik(4)', insert: 'kalinlik(4)', hint: 'Çizgi kalınlığı' },
-  { label: 'nokta(8)', insert: 'nokta(8)', hint: 'Parlayan nokta koy' },
-  { label: 'geri(50)', insert: 'geri(50)', hint: '50 px geri git' },
 ];
 
 const CONSOLE_QUICK_PILLS: Record<CodeLanguage, { label: string; insert: string }[]> = {
@@ -910,7 +531,7 @@ function normalizeClubSnippet(raw: unknown, idx: number): ClubSnippet | null {
     obj.language === 'typescript'
       ? obj.language
       : 'python';
-  const mode: WorkspaceMode = obj.mode === 'turtle' ? 'turtle' : 'console';
+  const mode: WorkspaceMode = 'console';
   const title =
     typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : 'İsimsiz Kulüp Kodu';
   const author =
@@ -948,7 +569,7 @@ export const SandboxView: React.FC<{
 }> = ({ profile, onUpdateProfile, onBack }) => {
   const initialTemplate = SANDBOX_TEMPLATES[0];
 
-  const [mode, setMode] = useState<WorkspaceMode>('console');
+  const mode: WorkspaceMode = 'console';
   const [language, setLanguage] = useState<CodeLanguage>(profile.preferredLanguage || 'python');
   const [code, setCode] = useState<string>(
     getSandboxCode(initialTemplate.code, profile.preferredLanguage || 'python')
@@ -967,29 +588,12 @@ export const SandboxView: React.FC<{
   const [realRunning, setRealRunning] = useState<boolean>(false);
   const [copiedOutput, setCopiedOutput] = useState<boolean>(false);
 
-  // Turtle animation state
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [turtleCommands, setTurtleCommands] = useState<TurtleCommand[]>([]);
-  const [turtleStep, setTurtleStep] = useState<number>(0);
-  const [isPlaying, setIsPlaying] = useState<boolean>(false);
-  const [speed, setSpeed] = useState<number>(5);
-  const [turtleState, setTurtleState] = useState<TurtleState>({
-    x: CANVAS_W / 2,
-    y: CANVAS_H / 2,
-    angle: -90,
-    color: '#38bdf8',
-    width: 3,
-    penDown: true,
-  });
-
-  // Badge celebration + toast notifications
-  const [badgeBanner, setBadgeBanner] = useState<boolean>(false);
+  // Toast notifications
   const [toast, setToast] = useState<{ text: string; kind: 'ok' | 'warn' | 'info' } | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
   // Bottom library state
   const [libraryTab, setLibraryTab] = useState<LibraryTab>('templates');
-  const [templateFilter, setTemplateFilter] = useState<TemplateFilter>('all');
 
   // Club snippets board state
   const [clubSnippets, setClubSnippets] = useState<ClubSnippet[]>([]);
@@ -1057,17 +661,16 @@ export const SandboxView: React.FC<{
     async (
       overrideCode?: string,
       overrideLang?: CodeLanguage,
-      overrideMode?: WorkspaceMode,
+      _overrideMode?: WorkspaceMode,
       overrideInputText?: string
     ) => {
       const targetCode = overrideCode ?? code;
       const targetLang = overrideLang ?? language;
-      const targetMode = overrideMode ?? mode;
       const rawInput = overrideInputText ?? inputText;
       const inputs = rawInput.length > 0 ? rawInput.replace(/\r\n/g, '\n').split('\n') : [];
 
       let res: ExecutionResult;
-      if (engineMode === 'real' && targetMode !== 'turtle') {
+      if (engineMode === 'real') {
         setRealRunning(true);
         res = await runRealCode(targetLang, targetCode, inputs);
         setRealRunning(false);
@@ -1076,114 +679,19 @@ export const SandboxView: React.FC<{
           language: targetLang,
           code: targetCode,
           inputs,
-          enableTurtle: targetMode === 'turtle',
+          enableTurtle: false,
         });
       }
 
       setResult(res);
-
-      if (targetMode === 'turtle') {
-        setTurtleCommands(res.turtleCommands);
-        if (res.success && res.turtleCommands.length > 0) {
-          setTurtleStep(0);
-          setIsPlaying(true);
-
-          if (!profile.badges.includes('turtle_artist')) {
-            onUpdateProfile((p) =>
-              p.badges.includes('turtle_artist') ? p : awardXp(p, 25, 'turtle_artist')
-            );
-            setBadgeBanner(true);
-            sound.levelUp();
-          } else {
-            sound.correct();
-          }
-        } else {
-          setTurtleStep(res.turtleCommands.length);
-          setIsPlaying(false);
-          if (!res.success) {
-            sound.wrong();
-          } else {
-            sound.click();
-          }
-        }
+      if (res.success) {
+        sound.correct();
       } else {
-        if (res.success) {
-          sound.correct();
-        } else {
-          sound.wrong();
-        }
+        sound.wrong();
       }
     },
-    [code, language, mode, inputText, engineMode, profile.badges, onUpdateProfile]
+    [code, language, inputText, engineMode]
   );
-
-  // Render turtle canvas whenever step, commands, or mode changes
-  useEffect(() => {
-    if (mode !== 'turtle') return;
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const state = renderTurtleCommands(canvas, turtleCommands, turtleStep);
-    setTurtleState(state);
-  }, [mode, turtleCommands, turtleStep]);
-
-  // Smooth step-by-step turtle animation via requestAnimationFrame
-  useEffect(() => {
-    if (mode !== 'turtle' || !isPlaying || turtleCommands.length === 0) return;
-
-    let rafId = 0;
-    let lastTs = performance.now();
-    let acc = 0;
-    const total = turtleCommands.length;
-    const rate = SPEED_CMDS_PER_SEC[Math.max(0, Math.min(SPEED_CMDS_PER_SEC.length - 1, speed - 1))];
-
-    const tick = (now: number) => {
-      const dt = Math.min(0.1, (now - lastTs) / 1000);
-      lastTs = now;
-      acc += dt * rate;
-
-      if (acc >= 1) {
-        const delta = Math.floor(acc);
-        acc -= delta;
-        let finished = false;
-        setTurtleStep((prev) => {
-          const next = Math.min(total, prev + delta);
-          if (next >= total) finished = true;
-          return next;
-        });
-        if (finished) {
-          setIsPlaying(false);
-          return;
-        }
-      }
-      rafId = requestAnimationFrame(tick);
-    };
-
-    rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
-  }, [mode, isPlaying, turtleCommands.length, speed]);
-
-  // Switch workspace mode
-  const handleModeChange = (nextMode: WorkspaceMode) => {
-    if (nextMode === mode) return;
-    sound.click();
-    setMode(nextMode);
-    setResult(null);
-    setIsPlaying(false);
-
-    // If current code is an untouched starter template of the other mode, load a nice starter for the new mode!
-    const currentTpl = SANDBOX_TEMPLATES.find((t) => t.id === activeTemplateId);
-    if (currentTpl && currentTpl.mode !== nextMode && code === getSandboxCode(currentTpl.code, language)) {
-      const nextTpl = SANDBOX_TEMPLATES.find((t) => t.mode === nextMode);
-      if (nextTpl) {
-        setCode(getSandboxCode(nextTpl.code, language));
-        setSnippetTitle(nextTpl.title);
-        setActiveTemplateId(nextTpl.id);
-        setActiveSnippetId(null);
-        setTurtleCommands([]);
-        setTurtleStep(0);
-      }
-    }
-  };
 
   // Sync preferredLanguage changes from top Navbar
   const prevPrefLangRef = useRef<CodeLanguage>(profile.preferredLanguage || 'python');
@@ -1220,11 +728,10 @@ export const SandboxView: React.FC<{
     });
   };
 
-  // Load one of the 8 templates
+  // Load template
   const handleLoadTemplate = (tpl: SandboxTemplate) => {
     sound.click();
     const nextCode = getSandboxCode(tpl.code, language);
-    setMode(tpl.mode);
     setCode(nextCode);
     setSnippetTitle(tpl.title);
     setActiveTemplateId(tpl.id);
@@ -1234,8 +741,7 @@ export const SandboxView: React.FC<{
     if (tpl.sampleInputs) {
       setInputOpen(true);
     }
-    // Run immediately for instant delight!
-    executeCode(nextCode, language, tpl.mode, nextInput);
+    void executeCode(nextCode, language, 'console', nextInput);
   };
 
   // Reset current editor
@@ -1245,15 +751,9 @@ export const SandboxView: React.FC<{
     if (tpl) {
       setCode(getSandboxCode(tpl.code, language));
       setResult(null);
-      setTurtleCommands([]);
-      setTurtleStep(0);
-      setIsPlaying(false);
     } else {
       setCode('');
       setResult(null);
-      setTurtleCommands([]);
-      setTurtleStep(0);
-      setIsPlaying(false);
     }
   };
 
@@ -1284,16 +784,12 @@ export const SandboxView: React.FC<{
   // Load saved snippet
   const handleLoadSaved = (snip: SavedSnippet) => {
     sound.click();
-    setMode(snip.mode);
     setLanguage(snip.language);
     setCode(snip.code);
     setSnippetTitle(snip.title);
     setActiveSnippetId(snip.id);
     setActiveTemplateId(null);
     setResult(null);
-    setTurtleCommands([]);
-    setTurtleStep(0);
-    setIsPlaying(false);
     showToast(`"${snip.title}" editöre yüklendi.`, 'info');
   };
 
@@ -1372,13 +868,12 @@ export const SandboxView: React.FC<{
   // Fork a shared club snippet into editor
   const handleForkClubSnippet = (item: ClubSnippet) => {
     sound.click();
-    setMode(item.mode);
     setLanguage(item.language);
     setCode(item.code);
     setSnippetTitle(`${item.title} (Kopya)`);
     setActiveSnippetId(null);
     setActiveTemplateId(null);
-    executeCode(item.code, item.language, item.mode, inputText);
+    void executeCode(item.code, item.language, 'console', inputText);
     showToast(`"${item.title}" editörüne kopyalandı ve çalıştırıldı!`, 'ok');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -1408,17 +903,6 @@ export const SandboxView: React.FC<{
     }
   };
 
-  // Download PNG from turtle canvas
-  const handleDownloadPng = () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    sound.click();
-    const dataUrl = canvas.toDataURL('image/png');
-    const filename = `${slugifyFileName(snippetTitle, 'kodarena-kaplumbaga')}.png`;
-    triggerDownload(filename, dataUrl);
-    showToast(`Çizim "${filename}" olarak indirildi!`, 'ok');
-  };
-
   // Copy terminal output
   const handleCopyOutput = async () => {
     if (!result?.output) return;
@@ -1443,27 +927,13 @@ export const SandboxView: React.FC<{
     [result]
   );
 
-  const filteredTemplates = useMemo(
-    () =>
-      templateFilter === 'all'
-        ? SANDBOX_TEMPLATES
-        : SANDBOX_TEMPLATES.filter((t) => t.mode === templateFilter),
-    [templateFilter]
-  );
-
-  const turtleProgressPct =
-    turtleCommands.length > 0 ? Math.round((turtleStep / turtleCommands.length) * 100) : 0;
-
-  const hasTurtleBadge = profile.badges.includes('turtle_artist');
-  const mathX = Math.round(turtleState.x - CANVAS_W / 2);
-  const mathY = Math.round(CANVAS_H / 2 - turtleState.y);
-  const normalizedAngle = (((Math.round(turtleState.angle + 90) % 360) + 360) % 360);
+  const filteredTemplates = SANDBOX_TEMPLATES;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24">
       {onBack && (
         <PageHeaderBar
-          title="Çalışma Odası — Serbest Kodlama & Kaplumbağa Stüdyosu"
+          title="Çalışma Odası — Serbest Kodlama & Gerçek Derleyici"
           subtitle="Laptop kurulumu olmadan 6 dilde kod dene, değişkenleri izle, AI ile incelet"
           onBack={onBack}
           aiQuestion="Çalışma Odasındaki bu kodumu inceleyip ne yaptığını ve nasıl geliştirebileceğimi anlatır mısın?"
@@ -1472,90 +942,23 @@ export const SandboxView: React.FC<{
         />
       )}
 
-      {/* Header + Workspace Mode Toggle */}
+      {/* Header */}
       <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-cyan-300 border border-slate-700">
-                🧪 Çalışma Odası (6 Dil)
-              </span>
-              {hasTurtleBadge ? (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
-                  🎨 Kod Ressamı Rozeti Açık
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-900 text-slate-300 border border-slate-700">
-                  🎨 İlk Kaplumbağa çiziminde +25 XP &amp; Rozet!
-                </span>
-              )}
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Kod Laboratuvarı &amp; Kaplumbağa Stüdyosu
-            </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-              6 farklı dilde kodlarını özgürce çalıştır, değişkenleri canlı izle, kaplumbağa tuvalinde
-              algoritmik çizimler yap ve Kulüp Panosunda paylaş.
-            </p>
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-cyan-300 border border-slate-700">
+              🧪 Çalışma Odası (6 Dil · Konsol & Gerçek Derleyici)
+            </span>
           </div>
-
-          {/* 2 Workspace Modes Toggle */}
-          <div className="inline-flex flex-col sm:flex-row p-1.5 rounded-2xl bg-slate-950/90 border border-slate-800 shadow-inner shrink-0 gap-1">
-            <button
-              type="button"
-              onClick={() => handleModeChange('console')}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                mode === 'console'
-                  ? 'bg-indigo-600 text-white'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
-              }`}
-            >
-              <Terminal className="w-4 h-4" />
-              <span>📟 Konsol & Değişken Lab</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeChange('turtle')}
-              className={`inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-                mode === 'turtle'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/70'
-              }`}
-            >
-              <Palette className="w-4 h-4" />
-              <span>🎨 Kaplumbağa & Çizim Tuvali</span>
-            </button>
-          </div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">
+            Kod Laboratuvarı &amp; Konsol Stüdyosu
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
+            6 farklı dilde kodlarını özgürce çalıştır, değişkenleri canlı izle, gerçek Python/Judge0
+            derleyicisiyle test et ve Kulüp Panosunda paylaş.
+          </p>
         </div>
       </section>
-
-      {/* First-Time Turtle Artist Badge Celebration */}
-      {badgeBanner && (
-        <div className="animate-pop flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/35 bg-slate-900/95 px-4 py-3 shadow-md">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/40 flex items-center justify-center text-2xl">
-              🎨
-            </div>
-            <div>
-              <div className="text-sm font-extrabold text-amber-200 flex items-center gap-1.5">
-                <Award className="w-4 h-4 text-amber-300" />
-                Yeni Rozet Kazandın: Kod Ressamı! (+25 XP)
-              </div>
-              <p className="text-xs text-slate-200">
-                İlk kaplumbağa çizimini başarıyla çalıştırdın! PNG İndir ile sanatını saklayabilir veya
-                Kulüp Panosunda paylaşabilirsin.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setBadgeBanner(false)}
-            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900/70 hover:bg-slate-800 text-slate-200 cursor-pointer"
-          >
-            Harika!
-          </button>
-        </div>
-      )}
 
       {/* Toast Notification */}
       {toast && (
@@ -1723,50 +1126,48 @@ export const SandboxView: React.FC<{
           </div>
 
           {/* Engine Mode Selector (Fast Simulator vs Real Pyodide / Judge0 Compiler) */}
-          {mode !== 'turtle' && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2">
-              <span className="text-[11px] text-slate-400">
-                Çalıştırma Motoru:{' '}
-                <strong className="text-slate-200">
-                  {engineMode === 'real'
-                    ? language === 'python'
-                      ? 'Gerçek Python (Pyodide Tarayıcı)'
-                      : 'Gerçek Bulut Derleyici (Judge0)'
-                    : 'Hızlı Dahili Simülatör'}
-                </strong>
-              </span>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    setEngineMode('fast');
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                    engineMode === 'fast'
-                      ? 'bg-emerald-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  ⚡ Hızlı Simülatör
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    setEngineMode('real');
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
-                    engineMode === 'real'
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
-                  }`}
-                >
-                  🚀 Gerçek Derleyici
-                </button>
-              </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2">
+            <span className="text-[11px] text-slate-400">
+              Çalıştırma Motoru:{' '}
+              <strong className="text-slate-200">
+                {engineMode === 'real'
+                  ? language === 'python'
+                    ? 'Gerçek Python (Pyodide Tarayıcı)'
+                    : 'Gerçek Bulut Derleyici (Judge0)'
+                  : 'Hızlı Dahili Simülatör'}
+              </strong>
+            </span>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setEngineMode('fast');
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                  engineMode === 'fast'
+                    ? 'bg-emerald-500 text-slate-950'
+                    : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                ⚡ Hızlı Simülatör
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  setEngineMode('real');
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                  engineMode === 'real'
+                    ? 'bg-sky-500 text-slate-950'
+                    : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                🚀 Gerçek Derleyici
+              </button>
             </div>
-          )}
+          </div>
 
           {/* Code Editor */}
           <CodeEditor
@@ -1776,21 +1177,11 @@ export const SandboxView: React.FC<{
             onLanguageChange={handleLanguageChange}
             onRun={() => void executeCode()}
             onReset={handleReset}
-            runLabel={
-              realRunning
-                ? 'Derleniyor...'
-                : mode === 'turtle'
-                ? 'Çiz & Çalıştır'
-                : 'Çalıştır'
-            }
+            runLabel={realRunning ? 'Derleniyor...' : 'Çalıştır'}
             errorLine={result && !result.success ? result.errorLine ?? null : null}
             minHeight="340px"
             accentClass="from-indigo-600 to-indigo-500"
-            placeholder={
-              mode === 'turtle'
-                ? '# Kaplumbağa komutlarını yaz (ör: ileri(100), sag(90), renk("cyan"))...'
-                : '# Kodunu buraya yaz...'
-            }
+            placeholder="# Kodunu buraya yaz..."
           />
 
           <div className="flex flex-wrap justify-end gap-2">
@@ -1838,48 +1229,28 @@ export const SandboxView: React.FC<{
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                 <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                {mode === 'turtle'
-                  ? 'Hızlı Kaplumbağa Komutları (Tıkla & Ekle)'
-                  : `Hızlı ${language === 'python' ? 'Python' : 'JS'} Parçacıkları`}
+                {`Hızlı ${LANGUAGES[language].name} Parçacıkları`}
               </span>
-              {mode === 'turtle' && (
-                <span className="text-[10px] text-slate-500 font-mono">
-                  EN alias: forward, right, circle...
-                </span>
-              )}
             </div>
 
             <div className="flex flex-wrap gap-1.5">
-              {mode === 'turtle'
-                ? TURTLE_QUICK_PILLS.map((pill) => (
-                    <button
-                      key={pill.label}
-                      type="button"
-                      onClick={() => handleInsertQuick(pill.insert)}
-                      title={pill.hint}
-                      className="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-950/90 hover:bg-indigo-500/20 text-sky-300 hover:text-indigo-200 border border-slate-700/80 hover:border-indigo-400/60 transition cursor-pointer"
-                    >
-                      {pill.label}
-                    </button>
-                  ))
-                : CONSOLE_QUICK_PILLS[language].map((pill) => (
-                    <button
-                      key={pill.label}
-                      type="button"
-                      onClick={() => handleInsertQuick(pill.insert)}
-                      className="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-950/90 hover:bg-indigo-500/20 text-sky-300 hover:text-indigo-200 border border-slate-700/80 hover:border-indigo-400/60 transition cursor-pointer"
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
+              {CONSOLE_QUICK_PILLS[language].map((pill) => (
+                <button
+                  key={pill.label}
+                  type="button"
+                  onClick={() => handleInsertQuick(pill.insert)}
+                  className="px-2.5 py-1 rounded-lg text-xs font-mono font-semibold bg-slate-950/90 hover:bg-indigo-500/20 text-sky-300 hover:text-indigo-200 border border-slate-700/80 hover:border-indigo-400/60 transition cursor-pointer"
+                >
+                  {pill.label}
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* RIGHT: Console + Variable Inspector OR Turtle Canvas Studio */}
+        {/* RIGHT: Console + Variable Inspector */}
         <div className="lg:col-span-6 space-y-4">
-          {mode === 'console' ? (
-            <>
+          <>
               {/* Terminal Output Pane */}
               <div className="rounded-2xl border border-slate-700/80 bg-slate-950 shadow-xl overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-slate-800">
@@ -2075,192 +1446,6 @@ export const SandboxView: React.FC<{
                 )}
               </div>
             </>
-          ) : (
-            /* TURTLE GRAPHICS STUDIO */
-            <div className="rounded-2xl border border-slate-800 bg-slate-950 shadow-lg overflow-hidden">
-              {/* Canvas Header */}
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/95 border-b border-slate-800">
-                <div className="flex items-center gap-2">
-                  <Palette className="w-4 h-4 text-indigo-400" />
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-slate-200">
-                    Kaplumbağa Tuvali
-                  </span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">
-                    Adım {turtleStep} / {turtleCommands.length}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {result && (
-                    <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-slate-400">
-                      <Clock className="w-3 h-3 text-cyan-400" />
-                      {result.durationMs.toFixed(1)} ms
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={handleDownloadPng}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold text-slate-950 bg-gradient-to-r from-cyan-400 to-emerald-400 hover:brightness-110 active:scale-95 transition shadow cursor-pointer"
-                  >
-                    <ImageDown className="w-3.5 h-3.5" />
-                    <span>PNG İndir</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Blueprint Canvas */}
-              <div className="relative bg-[#090d16] p-2 sm:p-3 flex flex-col items-center">
-                <canvas
-                  ref={canvasRef}
-                  width={CANVAS_W}
-                  height={CANVAS_H}
-                  className="w-full max-w-[560px] h-auto rounded-xl border border-slate-800"
-                />
-
-                {/* Live Turtle Telemetry HUD */}
-                <div className="w-full max-w-[560px] mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-slate-400 px-1">
-                  <div className="flex items-center gap-3">
-                    <span>
-                      X: <strong className="text-cyan-300">{mathX}</strong>
-                    </span>
-                    <span>
-                      Y: <strong className="text-cyan-300">{mathY}</strong>
-                    </span>
-                    <span>
-                      Açı: <strong className="text-indigo-300">{normalizedAngle}°</strong>
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="w-3 h-3 rounded-full border border-white/40 inline-block"
-                      style={{ backgroundColor: turtleState.color }}
-                      title={`Aktif renk: ${turtleState.color}`}
-                    />
-                    <span>{turtleState.penDown ? '✏️ Kalem Aşağıda' : '🕊️ Kalem Yukarıda'}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Playback Progress Bar */}
-              <div className="h-1.5 bg-slate-900 overflow-hidden">
-                <div
-                  className="h-full bg-indigo-500 transition-all duration-100"
-                  style={{ width: `${turtleProgressPct}%` }}
-                />
-              </div>
-
-              {/* Animation Controls */}
-              <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 bg-slate-900/90 border-t border-slate-800">
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    disabled={turtleCommands.length === 0}
-                    onClick={() => {
-                      sound.click();
-                      if (isPlaying) {
-                        setIsPlaying(false);
-                      } else {
-                        if (turtleStep >= turtleCommands.length) {
-                          setTurtleStep(0);
-                        }
-                        setIsPlaying(true);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600/25 hover:bg-indigo-600/35 text-indigo-200 border border-indigo-500/40 disabled:opacity-40 transition cursor-pointer"
-                  >
-                    {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                    <span>{isPlaying ? 'Duraklat' : 'Oynat'}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={turtleCommands.length === 0}
-                    onClick={() => {
-                      sound.click();
-                      setTurtleStep(0);
-                      setIsPlaying(true);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-40 transition cursor-pointer"
-                    title="Baştan Oynat"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Tekrar</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={turtleCommands.length === 0}
-                    onClick={() => {
-                      sound.click();
-                      setIsPlaying(false);
-                      setTurtleStep(turtleCommands.length);
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 disabled:opacity-40 transition cursor-pointer"
-                    title="Tüm Adımları Anında Çiz"
-                  >
-                    <FastForward className="w-3.5 h-3.5" />
-                    <span>Anında Çiz</span>
-                  </button>
-                </div>
-
-                {/* Speed Slider */}
-                <label className="flex items-center gap-2 text-xs font-semibold text-slate-300">
-                  <span>Hız:</span>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    value={speed}
-                    onChange={(e) => setSpeed(Number(e.target.value))}
-                    className="w-24 accent-indigo-400 cursor-pointer"
-                  />
-                  <span className="font-mono text-indigo-300 w-7 text-right">{speed}x</span>
-                </label>
-              </div>
-
-              {/* Error or Print Output inside Turtle Studio */}
-              {result && !result.success && (
-                <div className="mx-4 mb-3 rounded-xl border border-rose-500/45 bg-rose-950/40 p-3 text-rose-200 space-y-1 animate-shake">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-rose-300">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Çizim Kodu Hatası</span>
-                    {result.errorLine !== undefined && (
-                      <span className="px-2 py-0.5 rounded bg-rose-500/30 font-mono text-[11px]">
-                        Satır {result.errorLine}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs text-rose-100">{result.error}</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sound.click();
-                      emitMascotEvent({
-                        openChat: true,
-                        mood: 'oops',
-                        question: `Bu çizim kodunda aldığım hatayı sade dille açıkla ve nasıl düzelteceğimi göster: ${result.error}`,
-                        contextTopic: `Kaplumbağa Hata Doktoru (${LANGUAGES[language].name})`,
-                        contextCode: code,
-                        lastError: result.error,
-                        aiMode: 'review',
-                      });
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-xs font-semibold text-rose-100 transition cursor-pointer"
-                  >
-                    <span>🩺 AI ile Hatayı Açıkla</span>
-                  </button>
-                </div>
-              )}
-
-              {result && result.success && result.lines.length > 0 && (
-                <div className="px-4 py-2.5 bg-slate-950 border-t border-slate-800/80 font-mono text-xs text-emerald-300 max-h-24 overflow-auto">
-                  {result.lines.map((ln, idx) => (
-                    <div key={idx}>&gt; {ln}</div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </section>
 
@@ -2329,34 +1514,6 @@ export const SandboxView: React.FC<{
           </div>
 
           {/* Right contextual controls per tab */}
-          {libraryTab === 'templates' && (
-            <div className="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800 text-xs font-bold">
-              {(
-                [
-                  { id: 'all', label: 'Tümü (8)' },
-                  { id: 'console', label: '📟 Konsol (4)' },
-                  { id: 'turtle', label: '🎨 Kaplumbağa (4)' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    setTemplateFilter(f.id);
-                  }}
-                  className={`px-2.5 py-1 rounded-lg transition cursor-pointer ${
-                    templateFilter === f.id
-                      ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/35'
-                      : 'text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          )}
-
           {libraryTab === 'club' && (
             <div className="flex items-center gap-2">
               <span
@@ -2404,27 +1561,19 @@ export const SandboxView: React.FC<{
                   key={tpl.id}
                   type="button"
                   onClick={() => handleLoadTemplate(tpl)}
-                  className={`group text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 cursor-pointer ${
-                    isSelected
-                      ? tpl.mode === 'turtle'
-                        ? 'bg-indigo-950/40 border-indigo-400/60'
-                        : 'bg-sky-950/35 border-sky-400/60'
-                      : 'bg-slate-950/80 border-slate-800 hover:border-slate-600'
-                  }`}
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-2xl leading-none">{tpl.icon}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                          tpl.mode === 'turtle'
-                            ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
-                            : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
-                        }`}
-                      >
-                        {tpl.mode === 'turtle' ? '🎨 Kaplumbağa' : '📟 Konsol'}
-                      </span>
-                    </div>
+                    className={`group text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 cursor-pointer ${
+                      isSelected
+                        ? 'bg-sky-950/35 border-sky-400/60'
+                        : 'bg-slate-950/80 border-slate-800 hover:border-slate-600'
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-2xl leading-none">{tpl.icon}</span>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold border bg-sky-500/15 text-sky-300 border-sky-500/30">
+                          📟 Konsol
+                        </span>
+                      </div>
                     <div>
                       <h3 className="font-extrabold text-sm text-white group-hover:text-cyan-200 transition">
                         {tpl.title}
@@ -2476,14 +1625,8 @@ export const SandboxView: React.FC<{
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
                             {snip.language === 'python' ? '🐍 PY' : '⚡ JS'}
                           </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              snip.mode === 'turtle'
-                                ? 'bg-indigo-500/20 text-indigo-300'
-                                : 'bg-sky-500/20 text-sky-300'
-                            }`}
-                          >
-                            {snip.mode === 'turtle' ? '🎨' : '📟'}
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
+                            📟
                           </span>
                         </div>
                       </div>
@@ -2547,7 +1690,7 @@ export const SandboxView: React.FC<{
                     <p className="text-xs text-slate-300 leading-relaxed max-w-2xl">
                       Yerel ağdaki arkadaşlarınla kod paylaşmak için kulüp sunucusu açık olmalıdır (
                       <code className="font-mono text-amber-300">npm run dev</code>). Çevrimdışı
-                      modda tüm kod çalıştırma, kaplumbağa çizimi ve <strong>Kişisel Kayıtlarım</strong>{' '}
+                      modda tüm kod çalıştırma ve <strong>Kişisel Kayıtlarım</strong>{' '}
                       sorunsuz çalışmaya devam eder!
                     </p>
                   </div>
@@ -2573,7 +1716,7 @@ export const SandboxView: React.FC<{
                   Kulüp Panosu henüz boş — ilk kodu sen paylaş!
                 </h3>
                 <p className="text-xs text-slate-400 max-w-md mx-auto">
-                  Yazdığın havalı bir algoritmayı veya kaplumbağa çizimini paylaş, aynı ağdaki kulüp
+                  Yazdığın havalı bir algoritmayı paylaş, kulüp
                   arkadaşların tek tıkla kopyalayıp denesin.
                 </p>
                 <button
@@ -2614,14 +1757,8 @@ export const SandboxView: React.FC<{
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
                             {item.language === 'python' ? '🐍 PY' : '⚡ JS'}
                           </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                              item.mode === 'turtle'
-                                ? 'bg-indigo-500/20 text-indigo-300'
-                                : 'bg-sky-500/20 text-sky-300'
-                            }`}
-                          >
-                            {item.mode === 'turtle' ? '🎨' : '📟'}
+                          <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
+                            📟
                           </span>
                         </div>
                       </div>

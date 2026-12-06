@@ -439,6 +439,25 @@ export async function adminDeleteUser(username: string): Promise<{ ok: boolean; 
   }
 }
 
+export async function adminPurgeNonAdminUsers(): Promise<{
+  ok: boolean;
+  removedCount?: number;
+  error?: string;
+}> {
+  try {
+    const resp = await fetch('/api/admin/users/purge-non-admin', {
+      method: 'POST',
+      headers: adminHeaders(),
+    });
+    const data = await resp.json();
+    return resp.ok && data?.ok
+      ? { ok: true, removedCount: Number(data.removedCount) || 0 }
+      : { ok: false, error: data?.error || 'Toplu silme işlemi başarısız.' };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
 export async function adminResetLeaderboard(): Promise<{ ok: boolean; error?: string }> {
   try {
     const resp = await fetch('/api/admin/leaderboard/reset', {
