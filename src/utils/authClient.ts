@@ -125,6 +125,12 @@ export interface HomeworkSubmission {
   awardedPoints: number;
   status: 'approved' | 'rejected' | 'needs_work';
   gradedBy: string;
+  integrity?: {
+    aiScore: number;
+    pastedRatio: number;
+    flag: 'clean' | 'review' | 'suspected_ai';
+    signals: string[];
+  };
   createdAt: string;
 }
 
@@ -715,6 +721,12 @@ export async function submitHomeworkForAiGrade(payload: {
   language: string;
   code: string;
   notes?: string;
+  integrity?: {
+    aiScore: number;
+    pastedRatio: number;
+    flag: 'clean' | 'review' | 'suspected_ai';
+    signals: string[];
+  };
 }): Promise<{
   ok: boolean;
   submission?: HomeworkSubmission;

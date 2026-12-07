@@ -1148,7 +1148,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   // ============================================================================
   if (minimized) {
     return (
-      <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1 rounded-full bg-[#111827] border border-slate-700 p-1">
+      <div className="fixed bottom-3 right-3 z-30 flex items-center gap-1 rounded-full bg-[#18181B] border border-zinc-700 p-1 shadow-md">
         <button
           type="button"
           onClick={() => handleOpenDrawer('chat')}
@@ -1190,7 +1190,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   // Render: Floating Animated Bottom-Right Kod Hoca Companion
   // ============================================================================
   return (
-    <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-40 pointer-events-none flex flex-col items-end gap-1.5 max-w-[calc(100vw-1.5rem)]">
+    <div className="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-30 pointer-events-none flex flex-col items-end gap-1.5 max-w-[calc(100vw-1.5rem)]">
       {/* Contextual Speech Bubble (non-blocking when dismissed!) */}
       {showBubble && (
         <div

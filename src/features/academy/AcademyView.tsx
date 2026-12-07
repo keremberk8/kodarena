@@ -2250,6 +2250,19 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 studentAvatar={profile.avatar}
                 initialLanguage={certInitialLang}
                 statuses={certStatuses}
+                passedExams={profile.passedCertExams ?? []}
+                onPassExam={(lang) =>
+                  onUpdateProfile((p) => {
+                    const prev = p.passedCertExams ?? [];
+                    const already = prev.includes(lang);
+                    return {
+                      ...p,
+                      xp: p.xp + (already ? 0 : 100),
+                      dailyXp: p.dailyXp + (already ? 0 : 100),
+                      passedCertExams: already ? prev : [...prev, lang],
+                    };
+                  })
+                }
                 onClose={() => setShowCertModal(false)}
               />
             )}
@@ -3584,6 +3597,19 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           studentAvatar={profile.avatar}
           initialLanguage={certInitialLang}
           statuses={certStatuses}
+          passedExams={profile.passedCertExams ?? []}
+          onPassExam={(lang) =>
+            onUpdateProfile((p) => {
+              const prev = p.passedCertExams ?? [];
+              const already = prev.includes(lang);
+              return {
+                ...p,
+                xp: p.xp + (already ? 0 : 100),
+                dailyXp: p.dailyXp + (already ? 0 : 100),
+                passedCertExams: already ? prev : [...prev, lang],
+              };
+            })
+          }
           onClose={() => setShowCertModal(false)}
         />
       )}

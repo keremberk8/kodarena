@@ -70,6 +70,7 @@ export function createDefaultProfile(): PlayerProfile {
     dailyXp: 0,
     dailyGoal: 150,
     savedSnippets: [],
+    passedCertExams: [],
   };
 }
 
@@ -83,6 +84,7 @@ export function loadProfile(): PlayerProfile {
       ...base,
       ...parsed,
       solvedChallenges: parsed.solvedChallenges ?? [],
+      passedCertExams: parsed.passedCertExams ?? [],
       skillLevel: parsed.skillLevel ?? 'baslangic',
       mascotOutfit: parsed.mascotOutfit ?? 'auto',
     };

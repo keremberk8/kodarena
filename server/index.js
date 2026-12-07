@@ -1389,6 +1389,44 @@ function heuristicGradeCode(code, language) {
   };
 }
 
+function normalizeIntegrityReport(raw, code) {
+  const safeCode = String(code || '');
+  const signals = [];
+  let aiScore = 0;
+  let pastedRatio = 0;
+
+  if (raw && typeof raw === 'object') {
+    const rawScore = Number(raw.aiScore);
+    const rawPaste = Number(raw.pastedRatio);
+    if (Number.isFinite(rawScore)) aiScore = Math.max(0, Math.min(100, Math.round(rawScore)));
+    if (Number.isFinite(rawPaste)) pastedRatio = Math.max(0, Math.min(100, Math.round(rawPaste)));
+    if (Array.isArray(raw.signals)) {
+      for (const s of raw.signals.slice(0, 6)) {
+        if (typeof s === 'string' && s.trim()) signals.push(s.trim().slice(0, 80));
+      }
+    }
+  }
+
+  // Sunucu tarafı statik AI kalıp doğrulaması
+  const comments = safeCode.match(/(?:^|\n)\s*(?:#|\/\/|\/\*).+/g) || [];
+  const docstrings = safeCode.match(/"""[\s\S]*?"""|'''[\s\S]*?'''/g) || [];
+  if (comments.length >= 6 && comments.length >= safeCode.split('\n').length * 0.25) {
+    aiScore = Math.min(100, aiScore + 15);
+    if (!signals.includes('Yoğun açıklama satırları')) signals.push('Yoğun açıklama satırları');
+  }
+  if (docstrings.length >= 1) {
+    aiScore = Math.min(100, aiScore + 15);
+    if (!signals.includes('Hazır docstring şablonu')) signals.push('Hazır docstring şablonu');
+  }
+  if (/Here'?s\s+(?:the|a)\s+|Example usage:|# Output:|\/\/ Output:/i.test(safeCode)) {
+    aiScore = Math.min(100, aiScore + 30);
+    if (!signals.includes('İngilizce AI çıktı kalıbı')) signals.push('İngilizce AI çıktı kalıbı');
+  }
+
+  const flag = aiScore >= 60 ? 'suspected_ai' : aiScore >= 32 ? 'review' : 'clean';
+  return { aiScore, pastedRatio, flag, signals: signals.slice(0, 6) };
+}
+
 app.post('/api/submissions/grade', async (req, res) => {
   try {
     const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
@@ -1398,6 +1436,7 @@ app.post('/api/submissions/grade', async (req, res) => {
     const language = typeof req.body?.language === 'string' ? req.body.language.trim().slice(0, 30) : 'python';
     const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 15000) : '';
     const notes = typeof req.body?.notes === 'string' ? req.body.notes.trim().slice(0, 400) : '';
+    const integrity = normalizeIntegrityReport(req.body?.integrity, code);
 
     if (code.trim().length < 5) {
       return res.status(400).json({ ok: false, error: 'Lütfen incelenecek kodu yaz veya yapıştır.' });
@@ -1440,7 +1479,12 @@ app.post('/api/submissions/grade', async (req, res) => {
       graded = heuristicGradeCode(code, language);
     }
 
-    const awardedPoints = graded.passed ? Math.max(10, Math.round((rewardBase * graded.score) / 100)) : 0;
+    let awardedPoints = graded.passed ? Math.max(10, Math.round((rewardBase * graded.score) / 100)) : 0;
+    let finalFeedback = graded.feedback;
+    if (awardedPoints > 0 && integrity.flag === 'suspected_ai') {
+      awardedPoints = Math.max(5, Math.round(awardedPoints * 0.4));
+      finalFeedback = `${graded.feedback} (Not: Yüksek kopyala-yapıştır / AI şüphesi (%${integrity.aiScore}) sebebiyle puan %40 olarak uygulandı; öğretmen gerekirse +50 bonus verebilir.)`;
+    }
 
     if (username && awardedPoints > 0) {
       const acc = accountsStore.find((a) => a.username.toLowerCase() === username.toLowerCase());
@@ -1465,10 +1509,11 @@ app.post('/api/submissions/grade', async (req, res) => {
       notes,
       score: graded.score,
       passed: graded.passed,
-      feedback: graded.feedback,
+      feedback: finalFeedback,
       awardedPoints,
       status: graded.passed ? 'approved' : 'needs_work',
       gradedBy: usedAi ? 'Kod Hoca AI' : 'Otomatik Kontrol',
+      integrity,
       createdAt: new Date().toISOString(),
     };
     submissionsStore.unshift(submission);

@@ -43,10 +43,11 @@ loadDotEnv();
 
 const OPENROUTER_FALLBACK_MODELS = [
   'google/gemma-3-27b-it:free',
-  'qwen/qwen3-32b:free',
   'meta-llama/llama-3.3-70b-instruct:free',
-  'deepseek/deepseek-chat-v3-0324:free',
+  'qwen/qwen3-32b:free',
+  'nvidia/nemotron-3-nano-30b-a3b:free',
   'mistralai/mistral-small-3.1-24b-instruct:free',
+  'deepseek/deepseek-chat-v3-0324:free',
   'openrouter/free',
 ];
 
@@ -249,6 +250,22 @@ function sanitizeMessages(rawMessages, maxContentLen = 2500) {
   return cleaned;
 }
 
+function sanitizeModelReply(rawText = '') {
+  let text = String(rawText || '');
+  text = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
+  text = text.replace(/<think>[\s\S]*$/gi, '');
+  text = text.trim();
+  if (
+    !text ||
+    /^(here'?s a thinking process|thinking process|let'?s analyze|1\.\s*\*?\*?analyze user input)/i.test(
+      text
+    )
+  ) {
+    return '';
+  }
+  return text;
+}
+
 async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTokens, isOpenRouter) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 55000);
@@ -261,16 +278,23 @@ async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTok
       headers['HTTP-Referer'] = 'https://kodarena-wk2j.onrender.com';
       headers['X-Title'] = 'KODARENA';
     }
+    const payload = {
+      model,
+      messages: apiMessages,
+      max_tokens: maxTokens,
+      temperature: 0.6,
+    };
+    if (
+      isOpenRouter &&
+      /(nemotron|qwen3|r1|thinking|reasoner|o1|o3)/i.test(String(model || ''))
+    ) {
+      payload.reasoning = { exclude: true };
+    }
     const resp = await fetch(endpoint, {
       method: 'POST',
       signal: controller.signal,
       headers,
-      body: JSON.stringify({
-        model,
-        messages: apiMessages,
-        max_tokens: maxTokens,
-        temperature: 0.6,
-      }),
+      body: JSON.stringify(payload),
     });
 
     const data = await resp.json().catch(() => ({}));
@@ -283,18 +307,14 @@ async function callOpenAICompatible(endpoint, apiKey, model, apiMessages, maxTok
     }
 
     const msgObj = data?.choices?.[0]?.message;
-    const rawContent =
-      typeof msgObj?.content === 'string' && msgObj.content.trim()
-        ? msgObj.content
-        : typeof msgObj?.reasoning === 'string' && msgObj.reasoning.trim()
-        ? msgObj.reasoning
-        : '';
-    if (!rawContent.trim()) {
-      return { ok: false, status: 502, error: 'Model boş yanıt döndürdü.' };
+    const rawContent = typeof msgObj?.content === 'string' ? msgObj.content : '';
+    const cleanedReply = sanitizeModelReply(rawContent);
+    if (!cleanedReply) {
+      return { ok: false, status: 502, error: 'Model görünür bir Türkçe yanıt üretmedi.' };
     }
     return {
       ok: true,
-      reply: rawContent.trim(),
+      reply: cleanedReply,
       usedModel: data?.model || model,
       finishReason: data?.choices?.[0]?.finish_reason || null,
     };
@@ -309,11 +329,11 @@ function extractGeminiCandidateText(data) {
   const parts = data?.candidates?.[0]?.content?.parts;
   if (!Array.isArray(parts)) return '';
   const visibleParts = parts.filter((p) => !p?.thought && typeof p?.text === 'string');
-  const sourceParts = visibleParts.length > 0 ? visibleParts : parts;
-  return sourceParts
-    .map((p) => (typeof p?.text === 'string' ? p.text : ''))
+  const joined = visibleParts
+    .map((p) => p.text)
     .join('\n')
     .trim();
+  return sanitizeModelReply(joined);
 }
 
 function buildGeminiContents(userMessages) {
@@ -613,7 +633,7 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
   const context = body?.context && typeof body.context === 'object' ? body.context : {};
   const mode = context.mode || 'chat';
   const maxContentLen = mode === 'github' ? 8000 : 2500;
-  const maxTokens = mode === 'github' ? 4096 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
+  const maxTokens = mode === 'github' ? 4096 : mode === 'advisor' || mode === 'generate' ? 1600 : 1400;
   const minGithubReplyLen = mode === 'github' ? 120 : 1;
 
   const userMessages = sanitizeMessages(body?.messages, maxContentLen);

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { ClubQuest, HomeworkSubmission, submitHomeworkForAiGrade } from '../utils/authClient';
+import { analyzeCodeIntegrity, CodeTelemetry, createEmptyTelemetry } from '../utils/aiCodeDetector';
 import { sound } from '../utils/sound';
 import { Bot, CheckCircle2, Send, Sparkles, X } from 'lucide-react';
 
@@ -28,6 +29,16 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ submission: HomeworkSubmission; awardedPoints: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const telemetryRef = useRef<CodeTelemetry>(createEmptyTelemetry());
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -36,6 +47,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
     if (submitting || code.trim().length < 5) return;
     setError(null);
     setSubmitting(true);
+    const integrity = analyzeCodeIntegrity(code, language, telemetryRef.current);
     const res = await submitHomeworkForAiGrade({
       username: username || undefined,
       questId: quest?.id,
@@ -44,6 +56,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
       language,
       code,
       notes,
+      integrity,
     });
     setSubmitting(false);
 
@@ -106,15 +119,31 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
               <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
                 {result.submission.feedback}
               </p>
-              <div className="text-[11px] text-slate-400">
-                Değerlendiren: {result.submission.gradedBy}
+              <div className="text-[11px] text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                <span>Değerlendiren: {result.submission.gradedBy}</span>
+                {result.submission.integrity && result.submission.integrity.flag !== 'clean' && (
+                  <span
+                    className={`px-2 py-0.5 rounded font-semibold ${
+                      result.submission.integrity.flag === 'suspected_ai'
+                        ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        : 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
+                    }`}
+                  >
+                    {result.submission.integrity.flag === 'suspected_ai'
+                      ? `AI / Kopya Şüphesi (%${result.submission.integrity.aiScore})`
+                      : `Özgünlük İncelemesi (%${result.submission.integrity.aiScore})`}
+                  </span>
+                )}
               </div>
             </div>
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setResult(null)}
+                onClick={() => {
+                  telemetryRef.current = createEmptyTelemetry();
+                  setResult(null);
+                }}
                 className="px-4 py-2 rounded-xl border border-slate-700 text-xs font-semibold text-slate-200 cursor-pointer"
               >
                 Yeni Teslim Gönder
@@ -189,6 +218,20 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                 required
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab')) {
+                    telemetryRef.current.typedChars += 1;
+                  }
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData?.getData('text') ?? '';
+                  if (pasted.length > 0) {
+                    const t = telemetryRef.current;
+                    t.pasteEvents += 1;
+                    t.pastedChars += pasted.length;
+                    if (pasted.length > t.largestPasteChars) t.largestPasteChars = pasted.length;
+                  }
+                }}
                 placeholder="Kodunu buraya yapıştır — AI analiz edip puanını hemen hesabına ekleyecek!"
                 className="code-font w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
               />

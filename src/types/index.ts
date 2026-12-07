@@ -232,6 +232,7 @@ export interface PlayerProfile {
   dailyXp: number;
   dailyGoal: number;
   savedSnippets: SavedSnippet[];
+  passedCertExams?: CodeLanguage[];
   githubUsername?: string;
 }
 

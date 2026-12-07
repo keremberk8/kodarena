@@ -800,6 +800,24 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                         {sub.category} · {sub.language}
                       </span>
                       <span className="text-xs text-slate-300 font-semibold">{sub.title}</span>
+                      {sub.integrity && (
+                        <span
+                          title={sub.integrity.signals?.join(' · ') || undefined}
+                          className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            sub.integrity.flag === 'suspected_ai'
+                              ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                              : sub.integrity.flag === 'review'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {sub.integrity.flag === 'suspected_ai'
+                            ? `🤖 AI/Kopya %${sub.integrity.aiScore}`
+                            : sub.integrity.flag === 'review'
+                            ? `🔍 İncele %${sub.integrity.aiScore}`
+                            : '✅ Özgün'}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">
@@ -835,6 +853,15 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                     </div>
                   </div>
                   <p className="text-xs text-slate-300">{sub.feedback}</p>
+                  {sub.integrity && sub.integrity.signals && sub.integrity.signals.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 text-[10px] text-slate-400">
+                      {sub.integrity.signals.map((sig, i) => (
+                        <span key={i} className="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800">
+                          {sig}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                   <pre className="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto max-h-40">
                     {sub.code}
                   </pre>

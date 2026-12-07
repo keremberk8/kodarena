@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { CodeLanguage, LANGUAGES } from '../types';
 import { TraceStep } from '../engine/codeRunner';
+import { CodeTelemetry, createEmptyTelemetry } from '../utils/aiCodeDetector';
 import { AlertTriangle, Play, RotateCcw, Sparkles } from 'lucide-react';
 
 interface CodeEditorProps {
@@ -21,6 +22,7 @@ interface CodeEditorProps {
   compact?: boolean;
   accentClass?: string;
   hideHeader?: boolean;
+  onTelemetryChange?: (telemetry: CodeTelemetry) => void;
 }
 
 const ALL_LANGS: CodeLanguage[] = ['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript'];
@@ -43,8 +45,10 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   compact = false,
   accentClass: _accentClass = 'bg-indigo-600',
   hideHeader = false,
+  onTelemetryChange,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const telemetryRef = useRef<CodeTelemetry>(createEmptyTelemetry());
   const lines = value.split('\n');
   const langMeta = LANGUAGES[language];
   const resolvedPlaceholder =
@@ -69,6 +73,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
     }
 
     if (readOnly) return;
+
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Tab')) {
+      telemetryRef.current.typedChars += 1;
+      onTelemetryChange?.({ ...telemetryRef.current });
+    }
 
     const el = e.currentTarget;
     const start = el.selectionStart;
@@ -155,7 +164,11 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
             {onReset && (
               <button
                 type="button"
-                onClick={onReset}
+                onClick={() => {
+                  telemetryRef.current = createEmptyTelemetry();
+                  onTelemetryChange?.({ ...telemetryRef.current });
+                  onReset();
+                }}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition cursor-pointer"
                 title="Kodu Sıfırla"
               >
@@ -210,6 +223,19 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={(e) => {
+            if (readOnly) return;
+            const pasted = e.clipboardData?.getData('text') ?? '';
+            if (pasted.length > 0) {
+              const t = telemetryRef.current;
+              t.pasteEvents += 1;
+              t.pastedChars += pasted.length;
+              if (pasted.length > t.largestPasteChars) {
+                t.largestPasteChars = pasted.length;
+              }
+              onTelemetryChange?.({ ...t });
+            }
+          }}
           readOnly={readOnly}
           spellCheck={false}
           autoCapitalize="off"

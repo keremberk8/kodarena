@@ -11,6 +11,12 @@ import { AnimatedMascot } from '../../components/AnimatedMascot';
 import { normalizeOutput, runCode, TraceStep } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
+import {
+  analyzeCodeIntegrity,
+  CodeIntegrityReport,
+  CodeTelemetry,
+  createEmptyTelemetry,
+} from '../../utils/aiCodeDetector';
 import { sound } from '../../utils/sound';
 import { askKodHocaAI, parseAiChallengeJson } from '../../utils/aiClient';
 import {
@@ -76,6 +82,7 @@ interface SolveCelebration {
   isFirstSolve: boolean;
   isDailyBonus: boolean;
   newBadges: string[];
+  integrity?: CodeIntegrityReport;
 }
 
 interface PlacementResult {
@@ -335,6 +342,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [solutionLang, setSolutionLang] = useState<CodeLanguage>(profile.preferredLanguage);
   const [solveCelebration, setSolveCelebration] = useState<SolveCelebration | null>(null);
   const [askedHocaNotice, setAskedHocaNotice] = useState(false);
+  const telemetryRef = useRef<CodeTelemetry>(createEmptyTelemetry());
 
   // Placement Exam state
   const [examPhase, setExamPhase] = useState<'intro' | 'active' | 'result'>('intro');
@@ -558,6 +566,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setActiveLang(lang);
     setSolutionLang(lang);
     setTestResults(null);
+    telemetryRef.current = createEmptyTelemetry();
     onUpdateProfile((p) =>
       p.preferredLanguage === lang ? p : { ...p, preferredLanguage: lang }
     );
@@ -576,6 +585,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setConfirmSolutionOpen(false);
     setSolveCelebration(null);
     setAskedHocaNotice(false);
+    telemetryRef.current = createEmptyTelemetry();
     setSolutionLang(activeLang);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -603,6 +613,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setCustomRunOutput(null);
     setLastRunSource(null);
     setSolveCelebration(null);
+    telemetryRef.current = createEmptyTelemetry();
   };
 
   const runCustomTrial = (overrideStdin?: string, forceTrace?: boolean) => {
@@ -660,13 +671,18 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     const firstError = outcomes.find((o) => o.error)?.error;
 
     if (allPassed) {
+      const integrity = analyzeCodeIntegrity(currentCode, activeLang, telemetryRef.current);
       const isFirstSolve = !solvedSet.has(activeChallenge.id);
       const isDailyBonus = activeChallenge.id === dailyChallenge.id;
-      const xpEarned = isFirstSolve
+      const rawXp = isFirstSolve
         ? isDailyBonus
           ? activeChallenge.xp * 2
           : activeChallenge.xp
         : 0;
+      const xpEarned =
+        isFirstSolve && integrity.flag === 'suspected_ai'
+          ? Math.max(5, Math.round(rawXp * 0.25))
+          : rawXp;
 
       const unlockedBadges: string[] = [];
       if (isFirstSolve) {
@@ -698,10 +714,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         });
 
         emitMascotEvent({
-          mood: 'celebrate',
-          message: isDailyBonus
-            ? `BOMBA GİBİ! Günün Meydan Okuması "${activeChallenge.title}" çözüldü ve 2x BONUS (+${xpEarned} XP) kaptın! 🎉`
-            : `Harikasın! "${activeChallenge.title}" tüm testlerden geçti ve +${xpEarned} XP kazandın! 🎯`,
+          mood: integrity.flag === 'suspected_ai' ? 'oops' : 'celebrate',
+          message:
+            integrity.flag === 'suspected_ai'
+              ? `"${activeChallenge.title}" geçti ama kodda yüksek kopyala-yapıştır / AI şüphesi tespit edildiği için XP %25 (${xpEarned} XP) olarak yazıldı. Kendi yazarak daha çok öğrenirsin!`
+              : isDailyBonus
+              ? `BOMBA GİBİ! Günün Meydan Okuması "${activeChallenge.title}" çözüldü ve 2x BONUS (+${xpEarned} XP) kaptın! 🎉`
+              : `Harikasın! "${activeChallenge.title}" tüm testlerden geçti ve +${xpEarned} XP kazandın! 🎯`,
           contextTopic: activeChallenge.topic,
         });
       } else {
@@ -718,6 +737,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         isFirstSolve,
         isDailyBonus,
         newBadges: unlockedBadges,
+        integrity,
       });
     } else {
       sound.wrong();
@@ -1797,6 +1817,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 onLanguageChange={handleLanguageChange}
                 onRun={() => handleRunTests()}
                 onReset={handleResetCode}
+                onTelemetryChange={(t) => {
+                  telemetryRef.current = t;
+                }}
                 runLabel="Çalıştır & Tüm Testleri Dene"
                 errorLine={activeEditorError.line}
                 errorMessage={activeEditorError.message}
@@ -2012,6 +2035,39 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     <strong className="text-emerald-300">🧠 Algoritma Özeti: </strong>
                     {activeChallenge.whyExplanation}
                   </div>
+
+                  {solveCelebration.integrity && solveCelebration.integrity.flag !== 'clean' && (
+                    <div
+                      className={`rounded-xl border p-3 text-xs leading-relaxed ${
+                        solveCelebration.integrity.flag === 'suspected_ai'
+                          ? 'bg-rose-950/50 border-rose-500/40 text-rose-200'
+                          : 'bg-amber-950/40 border-amber-500/40 text-amber-200'
+                      }`}
+                    >
+                      <div className="font-bold">
+                        {solveCelebration.integrity.flag === 'suspected_ai'
+                          ? `🤖 Yapay Zeka / Kopyala-Yapıştır Şüphesi (%${solveCelebration.integrity.aiScore})`
+                          : `🔍 Kod Özgünlük Kontrolü (%${solveCelebration.integrity.aiScore})`}
+                      </div>
+                      <p className="mt-1 opacity-90">
+                        {solveCelebration.integrity.flag === 'suspected_ai'
+                          ? 'Kodun büyük bölümü yapıştırıldığı veya AI şablonlarına çok benzediği için ilk çözüm XP ödülü %25 olarak uygulandı. Mantığı kendi satırlarınla tekrar yazman gelişimin için en iyisidir.'
+                          : 'Kodda hızlı yapıştırma veya kalıp yorum izleri görüldü; yine de tam XP verildi.'}
+                      </p>
+                      {solveCelebration.integrity.signals.length > 0 && (
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {solveCelebration.integrity.signals.map((sig, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded bg-black/30 border border-white/10 text-[10px]"
+                            >
+                              {sig}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

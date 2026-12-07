@@ -32,10 +32,12 @@ import {
   Megaphone,
   Menu,
   MessageSquare,
+  Moon,
   Settings,
   Shield,
   Shirt,
   Smartphone,
+  Sun,
   Swords,
   Target,
   Terminal,
@@ -59,6 +61,8 @@ interface NavbarProps {
   clubConfig?: ClubConfig;
   unreadChatCount?: number;
   unreadDmCount?: number;
+  uiTheme?: 'dark' | 'light';
+  onToggleTheme?: () => void;
   onOpenLogin: () => void;
   onLogout: () => void;
 }
@@ -90,6 +94,8 @@ export const Navbar: React.FC<NavbarProps> = ({
   clubConfig,
   unreadChatCount = 0,
   unreadDmCount = 0,
+  uiTheme = 'dark',
+  onToggleTheme,
   onOpenLogin,
   onLogout,
 }) => {
@@ -203,8 +209,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-slate-800 bg-[#0B0F17]/95 backdrop-blur-md overflow-x-clip">
-        <div className="max-w-7xl mx-auto px-3 sm:px-5 h-15 flex items-center justify-between gap-2 min-w-0">
+      <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#111113]/95 backdrop-blur-md">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 min-w-0">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -213,7 +219,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 setMobileMenuOpen((v) => !v);
               }}
-              className="lg:hidden p-2 rounded-lg border border-slate-800 bg-[#111827] text-slate-200 hover:bg-slate-800 cursor-pointer transition-colors"
+              className="lg:hidden p-2 rounded-lg border border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 cursor-pointer transition-colors"
               aria-label="Menüyü aç"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -224,14 +230,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => navigateAndClose('home')}
               className="flex items-center gap-2 cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-mono font-bold text-xs shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-xs shrink-0">
                 &lt;/&gt;
               </div>
               <div className="text-left leading-tight">
                 <div className="font-semibold tracking-tight text-sm sm:text-base text-white">
                   {clubConfig?.siteName || 'KODARENA'}
                 </div>
-                <div className="text-[10px] font-medium text-slate-400 hidden 2xl:block truncate max-w-[160px]">
+                <div className="text-[10px] font-medium text-zinc-400 hidden 2xl:block truncate max-w-[160px]">
                   {clubConfig?.siteSubtitle || 'Kodlama & Kulüp Platformu'}
                 </div>
               </div>
@@ -255,8 +261,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => navigateAndClose(item.id)}
                   className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-indigo-600 text-white'
-                      : 'text-slate-300 hover:text-white hover:bg-[#111827]'
+                      ? 'bg-blue-600 text-white'
+                      : 'text-zinc-300 hover:text-white hover:bg-zinc-800'
                   }`}
                 >
                   {item.icon}
@@ -527,13 +533,28 @@ export const Navbar: React.FC<NavbarProps> = ({
               {profile.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
             </button>
 
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  onToggleTheme();
+                }}
+                className="p-2 rounded-lg bg-[#18181B] hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+                title={uiTheme === 'light' ? 'Koyu Temaya Geç' : 'Açık Temaya Geç'}
+                aria-label="Temayı değiştir"
+              >
+                {uiTheme === 'light' ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => navigateAndClose('settings')}
               className={`hidden sm:inline-flex p-2 rounded-lg border transition-colors cursor-pointer ${
                 route === 'settings'
-                  ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-[#111827] hover:bg-slate-800 border-slate-800 text-slate-300 hover:text-white'
+                  ? 'bg-blue-600 text-white border-blue-600'
+                  : 'bg-[#18181B] hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white'
               }`}
               title="Ayarlar"
               aria-label="Ayarlar"
