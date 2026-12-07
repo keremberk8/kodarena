@@ -15,6 +15,11 @@
     overflow-x: hidden;
   }
 
+  body {
+    background-color: #0B0F17;
+    color: #F1F5F9;
+  }
+
   html[data-tone="charcoal"] body {
     background-color: #111318;
   }
@@ -85,8 +90,8 @@
 }
 
 @keyframes pulseGlow {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.35); }
-  50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.55); }
+  0%, 100% { border-color: rgba(99, 102, 241, 0.45); }
+  50% { border-color: rgba(99, 102, 241, 0.75); }
 }
 
 @keyframes scanline {

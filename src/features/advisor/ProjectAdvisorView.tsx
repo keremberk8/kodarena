@@ -313,7 +313,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
               sound.click();
               onOpenAiSettings();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>{hasUserApiKey() ? 'AI Hazır' : 'API Key Seç'}</span>
@@ -330,37 +330,37 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
         ].map((step) => (
           <div
             key={step.num}
-            className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition ${
+            className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors ${
               step.active
-                ? 'border-emerald-500/50 bg-emerald-500/10 text-white'
+                ? 'border-indigo-500/60 bg-indigo-600/10 text-white'
                 : step.done
-                ? 'border-slate-700 bg-[#131C2E] text-slate-200'
-                : 'border-slate-800/80 bg-[#131C2E]/70 text-slate-400'
+                ? 'border-slate-700 bg-[#111827] text-slate-200'
+                : 'border-slate-800 bg-[#111827]/70 text-slate-400'
             }`}
           >
             <span
-              className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+              className={`w-6 h-6 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 ${
                 step.done
-                  ? 'bg-emerald-500 text-slate-950'
+                  ? 'bg-indigo-600 text-white'
                   : step.active
-                  ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
-                  : 'bg-[#0B1220] border border-slate-700 text-slate-400'
+                  ? 'bg-indigo-600/20 border border-indigo-500 text-indigo-300'
+                  : 'bg-[#0B0F17] border border-slate-700 text-slate-400'
               }`}
             >
-              {step.done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : step.num}
+              {step.done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : step.num}
             </span>
-            <span className="text-xs font-semibold truncate">{step.title}</span>
+            <span className="text-xs font-medium truncate">{step.title}</span>
           </div>
         ))}
       </div>
 
       {/* STEP 1: Field & Level Selection */}
-      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-6 space-y-5">
+      <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
         <div className="flex items-center gap-2.5">
-          <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0">
+          <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
             1
           </span>
-          <h2 className="text-sm sm:text-base font-bold text-white">Alan &amp; Seviye Seç</h2>
+          <h2 className="text-sm sm:text-base font-semibold text-white">Alan &amp; Seviye Seç</h2>
         </div>
 
         <div className="space-y-2">
@@ -376,10 +376,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     setTrack(t.id);
                   }}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border text-left transition cursor-pointer ${
+                  className={`px-3.5 py-2.5 rounded-lg text-xs font-medium border text-left transition-colors cursor-pointer ${
                     active
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
-                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {t.label}
@@ -403,10 +403,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     setLevel(lv);
                   }}
-                  className={`px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  className={`px-2.5 py-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     active
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
-                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {info.emoji} {info.label.split(' ')[0]}
@@ -425,7 +425,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Örn: kantin kasası, park sensörü, not hesaplama..."
-            className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+            className="w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
           />
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {TOPIC_SUGGESTIONS.map((s) => (
@@ -436,10 +436,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   setTopic(s);
                 }}
-                className={`px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition ${
+                className={`px-2.5 py-1 rounded-md border text-[11px] cursor-pointer transition-colors ${
                   topic === s
-                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
-                    : 'bg-[#0B1220] hover:bg-slate-800 border-slate-800 text-slate-300'
+                    ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
+                    : 'bg-[#0B0F17] hover:bg-slate-800 border-slate-800 text-slate-300'
                 }`}
               >
                 {s}
@@ -458,7 +458,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             type="button"
             disabled={loading}
             onClick={() => void handleGenerate()}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-500 disabled:opacity-50 transition-colors cursor-pointer"
           >
             {loading ? (
               <>
@@ -481,32 +481,32 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
       {plan && (
         <div className="space-y-6 animate-pop">
           {/* STEP 2 */}
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-6 space-y-5">
+          <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="w-6 h-6 rounded-full bg-sky-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
                   2
                 </span>
-                <h2 className="text-sm sm:text-base font-bold text-white">Mantığı &amp; Adımları Oku</h2>
+                <h2 className="text-sm sm:text-base font-semibold text-white">Mantığı &amp; Adımları Oku</h2>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <ClipboardList className="w-3.5 h-3.5" />
                 <span>{plan.sourceLabel}</span>
               </span>
             </div>
 
             <div className="space-y-1.5">
-              <h3 className="text-lg sm:text-xl font-bold text-white">{plan.title}</h3>
+              <h3 className="text-lg sm:text-xl font-semibold text-white">{plan.title}</h3>
               <p className="text-sm text-slate-300 leading-relaxed">{plan.summary}</p>
             </div>
 
             {/* Core Logic Box */}
-            <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 space-y-2">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+            <div className="rounded-xl border border-slate-700 bg-[#0B0F17] p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-400">
                 <Lightbulb className="w-4 h-4 shrink-0" />
                 <span>Temel Mantık — Nasıl Çalışır?</span>
               </div>
-              <p className="text-sm text-slate-100 leading-relaxed">{plan.logicOverview}</p>
+              <p className="text-sm text-slate-200 leading-relaxed">{plan.logicOverview}</p>
             </div>
 
             {plan.concepts.length > 0 && (
@@ -514,7 +514,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                 {plan.concepts.slice(0, 5).map((c) => (
                   <span
                     key={c}
-                    className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-xs font-medium text-slate-300"
+                    className="px-2.5 py-1 rounded-md bg-[#0B0F17] border border-slate-800 text-xs font-medium text-slate-300"
                   >
                     {c}
                   </span>
@@ -523,7 +523,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             )}
 
             {plan.hardwarePins && (
-              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-100">
+              <div className="rounded-xl border border-slate-700 bg-[#0B0F17] px-4 py-3 text-xs sm:text-sm text-slate-200">
                 <strong className="text-amber-300">Pin Bağlantıları: </strong>
                 {plan.hardwarePins}
               </div>
@@ -532,7 +532,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             {/* Checkable Steps */}
             <div className="space-y-2.5">
               <div className="flex items-center justify-between text-xs text-slate-400">
-                <span className="font-semibold uppercase tracking-wider">Uygulama Adımları</span>
+                <span className="font-medium uppercase tracking-wider">Uygulama Adımları</span>
                 <span>
                   {completedStepsCount}/{plan.steps.length} tamamlandı
                 </span>
@@ -545,20 +545,20 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                       key={i}
                       type="button"
                       onClick={() => toggleStep(i)}
-                      className={`w-full text-left flex items-start gap-3 rounded-xl border px-4 py-3 transition cursor-pointer ${
+                      className={`w-full text-left flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors cursor-pointer ${
                         done
-                          ? 'bg-emerald-950/30 border-emerald-500/40 text-slate-300'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-200 hover:border-slate-700'
+                          ? 'bg-indigo-600/10 border-indigo-500/40 text-slate-300'
+                          : 'bg-[#0B0F17] border-slate-800 text-slate-200 hover:border-slate-700'
                       }`}
                     >
                       <span
-                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
+                        className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 mt-0.5 ${
                           done
-                            ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                            ? 'bg-indigo-600 border-indigo-600 text-white'
                             : 'border-slate-600 text-slate-400 text-[11px]'
                         }`}
                       >
-                        {done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : i + 1}
+                        {done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : i + 1}
                       </span>
                       <span className={`text-xs sm:text-sm leading-relaxed ${done ? 'line-through opacity-75' : ''}`}>
                         {step}
@@ -571,9 +571,9 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
 
             {/* Starter Code */}
             {plan.starterCode && (
-              <div className="rounded-xl border border-slate-800 bg-[#0B1220] overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-slate-300">Başlangıç Kodu</span>
+                  <span className="text-xs font-medium text-slate-300">Başlangıç Kodu</span>
                   <button
                     type="button"
                     onClick={() => {
@@ -595,7 +595,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             )}
 
             {plan.bonus && (
-              <div className="rounded-xl border border-slate-800 bg-[#0B1220] px-4 py-3 text-xs sm:text-sm text-slate-300">
+              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] px-4 py-3 text-xs sm:text-sm text-slate-300">
                 <strong className="text-white">Ekstra Meydan Okuma: </strong>
                 {plan.bonus}
               </div>
@@ -603,13 +603,13 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           </section>
 
           {/* STEP 3: Apply in Studio */}
-          <section className="rounded-2xl border border-emerald-500/35 bg-[#131C2E] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+              <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
                 3
               </span>
               <div>
-                <h2 className="text-sm sm:text-base font-bold text-white">Stüdyoda Uygula</h2>
+                <h2 className="text-sm sm:text-base font-semibold text-white">Stüdyoda Uygula</h2>
                 <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
                   Başlangıç kodunu kopyala ve doğrudan ilgili stüdyoda çalıştırmaya başla.
                 </p>
@@ -624,7 +624,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     onNavigate('arduino');
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 transition-colors cursor-pointer"
                 >
                   <Cpu className="w-4 h-4" />
                   <span>Arduino Lab&apos;da Uygula →</span>
@@ -637,7 +637,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     onNavigate('winforms');
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-500 transition-colors cursor-pointer"
                 >
                   <AppWindow className="w-4 h-4" />
                   <span>C# Formlar&apos;da Tasarla →</span>
@@ -649,10 +649,10 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   onNavigate('sandbox');
                 }}
-                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                   track === 'arduino' || track === 'csharp-winforms'
-                    ? 'bg-[#0B1220] hover:bg-slate-800 text-slate-100 border border-slate-700'
-                    : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                    : 'bg-indigo-600 text-white hover:bg-indigo-500'
                 }`}
               >
                 <Terminal className="w-4 h-4" />

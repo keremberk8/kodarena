@@ -1,6 +1,6 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { io } from 'socket.io-client';
-import { MessageSquare, X } from 'lucide-react';
+import { Megaphone, MessageSquare, X } from 'lucide-react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
 import { AppSettings, applyAppSettingsToDom, loadAppSettings } from './utils/appSettings';
@@ -83,6 +83,9 @@ const SettingsView = lazy(() =>
 const CommunityView = lazy(() =>
   import('./features/community/CommunityView').then((m) => ({ default: m.CommunityView }))
 );
+const DirectMessagesView = lazy(() =>
+  import('./features/community/DirectMessagesView').then((m) => ({ default: m.DirectMessagesView }))
+);
 
 export function App() {
   const urlRoomCode = useMemo(() => {
@@ -95,12 +98,13 @@ export function App() {
   }, []);
 
   const [route, setRoute] = useState<AppRoute>(urlRoomCode ? 'multiplayer' : 'home');
-  const [, setRouteHistory] = useState<AppRoute[]>([]);
+  const routeHistoryRef = useRef<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [duelTarget, setDuelTarget] = useState<string | null>(null);
   const [dmTarget, setDmTarget] = useState<string | null>(null);
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [unreadDmCount, setUnreadDmCount] = useState<number>(0);
   const [chatToast, setChatToast] = useState<{
     id: string;
     sender: string;
@@ -260,38 +264,50 @@ export function App() {
     });
   };
 
-  const handleNavigate = (nextRoute: AppRoute) => {
+  const routeRef = useRef<AppRoute>(route);
+  routeRef.current = route;
+
+  const handleNavigate = useCallback((nextRoute: AppRoute) => {
     if (nextRoute === 'community') {
       setUnreadChatCount(0);
-      setChatToast(null);
+      setChatToast((prev) => (prev && !prev.isDm ? null : prev));
     }
-    if (nextRoute !== route) {
-      setRouteHistory((prev) => [...prev.slice(-19), route]);
+    if (nextRoute === 'dm') {
+      setUnreadDmCount(0);
+      setChatToast((prev) => (prev && prev.isDm ? null : prev));
+    }
+    if (nextRoute !== routeRef.current) {
+      routeHistoryRef.current = [...routeHistoryRef.current.slice(-19), routeRef.current];
+      try {
+        window.history.pushState({ kodarenaRoute: nextRoute }, '');
+      } catch {
+        // ignore history push errors in restricted contexts
+      }
       setRoute(nextRoute);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
 
-  const handleBack = () => {
-    setRouteHistory((prev) => {
-      if (prev.length === 0) {
-        setRoute('home');
-        return [];
+  const handleGoBack = useCallback(() => {
+    if (routeHistoryRef.current.length > 0) {
+      window.history.back();
+      return;
+    }
+    if (routeRef.current !== 'home') {
+      setRoute('home');
+      try {
+        window.history.replaceState({ kodarenaRoute: 'home' }, '');
+      } catch {
+        // ignore
       }
-      const nextPrev = [...prev];
-      const target = nextPrev.pop() || 'home';
-      setRoute(target);
-      return nextPrev;
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
   const isAdminUser = authSession?.role === 'superadmin' || authSession?.role === 'admin';
   const authUsername = authSession?.username ?? null;
 
-  const routeRef = useRef<AppRoute>(route);
-  routeRef.current = route;
   const authUsernameRef = useRef<string | null>(authUsername);
   authUsernameRef.current = authUsername;
   const profileNameRef = useRef<string>(profile.name);
@@ -299,6 +315,90 @@ export function App() {
   const soundEnabledRef = useRef<boolean>(profile.soundEnabled);
   soundEnabledRef.current = profile.soundEnabled;
   const toastTimerRef = useRef<number | null>(null);
+  const showAiSettingsRef = useRef(showAiSettings);
+  showAiSettingsRef.current = showAiSettings;
+  const showInviteModalRef = useRef(showInviteModal);
+  showInviteModalRef.current = showInviteModal;
+  const forceAuthScreenRef = useRef(forceAuthScreen);
+  forceAuthScreenRef.current = forceAuthScreen;
+  const canDismissAuthRef = useRef(Boolean(authSession || guestMode));
+  canDismissAuthRef.current = Boolean(authSession || guestMode);
+
+  useEffect(() => {
+    try {
+      if (!window.history.state?.kodarenaRoute) {
+        window.history.replaceState({ kodarenaRoute: routeRef.current }, '');
+      }
+    } catch {
+      // ignore
+    }
+    const onPopState = (e: PopStateEvent) => {
+      const target = e.state?.kodarenaRoute as AppRoute | undefined;
+      if (target) {
+        routeHistoryRef.current.pop();
+        setRoute(target);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (routeHistoryRef.current.length > 0) {
+        const prev = routeHistoryRef.current.pop() || 'home';
+        setRoute(prev);
+        try {
+          window.history.replaceState({ kodarenaRoute: prev }, '');
+        } catch {
+          // ignore
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (routeRef.current !== 'home') {
+        setRoute('home');
+        try {
+          window.history.replaceState({ kodarenaRoute: 'home' }, '');
+        } catch {
+          // ignore
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (showAiSettingsRef.current) {
+        e.preventDefault();
+        setShowAiSettings(false);
+        return;
+      }
+      if (showInviteModalRef.current) {
+        e.preventDefault();
+        setShowInviteModal(false);
+        return;
+      }
+      if (forceAuthScreenRef.current && canDismissAuthRef.current) {
+        e.preventDefault();
+        setForceAuthScreen(false);
+        return;
+      }
+      const activeEl = document.activeElement;
+      if (
+        activeEl instanceof HTMLCanvasElement ||
+        activeEl?.closest('[data-game-canvas]') ||
+        activeEl?.closest('[role="dialog"]')
+      ) {
+        return;
+      }
+      if (routeRef.current !== 'home') {
+        e.preventDefault();
+        handleGoBack();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleGoBack]);
 
   useEffect(() => {
     setActiveAiUser(authUsername);
@@ -307,7 +407,10 @@ export function App() {
   useEffect(() => {
     if (route === 'community') {
       setUnreadChatCount(0);
-      setChatToast(null);
+      setChatToast((prev) => (prev && !prev.isDm ? null : prev));
+    } else if (route === 'dm') {
+      setUnreadDmCount(0);
+      setChatToast((prev) => (prev && prev.isDm ? null : prev));
     }
   }, [route]);
 
@@ -323,7 +426,7 @@ export function App() {
       return (Boolean(myAuth) && clean === myAuth) || (Boolean(myProfile) && clean === myProfile);
     };
 
-    const handleIncomingChat = (
+    const handleIncomingMessage = (
       id: string,
       sender: string,
       rawMessage: string,
@@ -331,8 +434,15 @@ export function App() {
       audioDurationSec: number | undefined,
       isDm: boolean
     ) => {
-      if (routeRef.current === 'community') return;
-      setUnreadChatCount((prev) => prev + 1);
+      if (isDm && routeRef.current === 'dm') return;
+      if (!isDm && routeRef.current === 'community') return;
+
+      if (isDm) {
+        setUnreadDmCount((prev) => prev + 1);
+      } else {
+        setUnreadChatCount((prev) => prev + 1);
+      }
+
       if (soundEnabledRef.current) {
         sound.powerup();
       }
@@ -341,7 +451,7 @@ export function App() {
       const rawPreview = cleanText
         ? cleanText
         : hasAudio
-        ? `🎤 Sesli mesaj${audioDurationSec ? ` (${Math.round(audioDurationSec)}sn)` : ''}`
+        ? `Sesli mesaj${audioDurationSec ? ` (${Math.round(audioDurationSec)}sn)` : ''}`
         : 'Yeni kod / mesaj';
       const preview = rawPreview.length > 64 ? `${rawPreview.slice(0, 64)}…` : rawPreview;
 
@@ -354,13 +464,17 @@ export function App() {
       if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
         try {
           const notif = new Notification(
-            isDm ? `💬 @${sender} (Özel Mesaj)` : `💬 @${sender} · Kulüp Sohbet`,
+            isDm ? `@${sender} · Özel Mesaj` : `@${sender} · Kulüp Duyurusu`,
             { body: preview }
           );
           notif.onclick = () => {
             window.focus();
-            if (isDm) setDmTarget(sender);
-            handleNavigate('community');
+            if (isDm) {
+              setDmTarget(sender);
+              handleNavigate('dm');
+            } else {
+              handleNavigate('community');
+            }
             notif.close();
           };
         } catch {
@@ -372,7 +486,7 @@ export function App() {
     socket.on('club:chat:new', (msg: ClubChatMessage) => {
       if (!msg?.id) return;
       if (matchesCurrentUser(msg.author)) return;
-      handleIncomingChat(
+      handleIncomingMessage(
         msg.id,
         msg.author,
         msg.message || '',
@@ -386,7 +500,7 @@ export function App() {
       if (!msg?.id) return;
       if (matchesCurrentUser(msg.from)) return;
       if (!matchesCurrentUser(msg.to)) return;
-      handleIncomingChat(
+      handleIncomingMessage(
         msg.id,
         msg.from,
         msg.message || '',
@@ -400,7 +514,7 @@ export function App() {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       socket.disconnect();
     };
-  }, [showAuthGate]);
+  }, [showAuthGate, handleNavigate]);
 
   if (showAuthGate) {
     return (
@@ -420,12 +534,12 @@ export function App() {
 
   if (clubConfig.maintenanceMode && !isAdminUser) {
     return (
-      <div className="min-h-screen bg-[#0B1220] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-2xl border border-amber-500/35 bg-[#131C2E] p-7 text-center space-y-4 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/35 text-amber-300 flex items-center justify-center mx-auto text-2xl">
+      <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-[#111827] p-7 text-center space-y-4">
+          <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center mx-auto text-xl">
             🛠️
           </div>
-          <h1 className="text-xl font-bold text-white">
+          <h1 className="text-xl font-semibold text-white">
             {clubConfig.siteName || 'KODARENA'} Bakım Modunda
           </h1>
           <p className="text-sm text-slate-300 leading-relaxed">
@@ -435,7 +549,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setForceAuthScreen(true)}
-            className="inline-flex items-center justify-center px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer transition-colors"
           >
             Yönetici Girişi
           </button>
@@ -447,7 +561,7 @@ export function App() {
   return (
     <div
       className={`min-h-screen flex flex-col text-slate-100 overflow-x-hidden ${
-        appSettings.themeTone === 'midnight' ? 'bg-[#0B1220]' : 'bg-transparent'
+        appSettings.themeTone === 'midnight' ? 'bg-[#0B0F17]' : 'bg-transparent'
       }`}
     >
       <Navbar
@@ -461,40 +575,49 @@ export function App() {
         authRole={authSession?.role}
         clubConfig={clubConfig}
         unreadChatCount={unreadChatCount}
+        unreadDmCount={unreadDmCount}
         onOpenLogin={() => setForceAuthScreen(true)}
         onLogout={handleLogout}
       />
 
-      {chatToast && route !== 'community' && (
-        <div className="fixed top-20 left-3 right-3 sm:left-auto sm:right-5 sm:w-[400px] z-50 animate-pop">
+      {chatToast && ((chatToast.isDm && route !== 'dm') || (!chatToast.isDm && route !== 'community')) && (
+        <div className="fixed top-20 left-3 right-3 sm:left-auto sm:right-5 sm:w-[390px] z-50 animate-pop">
           <div
             role="button"
             tabIndex={0}
             onClick={() => {
               sound.click();
-              if (chatToast.isDm) setDmTarget(chatToast.sender);
-              handleNavigate('community');
+              if (chatToast.isDm) {
+                setDmTarget(chatToast.sender);
+                handleNavigate('dm');
+              } else {
+                handleNavigate('community');
+              }
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                if (chatToast.isDm) setDmTarget(chatToast.sender);
-                handleNavigate('community');
+                if (chatToast.isDm) {
+                  setDmTarget(chatToast.sender);
+                  handleNavigate('dm');
+                } else {
+                  handleNavigate('community');
+                }
               }
             }}
-            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-emerald-500/45 bg-[#131C2E]/95 backdrop-blur-md shadow-2xl hover:border-emerald-400 transition cursor-pointer"
+            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#111827] hover:border-slate-600 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
-                <MessageSquare className="w-4 h-4" />
+              <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300 flex items-center justify-center shrink-0">
+                {chatToast.isDm ? <MessageSquare className="w-4 h-4" /> : <Megaphone className="w-4 h-4" />}
               </div>
               <div className="min-w-0 flex-1 text-xs">
                 <div className="text-slate-100 truncate">
-                  <span className="font-bold text-emerald-300">💬 @{chatToast.sender}:</span>{' '}
-                  <span className="text-slate-200">{chatToast.preview}</span>
+                  <span className="font-semibold text-white">@{chatToast.sender}:</span>{' '}
+                  <span className="text-slate-300">{chatToast.preview}</span>
                 </div>
-                <div className="text-[11px] font-semibold text-emerald-400">
-                  {chatToast.isDm ? 'Özel Mesaj · ' : ''}Sohbeti Aç →
+                <div className="text-[11px] font-medium text-indigo-400">
+                  {chatToast.isDm ? 'Özel Mesajı Aç →' : 'Duyuruyu Aç →'}
                 </div>
               </div>
             </div>
@@ -517,7 +640,7 @@ export function App() {
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-sm text-slate-400">
-              <div className="w-7 h-7 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
+              <div className="w-7 h-7 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
               <span>Modül yükleniyor...</span>
             </div>
           }
@@ -540,7 +663,7 @@ export function App() {
               profile={profile}
               onUpdateProfile={handleUpdateProfile}
               onNavigate={handleNavigate}
-              onBack={handleBack}
+              onBack={handleGoBack}
             />
           )}
 
@@ -548,7 +671,7 @@ export function App() {
           <PracticeView
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -557,7 +680,7 @@ export function App() {
             profile={profile}
             onNavigate={handleNavigate}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -565,7 +688,7 @@ export function App() {
           <WinFormsStudio
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -573,7 +696,7 @@ export function App() {
           <ArduinoStudio
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -581,7 +704,7 @@ export function App() {
           <GitHubStudioView
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
             onOpenAiSettings={() => setShowAiSettings(true)}
           />
         )}
@@ -590,7 +713,7 @@ export function App() {
           <ProjectAdvisorView
             profile={profile}
             onNavigate={handleNavigate}
-            onBack={handleBack}
+            onBack={handleGoBack}
             onOpenAiSettings={() => setShowAiSettings(true)}
           />
         )}
@@ -599,7 +722,7 @@ export function App() {
           <LeaderboardView
             profile={profile}
             loggedInUsername={authSession?.username ?? null}
-            onBack={handleBack}
+            onBack={handleGoBack}
             onOpenInvite={() => setShowInviteModal(true)}
             onDuelUser={(targetUsername) => {
               setDuelTarget(targetUsername);
@@ -607,7 +730,7 @@ export function App() {
             }}
             onMessageUser={(targetUsername) => {
               setDmTarget(targetUsername);
-              handleNavigate('community');
+              handleNavigate('dm');
             }}
           />
         )}
@@ -616,7 +739,7 @@ export function App() {
           <AdminPanelView
             currentUsername={authSession?.username || ''}
             currentRole={authSession?.role || 'member'}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -625,7 +748,7 @@ export function App() {
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
             onNavigate={handleNavigate}
-            onBack={handleBack}
+            onBack={handleGoBack}
             onOpenAiSettings={() => setShowAiSettings(true)}
             onOpenInvite={() => setShowInviteModal(true)}
             authUsername={authSession?.username ?? null}
@@ -641,7 +764,20 @@ export function App() {
             authUsername={authSession?.username ?? null}
             authRole={authSession?.role}
             initialDmTarget={dmTarget}
-            onBack={handleBack}
+            onBack={handleGoBack}
+            onOpenDm={(username?: string) => {
+              if (username) setDmTarget(username);
+              handleNavigate('dm');
+            }}
+          />
+        )}
+
+        {route === 'dm' && (
+          <DirectMessagesView
+            profile={profile}
+            authUsername={authSession?.username ?? null}
+            initialDmTarget={dmTarget}
+            onBack={handleGoBack}
           />
         )}
 
@@ -649,7 +785,7 @@ export function App() {
           <BombDefusalGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -657,7 +793,7 @@ export function App() {
           <RoboMazeGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -665,7 +801,7 @@ export function App() {
           <LogicCircuitsGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -673,7 +809,7 @@ export function App() {
           <BugHunterGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -681,7 +817,7 @@ export function App() {
           <DataFactoryGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -689,7 +825,7 @@ export function App() {
           <TowerDefenseGame
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
 
@@ -699,7 +835,7 @@ export function App() {
               <PageHeaderBar
                 title="Çok Oyunculu Kod Arenası"
                 subtitle="Arkadaşını davet et, canlı odada yarış veya tek başına botlara meydan oku"
-                onBack={handleBack}
+                onBack={handleGoBack}
                 aiQuestion="Çok Oyunculu Arenadaki modlar nasıl oynanır ve başlangıç seviyesinde hangi modu seçmeliyim?"
                 aiTopic="Çok Oyunculu Arena"
                 rightSlot={
@@ -709,7 +845,7 @@ export function App() {
                       sound.click();
                       setShowInviteModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer"
                   >
                     Arkadaş Davet Et
                   </button>
@@ -731,7 +867,7 @@ export function App() {
             profile={profile}
             onUpdateProfile={handleUpdateProfile}
             onNavigate={handleNavigate}
-            onBack={handleBack}
+            onBack={handleGoBack}
           />
         )}
         </Suspense>
@@ -751,6 +887,7 @@ export function App() {
           route={route}
           profile={profile}
           onUpdateProfile={handleUpdateProfile}
+          onOpenAiSettings={() => setShowAiSettings(true)}
         />
       )}
     </div>

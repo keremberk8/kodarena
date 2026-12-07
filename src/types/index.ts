@@ -54,7 +54,8 @@ export type AppRoute =
   | 'leaderboard'
   | 'admin'
   | 'settings'
-  | 'community';
+  | 'community'
+  | 'dm';
 
 export type UserRole = 'superadmin' | 'admin' | 'member';
 
@@ -188,6 +189,7 @@ export interface ExecutionResult {
   durationMs: number;
   turtleCommands: TurtleCommand[];
   returnValue?: unknown;
+  trace?: Array<{ step: number; line: number; vars: Record<string, string>; output?: string }>;
 }
 
 export interface PlayerBadge {
