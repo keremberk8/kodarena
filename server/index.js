@@ -392,8 +392,26 @@ const ACCOUNTS_FILE = path.join(ACCOUNTS_DIR, 'accounts.json');
 const CLUB_CONFIG_FILE = path.join(ACCOUNTS_DIR, 'club_config.json');
 const SUPERADMIN_USERNAME = 'admin';
 const SUPERADMIN_USERNAMES = new Set(['admin']);
-const DEMO_BOT_USERNAMES = new Set(['ada_dev', 'deniz_py', 'can_arduino']);
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+function loadOrCreateSessionSecret() {
+  const envSecret = String(process.env.SESSION_SECRET || '').trim();
+  if (envSecret) return envSecret;
+  const secretFile = path.join(ACCOUNTS_DIR, '.session_secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    if (!fs.existsSync(ACCOUNTS_DIR)) {
+      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true });
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, 'utf8');
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+const SESSION_SECRET = loadOrCreateSessionSecret();
 
 const adminLogs = [];
 function pushAdminLog(actor, action, target = '') {
@@ -493,6 +511,68 @@ function saveAccountsStoreData(list) {
   }
 }
 
+function normalizeAccountRecord(raw) {
+  if (!raw || typeof raw.username !== 'string' || !raw.username.trim() || raw.isBot) {
+    return null;
+  }
+  const username = raw.username.trim();
+  const lower = username.toLowerCase();
+  const isSuper = SUPERADMIN_USERNAMES.has(lower);
+  const rec = {
+    ...raw,
+    username,
+    avatar: typeof raw.avatar === 'string' && raw.avatar.trim() ? raw.avatar.trim() : isSuper ? '👑' : '🦊',
+    role: isSuper ? 'superadmin' : raw.role === 'admin' ? 'admin' : 'member',
+    banned: isSuper ? false : Boolean(raw.banned),
+    banReason: isSuper ? '' : typeof raw.banReason === 'string' ? raw.banReason : '',
+    skillLevel: VALID_DIFFICULTIES.has(raw.skillLevel) ? raw.skillLevel : 'baslangic',
+    xp: Math.max(0, Number(raw.xp) || 0),
+    lessonsCount: Math.max(0, Number(raw.lessonsCount) || 0),
+    challengesCount: Math.max(0, Number(raw.challengesCount) || 0),
+    gamePoints: Math.max(0, Number(raw.gamePoints) || 0),
+    badgesCount: Math.max(0, Number(raw.badgesCount) || 0),
+    bonusPoints: Number(raw.bonusPoints) || 0,
+    weeklyPoints: Math.max(0, Number(raw.weeklyPoints) || 0),
+    weeklyStarsCount: Math.max(0, Number(raw.weeklyStarsCount) || 0),
+  };
+  rec.totalScore = computeUnifiedScore(rec);
+  return rec;
+}
+
+function mergeAccountLists(diskList = [], dbList = []) {
+  const byUser = new Map();
+  const ingest = (arr) => {
+    if (!Array.isArray(arr)) return;
+    for (const item of arr) {
+      const norm = normalizeAccountRecord(item);
+      if (!norm) continue;
+      const key = norm.username.toLowerCase();
+      const prev = byUser.get(key);
+      if (!prev) {
+        byUser.set(key, norm);
+        continue;
+      }
+      const prevTs = Date.parse(prev.updatedAt || '') || 0;
+      const nextTs = Date.parse(norm.updatedAt || '') || 0;
+      const pickNext =
+        nextTs > prevTs ||
+        (nextTs === prevTs && (norm.totalScore || 0) >= (prev.totalScore || 0));
+      const winner = pickNext ? norm : prev;
+      const loser = pickNext ? prev : norm;
+      const merged = {
+        ...loser,
+        ...winner,
+        passwordHash: winner.passwordHash || loser.passwordHash,
+      };
+      merged.totalScore = computeUnifiedScore(merged);
+      byUser.set(key, merged);
+    }
+  };
+  ingest(diskList);
+  ingest(dbList);
+  return Array.from(byUser.values());
+}
+
 function loadAccountsStore() {
   let list = [];
   let dirty = false;
@@ -507,20 +587,17 @@ function loadAccountsStore() {
     list = [];
   }
 
-  // Bot hesapları her zaman temizle
-  const filtered = list.filter(
-    (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
-  );
-  if (filtered.length !== list.length) {
+  const normalized = mergeAccountLists(list, []);
+  if (normalized.length !== list.length) {
     dirty = true;
   }
-  list = filtered;
+  list = normalized;
 
   // Baş Admin hesabı (yalnızca env üzerinden ADMIN_PASSWORD tanımlıysa otomatik seed edilir)
   const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
   const existingAdmin = list.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
   if (!existingAdmin && envAdminPass.length >= 4) {
-    const rec = {
+    const rec = normalizeAccountRecord({
       username: SUPERADMIN_USERNAME,
       avatar: '👑',
       role: 'superadmin',
@@ -535,28 +612,13 @@ function loadAccountsStore() {
       gamePoints: 0,
       badgesCount: 0,
       bonusPoints: 0,
-      totalScore: 0,
       updatedAt: new Date().toISOString(),
-    };
-    rec.totalScore = computeUnifiedScore(rec);
-    list.unshift(rec);
-    dirty = true;
-  } else if (existingAdmin && (existingAdmin.role !== 'superadmin' || existingAdmin.banned)) {
-    existingAdmin.role = 'superadmin';
-    existingAdmin.banned = false;
-    existingAdmin.banReason = '';
-    dirty = true;
+    });
+    if (rec) {
+      list.unshift(rec);
+      dirty = true;
+    }
   }
-
-  list.forEach((a) => {
-    a.role = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? 'superadmin' : (a.role || 'member');
-    a.banned = SUPERADMIN_USERNAMES.has(a.username.toLowerCase()) ? false : Boolean(a.banned);
-    a.banReason = typeof a.banReason === 'string' ? a.banReason : '';
-    a.bonusPoints = Number(a.bonusPoints) || 0;
-    a.weeklyPoints = Math.max(0, Number(a.weeklyPoints) || 0);
-    a.weeklyStarsCount = Math.max(0, Number(a.weeklyStarsCount) || 0);
-    a.totalScore = computeUnifiedScore(a);
-  });
 
   if (dirty) {
     saveAccountsStoreData(list);
@@ -901,7 +963,7 @@ function rolloverWeeklyLeagueIfNeeded(force = false) {
   }
   const finishedKey = weeklyLeagueStore.weekKey || currentKey;
   const top3 = [...accountsStore]
-    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()) && (a.weeklyPoints || 0) > 0)
+    .filter((a) => !a.banned && !a.isBot && (a.weeklyPoints || 0) > 0)
     .sort((a, b) => (b.weeklyPoints || 0) - (a.weeklyPoints || 0))
     .slice(0, 3);
 
@@ -1029,7 +1091,7 @@ function toPublicAccount(a, rank = 0) {
 
 function getSortedLeaderboard() {
   const sorted = accountsStore
-    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()))
+    .filter((a) => !a.banned && !a.isBot)
     .map((a) => ({ ...a, totalScore: computeUnifiedScore(a) }))
     .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0) || (b.xp || 0) - (a.xp || 0));
   return sorted.slice(0, 100).map((a, idx) => toPublicAccount(a, idx + 1));
@@ -1078,9 +1140,6 @@ app.post('/api/auth/register', (req, res) => {
 
   if (rawName.length < 2 || rawName.length > 24) {
     return res.status(400).json({ ok: false, error: 'Kullanıcı adı 2 ile 24 karakter arasında olmalı.' });
-  }
-  if (DEMO_BOT_USERNAMES.has(rawName.toLowerCase())) {
-    return res.status(400).json({ ok: false, error: 'Bu kullanıcı adı kullanılamaz.' });
   }
   if (password.length < 3) {
     return res.status(400).json({ ok: false, error: 'Şifre en az 3 karakter olmalı.' });
@@ -1273,7 +1332,7 @@ app.get('/api/admin/overview', requireAdmin, (_req, res) => {
 app.get('/api/leaderboard/weekly', (_req, res) => {
   rolloverWeeklyLeagueIfNeeded(false);
   const sorted = accountsStore
-    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()))
+    .filter((a) => !a.banned && !a.isBot)
     .map((a) => ({ ...a, totalScore: computeUnifiedScore(a) }))
     .sort((a, b) => (b.weeklyPoints || 0) - (a.weeklyPoints || 0) || (b.totalScore || 0) - (a.totalScore || 0));
   const leaderboard = sorted.slice(0, 100).map((a, idx) => toPublicAccount(a, idx + 1));
@@ -1471,10 +1530,29 @@ app.get('/api/club/chat', (_req, res) => {
   return res.json({ ok: true, messages: clubChatStore });
 });
 
+const SUPERADMIN_CHAT_ONLY_ERROR =
+  'Toplu duyuru ve sohbet panosuna yalnızca Baş Admin mesaj gönderebilir. Üyelerle konuşmak için Özel Mesajlar bölümünü kullanabilirsin.';
+
 app.post('/api/club/chat', (req, res) => {
-  const author = typeof req.body?.author === 'string' && req.body.author.trim() ? req.body.author.trim().slice(0, 28) : 'Kulüp Üyesi';
-  const avatar = typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊';
-  const role = typeof req.body?.role === 'string' ? req.body.role : 'member';
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const decoded = verifySessionToken(bearer);
+  if (!decoded) {
+    return res.status(403).json({ ok: false, error: SUPERADMIN_CHAT_ONLY_ERROR });
+  }
+  const sessionUser = accountsStore.find(
+    (a) => a.username.toLowerCase() === decoded.username.toLowerCase()
+  );
+  if (!sessionUser || sessionUser.banned || sessionUser.role !== 'superadmin') {
+    return res.status(403).json({ ok: false, error: SUPERADMIN_CHAT_ONLY_ERROR });
+  }
+
+  const author = sessionUser.username;
+  const avatar =
+    typeof sessionUser.avatar === 'string' && sessionUser.avatar.trim()
+      ? sessionUser.avatar.trim().slice(0, 8)
+      : '👑';
+  const role = 'superadmin';
   const category = req.body?.category === 'help' ? 'help' : 'project';
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
   const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
@@ -1627,14 +1705,14 @@ app.post('/api/daily-puzzle/submit', (req, res) => {
 
 app.get('/api/club/members', (_req, res) => {
   const members = accountsStore
-    .filter((a) => !a.banned && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase()))
+    .filter((a) => !a.banned && !a.isBot)
     .map((a) => ({
       username: a.username,
       avatar: a.avatar || '🦊',
       role: a.role || 'member',
       totalScore: computeUnifiedScore(a),
     }))
-    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0));
+    .sort((a, b) => (b.totalScore || 0) - (a.totalScore || 0) || a.username.localeCompare(b.username, 'tr'));
   return res.json({ ok: true, members });
 });
 
@@ -2074,7 +2152,7 @@ app.post('/api/admin/import', requireAdmin, (req, res) => {
     return res.status(400).json({ ok: false, error: 'Geçersiz yedek formatı (accounts dizisi gerekli).' });
   }
   const cleaned = incomingAccounts.filter(
-    (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
+    (a) => a && typeof a.username === 'string' && !a.isBot
   );
   // Baş Admin hesaplarını koru
   for (const sa of SUPERADMIN_USERNAMES) {
@@ -3927,45 +4005,33 @@ server.on('error', (err) => {
 async function bootstrapStores() {
   await initDb();
   const dbAcc = await dbGet('accounts', null);
-  if (Array.isArray(dbAcc) && dbAcc.length > 0) {
-    accountsStore = dbAcc.filter(
-      (a) => a && typeof a.username === 'string' && !DEMO_BOT_USERNAMES.has(a.username.toLowerCase())
-    );
-    const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
-    const hasAdmin = accountsStore.some((a) => a.username.toLowerCase() === 'admin');
-    if (!hasAdmin && envAdminPass.length >= 4) {
-      accountsStore.unshift({
-        username: 'admin',
-        avatar: '👑',
-        role: 'superadmin',
-        banned: false,
-        banReason: '',
-        passwordHash: hashPassword(envAdminPass),
-        skillLevel: 'ileri',
-        placementRank: 'efsane',
-        xp: 0,
-        lessonsCount: 0,
-        challengesCount: 0,
-        gamePoints: 0,
-        badgesCount: 0,
-        bonusPoints: 0,
-        weeklyPoints: 0,
-        weeklyStarsCount: 0,
-        totalScore: 0,
-        updatedAt: new Date().toISOString(),
-      });
-    }
-    accountsStore.forEach((a) => {
-      const isSup = SUPERADMIN_USERNAMES.has(a.username.toLowerCase());
-      a.role = isSup ? 'superadmin' : (a.role || 'member');
-      a.banned = isSup ? false : Boolean(a.banned);
-      a.weeklyPoints = Math.max(0, Number(a.weeklyPoints) || 0);
-      a.weeklyStarsCount = Math.max(0, Number(a.weeklyStarsCount) || 0);
-      a.totalScore = computeUnifiedScore(a);
+  accountsStore = mergeAccountLists(accountsStore, Array.isArray(dbAcc) ? dbAcc : []);
+
+  const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
+  const hasAdmin = accountsStore.some((a) => a.username.toLowerCase() === 'admin');
+  if (!hasAdmin && envAdminPass.length >= 4) {
+    const adminRec = normalizeAccountRecord({
+      username: 'admin',
+      avatar: '👑',
+      role: 'superadmin',
+      banned: false,
+      banReason: '',
+      passwordHash: hashPassword(envAdminPass),
+      skillLevel: 'ileri',
+      placementRank: 'efsane',
+      xp: 0,
+      lessonsCount: 0,
+      challengesCount: 0,
+      gamePoints: 0,
+      badgesCount: 0,
+      bonusPoints: 0,
+      weeklyPoints: 0,
+      weeklyStarsCount: 0,
+      updatedAt: new Date().toISOString(),
     });
-  } else {
-    void dbSet('accounts', accountsStore);
+    if (adminRec) accountsStore.unshift(adminRec);
   }
+  saveAccountsStore();
 
   const dbCfg = await dbGet('club_config', null);
   if (dbCfg && typeof dbCfg === 'object') {
@@ -3999,18 +4065,6 @@ async function bootstrapStores() {
       weekKey: dbLeague.weekKey || getIsoWeekKey(),
       hallOfFame: Array.isArray(dbLeague.hallOfFame) ? dbLeague.hallOfFame : [],
     };
-  }
-
-  // Tek seferlik: Baş Admin harici eski hesapları temizle
-  if (!clubConfig.nonAdminPurgedV1) {
-    const beforeCount = accountsStore.length;
-    accountsStore = accountsStore.filter((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
-    clubConfig.nonAdminPurgedV1 = true;
-    saveAccountsStore();
-    saveClubConfig();
-    if (beforeCount > accountsStore.length) {
-      console.log(`[ADMIN] Tek seferlik temizlik: ${beforeCount - accountsStore.length} eski kullanıcı silindi.`);
-    }
   }
 }
 

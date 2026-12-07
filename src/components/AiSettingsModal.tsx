@@ -25,18 +25,26 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
   const [savedNote, setSavedNote] = useState(false);
 
   useEffect(() => {
-    if (open) {
-      const loaded = loadUserAiSettings();
-      const validPreset = PROVIDER_PRESETS[loaded.provider] ?? Object.values(PROVIDER_PRESETS)[0];
-      setForm({
-        provider: validPreset.id,
-        apiKey: loaded.apiKey,
-        model: loaded.model || validPreset.models[0]?.id || '',
-      });
-      setTestResult(null);
-      setSavedNote(false);
-    }
-  }, [open]);
+    if (!open) return;
+    const loaded = loadUserAiSettings();
+    const validPreset = PROVIDER_PRESETS[loaded.provider] ?? Object.values(PROVIDER_PRESETS)[0];
+    setForm({
+      provider: validPreset.id,
+      apiKey: loaded.apiKey,
+      model: loaded.model || validPreset.models[0]?.id || '',
+    });
+    setTestResult(null);
+    setSavedNote(false);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown, true);
+    return () => window.removeEventListener('keydown', handleKeyDown, true);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -94,15 +102,20 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold text-white">
+              <h2 className="text-base sm:text-lg font-semibold text-white">
                 Kişisel AI Sağlayıcı &amp; Model Ayarları
               </h2>
               <p className="text-xs text-slate-400">
@@ -121,7 +134,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         </div>
 
         {/* Güvenlik ve Gizlilik Notu */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-xs text-slate-300">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <span>
             API anahtarın <strong>yalnızca senin hesabına özeldir</strong> ve sadece senin
@@ -143,10 +156,10 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   key={p.id}
                   type="button"
                   onClick={() => handleSelectProvider(p.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer truncate ${
+                  className={`px-3 py-2 rounded-xl text-xs font-medium border transition cursor-pointer truncate ${
                     active
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
-                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
+                      ? 'bg-indigo-600 text-white border-indigo-500 font-semibold'
+                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {p.label}
@@ -168,7 +181,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                 href={preset.docsUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-[11px] text-sky-300 underline hover:text-sky-200"
+                className="text-[11px] text-indigo-300 underline hover:text-indigo-200"
               >
                 Anahtar Al →
               </a>
@@ -185,7 +198,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               placeholder={preset.keyPlaceholder}
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+              className="w-full rounded-xl border border-slate-700 bg-[#0B0F17] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="button"
@@ -216,8 +229,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   }}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                     active
-                      ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400'
-                      : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
+                      ? 'bg-indigo-600/20 text-indigo-200 border-indigo-500'
+                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {m.label}
@@ -229,8 +242,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
             type="text"
             value={form.model}
             onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
-            placeholder="İstersen özel model ID yaz (örn. gemini-2.5-flash veya claude-sonnet-4-20250514)"
-            className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+            placeholder="İstersen özel model ID yaz (örn. google/gemma-3-27b-it:free veya gemini-2.5-flash)"
+            className="w-full rounded-xl border border-slate-700 bg-[#0B0F17] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
           />
         </div>
 
@@ -239,8 +252,8 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
           <div
             className={`flex items-start gap-2 rounded-xl border px-3.5 py-2.5 text-xs ${
               testResult.ok
-                ? 'border-emerald-500/40 bg-emerald-950/40 text-emerald-200'
-                : 'border-rose-500/40 bg-rose-950/40 text-rose-200'
+                ? 'border-emerald-500/40 bg-emerald-950/30 text-emerald-200'
+                : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
             }`}
           >
             {testResult.ok ? (
@@ -259,7 +272,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               type="button"
               disabled={testing || !form.apiKey.trim()}
               onClick={() => void handleTest()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-slate-700 transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200 border border-slate-700 transition cursor-pointer"
             >
               <Wifi className="w-3.5 h-3.5" />
               <span>{testing ? 'Test Ediliyor...' : 'Bağlantıyı Test Et'}</span>
@@ -269,7 +282,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               <button
                 type="button"
                 onClick={handleClearKey}
-                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-semibold text-rose-300 hover:bg-rose-950/40 border border-slate-800 transition cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium text-rose-300 hover:bg-slate-800 border border-slate-800 transition cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Sil</span>
@@ -280,7 +293,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
           <button
             type="button"
             onClick={handleSave}
-            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs sm:text-sm font-medium bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
           >
             {savedNote ? (
               <>

@@ -42,24 +42,26 @@ function loadDotEnv() {
 loadDotEnv();
 
 const OPENROUTER_FALLBACK_MODELS = [
-  'openrouter/free',
-  'google/gemini-2.5-flash',
+  'google/gemma-3-27b-it:free',
+  'qwen/qwen3-32b:free',
   'meta-llama/llama-3.3-70b-instruct:free',
-  'qwen/qwen-2.5-coder-32b-instruct:free',
+  'deepseek/deepseek-chat-v3-0324:free',
   'mistralai/mistral-small-3.1-24b-instruct:free',
+  'openrouter/free',
 ];
 
 const GEMINI_FALLBACK_MODELS = [
   'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
   'gemini-2.0-flash',
+  'gemini-1.5-flash',
 ];
 
 const OPENAI_COMPATIBLE_PROVIDERS = {
   openrouter: {
     label: 'OpenRouter',
     endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-    defaultModel: 'openrouter/free',
+    defaultModel: 'google/gemma-3-27b-it:free',
     isOpenRouter: true,
   },
   groq: {
@@ -200,13 +202,18 @@ function buildSystemPrompt(context = {}) {
       ? 'Görev: Öğrencinin kulüp ödevi / haftalık görev için teslim ettiği kodu incele ve adil biçimde notlandır. SADECE geçerli bir JSON nesnesi döndür (ekstra açıklama yazma): {"score": 0 ile 100 arası tam sayı, "passed": score >= 60 ise true değilse false, "feedback": "2-4 cümlelik yapıcı Türkçe değerlendirme, güçlü yönler ve varsa geliştirme önerisi"}.'
       : 'Görev: Öğrenciyle kısa, samimi ve konu odaklı sohbet et; kodlama, algoritma, WinForms ve Arduino sorularını net cevapla.';
 
-  const codeLimit = mode === 'github' ? 18000 : mode === 'grade' ? 6000 : 1800;
+  const codeLimit = mode === 'github' ? 12000 : mode === 'grade' ? 6000 : 1800;
+  const rawCode = context.code ? String(context.code) : '';
+  const cappedCode =
+    rawCode.length > codeLimit
+      ? `${rawCode.slice(0, codeLimit)}\n... [Bağlam sınırı nedeniyle kalan kod kısaltıldı]`
+      : rawCode;
   const contextParts = [
     `Aktif dil: ${language}`,
     context.route ? `Aktif ekran: ${String(context.route).slice(0, 40)}` : null,
     context.topic ? `Aktif konu: ${String(context.topic).slice(0, 120)}` : null,
     context.error ? `Son alınan hata: ${String(context.error).slice(0, 400)}` : null,
-    context.code ? `İncelenen kod / bağlam:\n\`\`\`\n${String(context.code).slice(0, codeLimit)}\n\`\`\`` : null,
+    cappedCode ? `İncelenen kod / bağlam:\n\`\`\`\n${cappedCode}\n\`\`\`` : null,
   ].filter(Boolean);
 
   return [
@@ -309,7 +316,33 @@ function extractGeminiCandidateText(data) {
     .trim();
 }
 
-async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTokens) {
+function buildGeminiContents(userMessages) {
+  const merged = [];
+  for (const m of userMessages) {
+    if (!m || typeof m.content !== 'string' || !m.content.trim()) continue;
+    const role = m.role === 'assistant' ? 'model' : 'user';
+    const text = m.content.trim();
+    const last = merged[merged.length - 1];
+    if (last && last.role === role) {
+      last.parts[0].text = `${last.parts[0].text}\n\n${text}`;
+    } else {
+      merged.push({ role, parts: [{ text }] });
+    }
+  }
+  while (merged.length > 0 && merged[0].role !== 'user') {
+    if (merged.length === 1) {
+      merged[0].role = 'user';
+      break;
+    }
+    merged.shift();
+  }
+  if (merged.length === 0) {
+    merged.push({ role: 'user', parts: [{ text: 'Merhaba Kod Hoca' }] });
+  }
+  return merged;
+}
+
+async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTokens, options = {}) {
   const requested = typeof model === 'string' && model.trim() ? model.trim() : 'gemini-2.5-flash';
   const candidates = [];
   for (const m of [requested, ...GEMINI_FALLBACK_MODELS]) {
@@ -318,16 +351,16 @@ async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTo
     }
   }
 
-  const contents = userMessages.map((m) => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
+  const contents = buildGeminiContents(userMessages);
+  const minReplyLength = Number(options.minReplyLength) || 1;
+  const geminiMaxOutputTokens = Math.max(Number(maxTokens) || 2048, options.mode === 'github' ? 8192 : 2048);
 
   let lastResult = { ok: false, status: 500, error: 'Gemini yanıt veremedi.' };
+  let shortFallback = null;
 
   for (const candidateModel of candidates) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
+    const timeout = setTimeout(() => controller.abort(), 50000);
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       candidateModel
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -341,7 +374,7 @@ async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTo
           systemInstruction: { parts: [{ text: systemPrompt }] },
           contents,
           generationConfig: {
-            maxOutputTokens: maxTokens,
+            maxOutputTokens: geminiMaxOutputTokens,
             temperature: 0.6,
           },
         }),
@@ -349,29 +382,50 @@ async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTo
 
       const data = await resp.json().catch(() => ({}));
       if (!resp.ok) {
+        const errMsg = data?.error?.message || `HTTP ${resp.status}`;
         lastResult = {
           ok: false,
           status: resp.status,
-          error: data?.error?.message || `HTTP ${resp.status}`,
+          error: errMsg,
         };
-        if ([400, 404, 429].includes(resp.status)) {
+        const isInvalidKey =
+          resp.status === 401 ||
+          resp.status === 403 ||
+          /api[_ ]key[_ ]invalid|api key not valid/i.test(errMsg);
+        if (isInvalidKey) {
+          return lastResult;
+        }
+        if ([400, 404, 429, 500, 502, 503].includes(resp.status)) {
           continue;
         }
         return lastResult;
       }
 
       const text = extractGeminiCandidateText(data);
+      const finishReasonRaw = data?.candidates?.[0]?.finishReason;
       if (!text) {
-        lastResult = { ok: false, status: 502, error: 'Gemini boş yanıt döndürdü.' };
+        const blockReason = data?.promptFeedback?.blockReason || finishReasonRaw;
+        lastResult = {
+          ok: false,
+          status: 502,
+          error: blockReason
+            ? `Gemini yanıtı güvenlik veya içerik filtresi nedeniyle durduruldu (${blockReason}).`
+            : 'Gemini boş yanıt döndürdü.',
+        };
         continue;
       }
 
-      return {
+      const candidateResult = {
         ok: true,
         reply: text,
         usedModel: candidateModel,
-        finishReason: data?.candidates?.[0]?.finishReason === 'MAX_TOKENS' ? 'length' : null,
+        finishReason: finishReasonRaw === 'MAX_TOKENS' ? 'length' : null,
       };
+      if (text.length < minReplyLength) {
+        if (!shortFallback) shortFallback = candidateResult;
+        continue;
+      }
+      return candidateResult;
     } catch {
       lastResult = { ok: false, status: 504, error: 'Gemini bağlantı zaman aşımı veya ağ hatası.' };
     } finally {
@@ -379,7 +433,7 @@ async function callGeminiDirect(apiKey, model, systemPrompt, userMessages, maxTo
     }
   }
 
-  return lastResult;
+  return shortFallback || lastResult;
 }
 
 async function callAnthropicDirect(apiKey, model, systemPrompt, userMessages, maxTokens) {
@@ -421,7 +475,12 @@ async function callAnthropicDirect(apiKey, model, systemPrompt, userMessages, ma
     if (!text) {
       return { ok: false, status: 502, error: 'Claude boş yanıt döndürdü.' };
     }
-    return { ok: true, reply: text, usedModel: data?.model || model || 'claude' };
+    return {
+      ok: true,
+      reply: text,
+      usedModel: data?.model || model || 'claude',
+      finishReason: data?.stop_reason === 'max_tokens' ? 'length' : null,
+    };
   } catch {
     return { ok: false, status: 504, error: 'Claude bağlantı zaman aşımı veya ağ hatası.' };
   } finally {
@@ -429,18 +488,54 @@ async function callAnthropicDirect(apiKey, model, systemPrompt, userMessages, ma
   }
 }
 
-function formatSanitizedProviderError(status, providerLabel = 'AI') {
-  if (status === 401 || status === 403) {
-    return `${providerLabel} API anahtarı geçersiz veya yetkisiz. AI Ayarları'ndan kontrol edebilirsin.`;
+function sanitizeRawErrorText(rawError = '') {
+  return String(rawError || '')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1***')
+    .replace(/\b(sk-[a-zA-Z0-9_-]{8,}|AIza[a-zA-Z0-9_-]{8,}|gsk_[a-zA-Z0-9_-]{8,}|xai-[a-zA-Z0-9_-]{8,})\b/g, '***')
+    .trim()
+    .slice(0, 180);
+}
+
+function formatSanitizedProviderError(status, providerLabel = 'AI', rawError = '') {
+  const cleanRaw = sanitizeRawErrorText(rawError);
+  const lower = cleanRaw.toLowerCase();
+
+  if (
+    status === 401 ||
+    status === 403 ||
+    lower.includes('api_key_invalid') ||
+    lower.includes('api key not valid') ||
+    lower.includes('invalid_api_key') ||
+    lower.includes('incorrect api key')
+  ) {
+    return `${providerLabel} API anahtarı geçersiz veya yetkisiz. AI Ayarları'ndan anahtarını kontrol edebilirsin.`;
   }
-  if (status === 402) {
+  if (status === 402 || lower.includes('insufficient') || lower.includes('credit')) {
     return `${providerLabel} hesabında kredi bitti veya seçili model ücretli.`;
   }
-  if (status === 404) {
-    return `Seçilen model (${providerLabel}) bulunamadı — model adını kontrol et.`;
+  if (
+    status === 429 ||
+    lower.includes('quota') ||
+    lower.includes('resource_exhausted') ||
+    lower.includes('rate limit')
+  ) {
+    return `${providerLabel} kotası doldu veya hız limiti aşıldı. Biraz sonra tekrar dene ya da AI Ayarları'ndan başka bir model seç.`;
   }
-  if (status === 429) {
-    return `${providerLabel} hız limiti aşıldı, biraz sonra tekrar deneyin.`;
+  if (status === 404 || lower.includes('not found') || lower.includes('is not supported')) {
+    return `Seçilen model (${providerLabel}) bulunamadı veya artık desteklenmiyor — AI Ayarları'ndan başka bir model seç.`;
+  }
+  if (
+    lower.includes('context length') ||
+    lower.includes('maximum context') ||
+    lower.includes('too large') ||
+    lower.includes('token limit')
+  ) {
+    return `Gönderilen kod ${providerLabel} modelinin bağlam sınırını aştı. Daha küçük bir dosya seç veya başka bir model dene.`;
+  }
+  if (status === 400) {
+    return cleanRaw
+      ? `${providerLabel} isteği kabul etmedi (HTTP 400): ${cleanRaw}`
+      : `${providerLabel} isteği kabul etmedi (HTTP 400). Seçili modeli veya gönderilen içeriği kontrol et.`;
   }
   if (status === 502 || status === 503) {
     return `${providerLabel} seçili modeli şu an yanıt veremiyor (HTTP ${status}). AI Ayarları'ndan başka bir model seçip tekrar deneyebilirsin.`;
@@ -448,7 +543,41 @@ function formatSanitizedProviderError(status, providerLabel = 'AI') {
   if (status === 504) {
     return `${providerLabel} sunucusuna zamanında ulaşılamadı (internet/zaman aşımı).`;
   }
-  return `${providerLabel} yanıt veremedi (HTTP ${status || 'ağ'}).`;
+  return cleanRaw
+    ? `${providerLabel} yanıt veremedi (HTTP ${status || 'ağ'}): ${cleanRaw}`
+    : `${providerLabel} yanıt veremedi (HTTP ${status || 'ağ'}).`;
+}
+
+async function callSingleProviderTurn(userProvider, userKey, modelName, systemPrompt, messagesOnly, maxTokens, options = {}) {
+  if (userProvider === 'claude') {
+    return callAnthropicDirect(
+      userKey,
+      modelName || 'claude-sonnet-4-20250514',
+      systemPrompt,
+      messagesOnly,
+      maxTokens
+    );
+  }
+  if (userProvider === 'gemini') {
+    return callGeminiDirect(
+      userKey,
+      modelName || 'gemini-2.5-flash',
+      systemPrompt,
+      messagesOnly,
+      maxTokens,
+      options
+    );
+  }
+  const cfg = OPENAI_COMPATIBLE_PROVIDERS[userProvider] || OPENAI_COMPATIBLE_PROVIDERS.openai;
+  const apiMessages = [{ role: 'system', content: systemPrompt }, ...messagesOnly];
+  return callOpenAICompatible(
+    cfg.endpoint,
+    userKey,
+    modelName || cfg.defaultModel,
+    apiMessages,
+    maxTokens,
+    cfg.isOpenRouter
+  );
 }
 
 export async function handleAiChat(body, clientIp, userConfig = {}) {
@@ -483,8 +612,9 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
 
   const context = body?.context && typeof body.context === 'object' ? body.context : {};
   const mode = context.mode || 'chat';
-  const maxContentLen = mode === 'github' ? 14000 : 2500;
+  const maxContentLen = mode === 'github' ? 8000 : 2500;
   const maxTokens = mode === 'github' ? 4096 : mode === 'advisor' || mode === 'generate' ? 1400 : 850;
+  const minGithubReplyLen = mode === 'github' ? 120 : 1;
 
   const userMessages = sanitizeMessages(body?.messages, maxContentLen);
   if (userMessages.length === 0) {
@@ -520,15 +650,17 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
       userModel || 'gemini-2.5-flash',
       systemPrompt,
       userMessages,
-      maxTokens
+      maxTokens,
+      { mode, minReplyLength: minGithubReplyLen }
     );
   } else if (userProvider === 'openrouter') {
     const cfg = OPENAI_COMPATIBLE_PROVIDERS.openrouter;
     providerLabel = cfg.label;
     const chosen = userModel || cfg.defaultModel;
     const candidates = [chosen, ...OPENROUTER_FALLBACK_MODELS.filter((m) => m !== chosen)];
+    let shortFallback = null;
     for (const modelName of candidates) {
-      result = await callOpenAICompatible(
+      const attempt = await callOpenAICompatible(
         cfg.endpoint,
         userKey,
         modelName,
@@ -536,8 +668,19 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
         maxTokens,
         true
       );
-      if (result.ok) break;
-      if (result.status === 401 || result.status === 402 || result.status === 403) break;
+      if (attempt.ok) {
+        if (attempt.reply.trim().length < minGithubReplyLen) {
+          if (!shortFallback) shortFallback = attempt;
+          continue;
+        }
+        result = attempt;
+        break;
+      }
+      result = attempt;
+      if (attempt.status === 401 || attempt.status === 402 || attempt.status === 403) break;
+    }
+    if (!result.ok && shortFallback) {
+      result = shortFallback;
     }
   } else {
     const cfg = OPENAI_COMPATIBLE_PROVIDERS[userProvider] || OPENAI_COMPATIBLE_PROVIDERS.openai;
@@ -553,28 +696,29 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
   }
 
   if (mode === 'github' && result.ok && result.finishReason === 'length' && result.reply) {
-    const contMessages = [
-      ...apiMessages,
-      { role: 'assistant', content: result.reply },
-      {
-        role: 'user',
-        content: 'Kaldığın yerden yarım kalan cümleyi ve eksik başlıkları tekrar etmeden eksiksiz tamamla.',
-      },
-    ];
-    let contRes = null;
-    if (OPENAI_COMPATIBLE_PROVIDERS[userProvider]) {
-      const cfg = OPENAI_COMPATIBLE_PROVIDERS[userProvider];
-      contRes = await callOpenAICompatible(
-        cfg.endpoint,
+    for (let round = 0; round < 2; round += 1) {
+      if (result.finishReason !== 'length') break;
+      const contMessages = [
+        ...userMessages,
+        { role: 'assistant', content: result.reply.slice(-6000) },
+        {
+          role: 'user',
+          content:
+            'Kaldığın yerden yarım kalan cümleyi ve eksik başlıkları tekrar etmeden eksiksiz tamamla.',
+        },
+      ];
+      const contRes = await callSingleProviderTurn(
+        userProvider,
         userKey,
-        result.usedModel || cfg.defaultModel,
+        result.usedModel || userModel,
+        systemPrompt,
         contMessages,
-        2400,
-        cfg.isOpenRouter
+        userProvider === 'gemini' ? 4096 : 2400,
+        { mode }
       );
-    }
-    if (contRes && contRes.ok && contRes.reply) {
+      if (!contRes || !contRes.ok || !contRes.reply) break;
       result.reply = `${result.reply}\n${contRes.reply}`;
+      result.finishReason = contRes.finishReason || null;
     }
   }
 
@@ -583,11 +727,12 @@ export async function handleAiChat(body, clientIp, userConfig = {}) {
       ok: false,
       fallback: true,
       error: `${providerLabel} yanıt veremedi.`,
-      detail: formatSanitizedProviderError(result.status, providerLabel),
+      detail: formatSanitizedProviderError(result.status, providerLabel, result.error),
       remainingDaily: Math.max(0, getDailyLimit() - dailyTracker.count),
     };
   }
 
+  dailyTracker.count += 1;
   return {
     ok: true,
     reply: result.reply,

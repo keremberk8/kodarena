@@ -81,14 +81,17 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
     label: 'OpenRouter',
     keyPlaceholder: 'sk-or-v1-...',
     docsUrl: 'https://openrouter.ai/keys',
-    hint: 'Tek kişisel anahtarla ücretsiz ve ücretli tüm modelleri (Llama, Gemini, Claude, GPT, DeepSeek) çalıştırabilirsin.',
+    hint: 'Tek kişisel anahtarla Türkçe odaklı güçlü ücretsiz ve ücretli modelleri (Gemma 3, Qwen 3, Llama 3.3, DeepSeek V3, Gemini, Claude) çalıştırabilirsin.',
     models: [
-      { id: 'openrouter/free', label: 'OpenRouter Free (Ücretsiz Otomatik)' },
+      { id: 'google/gemma-3-27b-it:free', label: 'Gemma 3 27B — Ücretsiz, Güçlü Türkçe' },
+      { id: 'qwen/qwen3-32b:free', label: 'Qwen 3 32B — Ücretsiz, Kod & Türkçe' },
+      { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B — Ücretsiz, Çok İyi Türkçe' },
+      { id: 'deepseek/deepseek-chat-v3-0324:free', label: 'DeepSeek V3 — Ücretsiz, İleri Kod' },
+      { id: 'mistralai/mistral-small-3.1-24b-instruct:free', label: 'Mistral Small 3.1 24B — Ücretsiz' },
+      { id: 'openrouter/free', label: 'Otomatik Ücretsiz Yedekli' },
       { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
-      { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B (Ücretsiz)' },
-      { id: 'deepseek/deepseek-chat', label: 'DeepSeek Chat' },
-      { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4' },
-      { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini' },
+      { id: 'anthropic/claude-3.7-sonnet', label: 'Claude 3.7 Sonnet' },
+      { id: 'openai/gpt-4.1-mini', label: 'GPT-4.1 Mini' },
     ],
   },
   gemini: {
@@ -98,9 +101,9 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
     docsUrl: 'https://aistudio.google.com/apikey',
     hint: 'Google AI Studio üzerinden aldığın kendi ücretsiz veya ücretli Gemini anahtarını bağla.',
     models: [
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Önerilen)' },
-      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Hızlı)' },
-      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash — Önerilen Ücretsiz/Hızlı' },
+      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite — Yüksek Kota' },
+      { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro — Derin Analiz' },
       { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
     ],
   },
@@ -111,9 +114,9 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
     docsUrl: 'https://console.groq.com/keys',
     hint: 'Groq Console üzerinden ücretsiz ve ultra hızlı Llama / Qwen modelleri için kendi anahtarını kullan.',
     models: [
-      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
-      { id: 'qwen/qwen3-32b', label: 'Qwen 3 32B' },
-      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Çok Hızlı)' },
+      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B — Ücretsiz & Çok Hızlı Türkçe' },
+      { id: 'qwen/qwen3-32b', label: 'Qwen 3 32B — Ücretsiz Kod' },
+      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant' },
     ],
   },
   deepseek: {
@@ -181,7 +184,7 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
 export const DEFAULT_AI_SETTINGS: UserAiSettings = {
   provider: 'openrouter',
   apiKey: '',
-  model: 'openrouter/free',
+  model: 'google/gemma-3-27b-it:free',
 };
 
 export function loadUserAiSettings(): UserAiSettings {
@@ -191,7 +194,7 @@ export function loadUserAiSettings(): UserAiSettings {
     if (!raw) return { ...DEFAULT_AI_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<UserAiSettings>;
     const provider: AiProvider = isValidProvider(parsed.provider) ? parsed.provider : 'openrouter';
-    const fallbackModel = PROVIDER_PRESETS[provider].models[0]?.id ?? 'openrouter/free';
+    const fallbackModel = PROVIDER_PRESETS[provider].models[0]?.id ?? 'google/gemma-3-27b-it:free';
     return {
       provider,
       apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey.trim() : '',

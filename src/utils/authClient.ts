@@ -817,7 +817,7 @@ export async function postClubChat(payload: {
   try {
     const resp = await fetch('/api/club/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: adminHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();

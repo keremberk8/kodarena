@@ -4,15 +4,10 @@ import { CodeLanguage, LANGUAGES, PlayerProfile, UserRole } from '../../types';
 import { ALL_CODE_LANGUAGES } from '../../utils/langHelpers';
 import {
   ClubChatMessage,
-  ClubMemberSummary,
-  DirectMessage,
   adminDeleteClubChat,
   fetchClubChat,
-  fetchClubMembers,
-  fetchDirectMessages,
   likeClubChat,
   postClubChat,
-  sendDirectMessage,
 } from '../../utils/authClient';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
@@ -24,25 +19,25 @@ import {
   Copy,
   Heart,
   HelpCircle,
+  Lock,
+  Megaphone,
   MessageSquare,
   Mic,
-  Search,
   Send,
   ShieldCheck,
   Sparkles,
   Square,
   Trash2,
-  UserCheck,
-  Users,
   X,
 } from 'lucide-react';
 
-interface CommunityViewProps {
+export interface CommunityViewProps {
   profile: PlayerProfile;
   authUsername: string | null;
   authRole?: UserRole;
   initialDmTarget?: string | null;
   onBack: () => void;
+  onOpenDm?: (username?: string) => void;
 }
 
 const MAX_VOICE_SECONDS = 15;
@@ -243,92 +238,18 @@ function useVoiceRecorder(): VoiceRecorderState {
   };
 }
 
-const VoiceComposerControls: React.FC<{
-  voice: VoiceRecorderState;
-  accent?: 'emerald' | 'sky';
-}> = ({ voice, accent = 'emerald' }) => {
-  const activeColor =
-    accent === 'sky'
-      ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
-      : 'bg-emerald-500/20 border-emerald-500/45 text-emerald-200';
-
-  return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap items-center gap-2">
-        {!voice.isRecording ? (
-          <button
-            type="button"
-            onClick={() => void voice.startRecording()}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
-              voice.audioData
-                ? activeColor
-                : 'bg-[#0B1220] border-slate-800 text-slate-300 hover:border-slate-600'
-            }`}
-          >
-            <Mic className="w-3.5 h-3.5 text-rose-400" />
-            <span>{voice.audioData ? 'Yeniden Kaydet' : 'Sesli Not (Max 15sn)'}</span>
-          </button>
-        ) : (
-          <button
-            type="button"
-            onClick={voice.stopRecording}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-bold border border-rose-500/60 bg-rose-500/20 text-rose-200 cursor-pointer animate-pulse"
-          >
-            <Square className="w-3 h-3 fill-rose-400 text-rose-400" />
-            <span>Kaydediliyor {formatDuration(voice.recordingSec)} / 0:15 • Durdur</span>
-          </button>
-        )}
-      </div>
-
-      {voice.voiceError && (
-        <div className="rounded-xl border border-rose-500/35 bg-rose-950/30 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2">
-          <span>{voice.voiceError}</span>
-          <button
-            type="button"
-            onClick={voice.clearAudio}
-            className="text-rose-300 hover:text-white cursor-pointer shrink-0"
-            aria-label="Uyarıyı kapat"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
-        </div>
-      )}
-
-      {voice.audioData && !voice.isRecording && (
-        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-700/80 bg-[#0B1220] px-3 py-2">
-          <span className="text-[11px] font-semibold text-emerald-300 shrink-0">
-            🎤 {formatDuration(voice.audioDurationSec)}
-          </span>
-          <audio controls src={voice.audioData} className="h-8 flex-1 min-w-[180px]" />
-          <button
-            type="button"
-            onClick={() => {
-              sound.click();
-              voice.clearAudio();
-            }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-[11px] font-semibold text-rose-200 cursor-pointer shrink-0"
-          >
-            <Trash2 className="w-3 h-3" />
-            <span>Sil</span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-};
-
 export const CommunityView: React.FC<CommunityViewProps> = ({
   profile,
   authUsername,
   authRole = 'member',
   initialDmTarget = null,
   onBack,
+  onOpenDm,
 }) => {
-  const [activeTab, setActiveTab] = useState<'public' | 'dm'>(initialDmTarget ? 'dm' : 'public');
   const [messages, setMessages] = useState<ClubChatMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'help' | 'project'>('all');
-  const [category, setCategory] = useState<'help' | 'project'>('help');
+  const [category, setCategory] = useState<'help' | 'project'>('project');
   const [text, setText] = useState('');
   const [showCodeBox, setShowCodeBox] = useState(false);
   const [language, setLanguage] = useState<CodeLanguage>(profile.preferredLanguage || 'python');
@@ -337,42 +258,17 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // DM states
-  const [members, setMembers] = useState<ClubMemberSummary[]>([]);
-  const [memberSearch, setMemberSearch] = useState('');
-  const [selectedPeer, setSelectedPeer] = useState<string | null>(initialDmTarget);
-  const [dmMessages, setDmMessages] = useState<DirectMessage[]>([]);
-  const [dmLoading, setDmLoading] = useState(false);
-  const [dmText, setDmText] = useState('');
-  const [dmCode, setDmCode] = useState('');
-  const [dmShowCode, setDmShowCode] = useState(false);
-  const [dmLanguage, setDmLanguage] = useState<CodeLanguage>(profile.preferredLanguage || 'python');
-  const [dmSending, setDmSending] = useState(false);
-  const [dmError, setDmError] = useState<string | null>(null);
-
   const publicVoice = useVoiceRecorder();
-  const dmVoice = useVoiceRecorder();
-
   const publicBottomRef = useRef<HTMLDivElement | null>(null);
-  const dmBottomRef = useRef<HTMLDivElement | null>(null);
 
+  const isSuperAdmin = authRole === 'superadmin';
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const authorName = authUsername || profile.name;
-
-  useEffect(() => {
-    if (initialDmTarget) {
-      setActiveTab('dm');
-      setSelectedPeer(initialDmTarget);
-    }
-  }, [initialDmTarget]);
 
   useEffect(() => {
     void fetchClubChat().then((list) => {
       setMessages(sortChronological(list));
       setLoading(false);
-    });
-    void fetchClubMembers().then((list) => {
-      setMembers(list);
     });
 
     const socket = io({ transports: ['websocket', 'polling'] });
@@ -382,113 +278,26 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
         prev.some((x) => x.id === msg.id) ? prev : sortChronological([...prev, msg])
       );
     });
-    socket.on('club:dm:new', (msg: DirectMessage) => {
-      if (!msg?.id) return;
-      const myLower = authorName.toLowerCase();
-      if (msg.from.toLowerCase() !== myLower && msg.to.toLowerCase() !== myLower) return;
-      setDmMessages((prev) =>
-        prev.some((x) => x.id === msg.id) ? prev : sortChronological([...prev, msg])
-      );
-    });
     return () => {
       socket.disconnect();
     };
-  }, [authorName]);
-
-  useEffect(() => {
-    if (activeTab !== 'dm' || !authorName) return;
-    setDmLoading(true);
-    void fetchDirectMessages(authorName).then((list) => {
-      setDmMessages(sortChronological(list));
-      setDmLoading(false);
-    });
-  }, [activeTab, authorName]);
+  }, []);
 
   const visibleMessages = useMemo(() => {
     const filtered = filter === 'all' ? messages : messages.filter((m) => m.category === filter);
     return sortChronological(filtered);
   }, [messages, filter]);
 
-  const peerList = useMemo(
-    () =>
-      members.filter(
-        (m) =>
-          m.username.toLowerCase() !== authorName.toLowerCase() &&
-          (!memberSearch.trim() ||
-            m.username.toLowerCase().includes(memberSearch.trim().toLowerCase()))
-      ),
-    [members, authorName, memberSearch]
-  );
-
-  const activeThread = useMemo(() => {
-    if (!selectedPeer) return [];
-    const thread = dmMessages.filter(
-      (m) =>
-        (m.from.toLowerCase() === authorName.toLowerCase() &&
-          m.to.toLowerCase() === selectedPeer.toLowerCase()) ||
-        (m.to.toLowerCase() === authorName.toLowerCase() &&
-          m.from.toLowerCase() === selectedPeer.toLowerCase())
-    );
-    return sortChronological(thread);
-  }, [dmMessages, selectedPeer, authorName]);
-
-  // Smooth auto-scroll in Public Chat
   useEffect(() => {
-    if (activeTab === 'public' && !loading) {
+    if (!loading) {
       publicBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [visibleMessages.length, loading, activeTab]);
-
-  // Smooth auto-scroll in DM Thread
-  useEffect(() => {
-    if (activeTab === 'dm' && selectedPeer && !dmLoading) {
-      dmBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  }, [activeThread.length, dmLoading, activeTab, selectedPeer]);
-
-  const handleSendDm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (
-      !selectedPeer ||
-      dmSending ||
-      dmVoice.isRecording ||
-      (!dmText.trim() && !dmCode.trim() && !dmVoice.audioData)
-    ) {
-      return;
-    }
-    setDmError(null);
-    setDmSending(true);
-    const res = await sendDirectMessage({
-      from: authorName,
-      fromAvatar: profile.avatar,
-      to: selectedPeer,
-      message: dmText.trim(),
-      language: dmLanguage,
-      code: dmShowCode ? dmCode : '',
-      audioData: dmVoice.audioData || undefined,
-      audioDurationSec: dmVoice.audioData ? dmVoice.audioDurationSec : undefined,
-    });
-    setDmSending(false);
-    if (res.ok && res.message) {
-      sound.correct();
-      setDmMessages((prev) =>
-        prev.some((x) => x.id === res.message!.id)
-          ? prev
-          : sortChronological([...prev, res.message!])
-      );
-      setDmText('');
-      setDmCode('');
-      setDmShowCode(false);
-      dmVoice.clearAudio();
-    } else {
-      sound.wrong();
-      setDmError(res.error || 'Özel mesaj gönderilemedi.');
-    }
-  };
+  }, [visibleMessages.length, loading]);
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
+      !isSuperAdmin ||
       sending ||
       publicVoice.isRecording ||
       (!text.trim() && !code.trim() && !publicVoice.audioData)
@@ -545,502 +354,208 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-28 space-y-5">
       <PageHeaderBar
-        title="Topluluk, Sohbet & Kod Panosu"
-        subtitle="Kulüp genelinde kod veya sesli not paylaş, Kod Hoca AI'a incelet ya da arkadaşınla özel mesajlaş"
+        title="Kulüp Duyuru & Kod Panosu"
+        subtitle="Baş Admin tarafından paylaşılan kulüp duyuruları, örnek kodlar ve sesli açıklamalar"
         onBack={onBack}
+        rightSlot={
+          onOpenDm && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                onOpenDm(initialDmTarget || undefined);
+              }}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition cursor-pointer"
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Özel Mesajlar</span>
+            </button>
+          )
+        }
       />
 
-      {/* Top Mode Switcher + Retention Notice */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('public')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-              activeTab === 'public'
-                ? 'bg-emerald-500 text-slate-950 border-emerald-500 shadow-lg shadow-emerald-500/20'
-                : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Toplu Sohbet</span>
-            <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[10px]">
-              {messages.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('dm')}
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold border transition cursor-pointer ${
-              activeTab === 'dm'
-                ? 'bg-sky-500 text-slate-950 border-sky-500 shadow-lg shadow-sky-500/20'
-                : 'bg-[#131C2E] border-slate-800 text-slate-300 hover:border-slate-700'
-            }`}
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span>Özel Mesajlar (DM)</span>
-            {selectedPeer && (
-              <span className="px-1.5 py-0.5 rounded-md bg-black/15 text-[10px] truncate max-w-[100px]">
-                @{selectedPeer}
-              </span>
-            )}
-          </button>
+      {/* Info & Retention Strip */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-800 bg-[#111827] text-xs text-slate-300">
+          <Megaphone className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          <span>Resmi Duyurular &amp; Örnek Kod Akışı ({messages.length})</span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-[#131C2E]/90 text-[11px] text-slate-300">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-[#111827] text-[11px] text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span>🛡️ Veritabanı koruması: Mesajlar 7 gün / 120 mesaj, sesler 48 saat saklanır</span>
+          <span>Mesajlar 7 gün / 120 mesaj, sesler 48 saat saklanır</span>
         </div>
       </div>
 
-      {activeTab === 'dm' ? (
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-          {/* Members Sidebar — hidden on mobile when a peer thread is open */}
-          <div
-            className={`${
-              selectedPeer ? 'hidden md:block' : 'block'
-            } md:col-span-4 rounded-2xl border border-slate-800 bg-[#131C2E] p-4 space-y-3.5`}
-          >
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-400">
-              Kulüp Üyeleri ({peerList.length})
-            </div>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={memberSearch}
-                onChange={(e) => setMemberSearch(e.target.value)}
-                placeholder="Üye ara..."
-                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] pl-8 pr-3 py-2.5 text-xs text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-              />
-            </div>
-
-            <div className="space-y-2 max-h-[60vh] md:max-h-[460px] overflow-y-auto pr-1">
-              {peerList.length === 0 ? (
-                <div className="text-xs text-slate-500 py-8 text-center">
-                  Henüz başka üye bulunamadı.
-                </div>
-              ) : (
-                peerList.map((member) => {
-                  const isActive =
-                    selectedPeer?.toLowerCase() === member.username.toLowerCase();
-                  const countWithPeer = dmMessages.filter(
-                    (m) =>
-                      (m.from.toLowerCase() === member.username.toLowerCase() &&
-                        m.to.toLowerCase() === authorName.toLowerCase()) ||
-                      (m.to.toLowerCase() === member.username.toLowerCase() &&
-                        m.from.toLowerCase() === authorName.toLowerCase())
-                  ).length;
-                  return (
-                    <button
-                      key={member.username}
-                      type="button"
-                      onClick={() => {
-                        sound.click();
-                        setSelectedPeer(member.username);
-                      }}
-                      className={`w-full flex items-center justify-between gap-2 px-3.5 py-3 rounded-xl border text-left transition cursor-pointer ${
-                        isActive
-                          ? 'bg-sky-500/20 border-sky-500/50 text-white'
-                          : 'bg-[#0B1220] border-slate-800/80 text-slate-300 hover:border-slate-700'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span className="text-xl shrink-0">{member.avatar || '🤖'}</span>
-                        <div className="min-w-0">
-                          <div className="text-xs sm:text-sm font-bold truncate">
-                            {member.username}
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            {member.role === 'superadmin'
-                              ? '👑 Baş Admin'
-                              : member.role === 'admin'
-                              ? '🛡️ Admin'
-                              : `${member.totalScore} Puan`}
-                          </div>
-                        </div>
-                      </div>
-                      {countWithPeer > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 text-[10px] font-bold shrink-0">
-                          {countWithPeer}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })
-              )}
-            </div>
+      {/* Main Board Card */}
+      <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 space-y-4">
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: 'all', label: `Tümü (${messages.length})` },
+                { id: 'project', label: 'Duyuru & Proje' },
+                { id: 'help', label: 'İpucu & Soru' },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setFilter(f.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition ${
+                  filter === f.id
+                    ? 'bg-indigo-600 text-white border-indigo-500'
+                    : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
           </div>
-
-          {/* Active DM Thread — full width on mobile when selectedPeer is active */}
-          <div
-            className={`${
-              selectedPeer ? 'flex' : 'hidden md:flex'
-            } md:col-span-8 rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-5 flex-col justify-between min-h-[480px] sm:min-h-[540px] space-y-4`}
-          >
-            {!selectedPeer ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-center py-12 text-slate-400 space-y-2">
-                <UserCheck className="w-8 h-8 text-sky-400/70" />
-                <div className="text-sm font-semibold text-white">
-                  Birebir Konuşmak İstediğin Kişiyi Seç
-                </div>
-                <p className="text-xs text-slate-400 max-w-sm">
-                  Soldaki kulüp üyesi listesinden bir arkadaşını seçerek özel mesaj, sesli not veya
-                  kod gönderebilirsin.
-                </p>
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-800">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        sound.click();
-                        setSelectedPeer(null);
-                      }}
-                      className="md:hidden inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-bold text-slate-100 cursor-pointer shrink-0"
-                    >
-                      ← Üyelere Dön
-                    </button>
-                    <span className="text-xl shrink-0">
-                      {members.find(
-                        (m) => m.username.toLowerCase() === selectedPeer.toLowerCase()
-                      )?.avatar || '💬'}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold text-white truncate">
-                        @{selectedPeer}
-                      </div>
-                      <div className="text-[11px] text-slate-400">
-                        Özel Sohbet • Anlık Senkronizasyon
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-3 max-h-[380px] sm:max-h-[420px] overflow-y-auto pr-1">
-                  {dmLoading ? (
-                    <div className="text-xs text-slate-400 text-center py-10">
-                      Mesajlar yükleniyor...
-                    </div>
-                  ) : activeThread.length === 0 ? (
-                    <div className="text-xs text-slate-400 text-center py-10">
-                      @{selectedPeer} ile henüz mesaj yok. İlk mesajı sen gönder!
-                    </div>
-                  ) : (
-                    activeThread.map((m) => {
-                      const isMine = m.from.toLowerCase() === authorName.toLowerCase();
-                      return (
-                        <div
-                          key={m.id}
-                          className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
-                        >
-                          <div
-                            className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-4 py-3 border space-y-2 ${
-                              isMine
-                                ? 'bg-sky-500/15 border-sky-500/35 text-slate-100'
-                                : 'bg-[#0B1220] border-slate-800 text-slate-200'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-3 text-[10px] text-slate-400">
-                              <span className="font-bold text-slate-200">
-                                {m.fromAvatar} {isMine ? 'Sen' : m.from}
-                              </span>
-                              <span>
-                                {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
-                                  hour: '2-digit',
-                                  minute: '2-digit',
-                                })}
-                              </span>
-                            </div>
-                            {m.message && (
-                              <p className="text-xs sm:text-sm whitespace-pre-wrap break-words leading-relaxed">
-                                {m.message}
-                              </p>
-                            )}
-                            {m.audioData && (
-                              <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-2 space-y-1">
-                                <div className="text-[10px] font-semibold text-sky-300">
-                                  🎤 Sesli Not
-                                  {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
-                                </div>
-                                <audio controls src={m.audioData} className="w-full min-w-[200px] h-9" />
-                              </div>
-                            )}
-                            {m.code && (
-                              <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
-                                <div className="px-2.5 py-1 border-b border-slate-800 flex items-center justify-between text-[10px]">
-                                  <span className="font-mono text-slate-400">
-                                    {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      navigator.clipboard?.writeText(m.code || '').catch(() => {});
-                                      setCopiedId(m.id);
-                                      window.setTimeout(() => setCopiedId(null), 1500);
-                                    }}
-                                    className="text-slate-300 hover:text-white cursor-pointer"
-                                  >
-                                    {copiedId === m.id ? 'Kopyalandı' : 'Kopyala'}
-                                  </button>
-                                </div>
-                                <pre className="p-2.5 text-[11px] font-mono text-slate-200 overflow-x-auto max-h-44">
-                                  {m.code}
-                                </pre>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                  <div ref={dmBottomRef} />
-                </div>
-
-                {/* DM Composer */}
-                <form
-                  onSubmit={(e) => void handleSendDm(e)}
-                  className="pt-3 border-t border-slate-800 space-y-2.5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setDmShowCode((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                        dmShowCode
-                          ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
-                      }`}
-                    >
-                      <Code2 className="w-3.5 h-3.5" />
-                      <span>{dmShowCode ? 'Kodu Gizle' : '+ Kod Ekle'}</span>
-                    </button>
-                    {dmShowCode && (
-                      <select
-                        value={dmLanguage}
-                        onChange={(e) => setDmLanguage(e.target.value as CodeLanguage)}
-                        className="rounded-lg border border-slate-700 bg-[#0B1220] px-2 py-1 text-[11px] text-white"
-                      >
-                        {ALL_CODE_LANGUAGES.map((l) => (
-                          <option key={l} value={l}>
-                            {LANGUAGES[l].name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-
-                  <VoiceComposerControls voice={dmVoice} accent="sky" />
-
-                  {dmShowCode && (
-                    <textarea
-                      rows={4}
-                      value={dmCode}
-                      onChange={(e) => setDmCode(e.target.value)}
-                      placeholder="Özel kod parçacığını yapıştır..."
-                      className="code-font w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
-                    />
-                  )}
-
-                  {dmError && <div className="text-xs text-rose-300">{dmError}</div>}
-
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={dmText}
-                      onChange={(e) => setDmText(e.target.value)}
-                      placeholder={`@${selectedPeer} için mesaj yaz...`}
-                      className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={
-                        dmSending ||
-                        dmVoice.isRecording ||
-                        (!dmText.trim() && !dmCode.trim() && !dmVoice.audioData)
-                      }
-                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-45 text-slate-950 text-xs font-bold cursor-pointer shrink-0"
-                    >
-                      <Send className="w-3.5 h-3.5" />
-                      <span>{dmSending ? '...' : 'Gönder'}</span>
-                    </button>
-                  </div>
-                </form>
-              </>
-            )}
-          </div>
+          <span className="text-[11px] text-slate-500">
+            Eski → Yeni (En güncel duyurular altta)
+          </span>
         </div>
-      ) : (
-        <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-5 space-y-4">
-          {/* Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800/80">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: `Tümü (${messages.length})` },
-                  { id: 'help', label: 'Hata Yardımı' },
-                  { id: 'project', label: 'Proje Paylaşımı' },
-                ] as const
-              ).map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFilter(f.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition ${
-                    filter === f.id
-                      ? 'bg-emerald-500 text-slate-950 border-emerald-500'
-                      : 'bg-[#0B1220] border-slate-800 text-slate-300 hover:border-slate-700'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <span className="text-[11px] text-slate-400">
-              Eski → Yeni (En güncel mesajlar altta)
-            </span>
-          </div>
 
-          {/* Messages Feed (Chronological: oldest at top -> newest at bottom) */}
-          <div className="max-h-[460px] sm:max-h-[520px] overflow-y-auto pr-1 space-y-3.5">
-            {loading ? (
-              <div className="rounded-2xl border border-slate-800 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
-                Kulüp sohbeti yükleniyor...
-              </div>
-            ) : visibleMessages.length === 0 ? (
-              <div className="rounded-2xl border border-slate-800 bg-[#0B1220] p-8 text-center text-sm text-slate-400">
-                <MessageSquare className="w-7 h-7 mx-auto mb-2 text-slate-600" />
-                İlk mesajı sen paylaş!
-              </div>
-            ) : (
-              visibleMessages.map((m) => (
-                <div
-                  key={m.id}
-                  className="rounded-2xl border border-slate-800/90 bg-[#0B1220]/75 p-4 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-xl shrink-0">{m.avatar}</span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className="font-bold text-sm text-white truncate max-w-[160px]">
-                            {m.author}
+        {/* Messages Feed */}
+        <div className="max-h-[460px] sm:max-h-[520px] overflow-y-auto pr-1 space-y-3.5">
+          {loading ? (
+            <div className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-8 text-center text-sm text-slate-400">
+              Kulüp panosu yükleniyor...
+            </div>
+          ) : visibleMessages.length === 0 ? (
+            <div className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-8 text-center text-sm text-slate-400">
+              <Megaphone className="w-7 h-7 mx-auto mb-2 text-slate-600" />
+              Bu kategoride henüz paylaşım yok.
+            </div>
+          ) : (
+            visibleMessages.map((m) => (
+              <div
+                key={m.id}
+                className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-4 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-xl shrink-0">{m.avatar}</span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-sm text-white truncate max-w-[160px]">
+                          {m.author}
+                        </span>
+                        {m.role === 'superadmin' && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-semibold">
+                            👑 Baş Admin
                           </span>
-                          {m.role === 'superadmin' && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[10px] font-bold">
-                              👑 Baş Admin
-                            </span>
-                          )}
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
-                              m.category === 'help'
-                                ? 'bg-amber-500/15 text-amber-300'
-                                : 'bg-emerald-500/15 text-emerald-300'
-                            }`}
-                          >
-                            {m.category === 'help' ? 'Yardım' : 'Paylaşım'}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {new Date(m.createdAt).toLocaleString('tr-TR')}
-                        </div>
+                        )}
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-medium ${
+                            m.category === 'help'
+                              ? 'bg-amber-500/10 text-amber-300'
+                              : 'bg-emerald-500/10 text-emerald-300'
+                          }`}
+                        >
+                          {m.category === 'help' ? 'İpucu / Soru' : 'Duyuru / Paylaşım'}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {new Date(m.createdAt).toLocaleString('tr-TR')}
                       </div>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => void handleLike(m.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs text-rose-300 cursor-pointer"
+                    >
+                      <Heart className="w-3.5 h-3.5" /> {m.likes || 0}
+                    </button>
+                    {isAdmin && (
                       <button
                         type="button"
-                        onClick={() => void handleLike(m.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 text-xs text-rose-300 cursor-pointer"
+                        onClick={() => void handleDelete(m.id)}
+                        className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 cursor-pointer"
+                        title="Mesajı Sil"
                       >
-                        <Heart className="w-3.5 h-3.5" /> {m.likes || 0}
+                        <Trash2 className="w-3.5 h-3.5" />
                       </button>
-                      {isAdmin && (
+                    )}
+                  </div>
+                </div>
+
+                {m.message && (
+                  <p className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
+                    {m.message}
+                  </p>
+                )}
+
+                {m.audioData && (
+                  <div className="rounded-xl border border-slate-800 bg-[#111827] p-2.5 space-y-1.5 max-w-md">
+                    <div className="text-[11px] font-medium text-indigo-300">
+                      🎤 Sesli Mesaj
+                      {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
+                    </div>
+                    <audio controls src={m.audioData} className="w-full h-9" />
+                  </div>
+                )}
+
+                {m.code && (
+                  <div className="rounded-xl border border-slate-800 bg-[#080B12] overflow-hidden">
+                    <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px]">
+                      <span className="font-mono text-slate-400">
+                        {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
+                      </span>
+                      <div className="flex items-center gap-3">
                         <button
                           type="button"
-                          onClick={() => void handleDelete(m.id)}
-                          className="p-1.5 rounded-lg bg-rose-500/15 text-rose-300 hover:bg-rose-500/25 cursor-pointer"
-                          title="Mesajı Sil"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(m.code || '').catch(() => {});
+                            setCopiedId(m.id);
+                            window.setTimeout(() => setCopiedId(null), 1500);
+                          }}
+                          className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          {copiedId === m.id ? (
+                            <Check className="w-3 h-3 text-emerald-400" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          <span>{copiedId === m.id ? 'Kopyalandı' : 'Kopyala'}</span>
                         </button>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sound.click();
+                            emitMascotEvent({
+                              openChat: true,
+                              mood: 'thinking',
+                              question: `Kulüp panosundaki bu kodda ne yapılmış ve hata varsa nasıl düzeltilir?\n\n${m.message}`,
+                              contextTopic: 'Kulüp Pano Kodu',
+                              contextCode: m.code,
+                              aiMode: 'review',
+                            });
+                          }}
+                          className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200 font-medium cursor-pointer"
+                        >
+                          <Bot className="w-3 h-3" /> AI İncelesin
+                        </button>
+                      </div>
                     </div>
+                    <pre className="p-3 text-xs font-mono text-slate-200 overflow-x-auto max-h-60">
+                      {m.code}
+                    </pre>
                   </div>
+                )}
+              </div>
+            ))
+          )}
+          <div ref={publicBottomRef} />
+        </div>
 
-                  {m.message && (
-                    <p className="text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
-                      {m.message}
-                    </p>
-                  )}
-
-                  {m.audioData && (
-                    <div className="rounded-xl border border-slate-800 bg-[#131C2E] p-2.5 space-y-1.5 max-w-md">
-                      <div className="text-[11px] font-semibold text-emerald-300">
-                        🎤 Sesli Mesaj
-                        {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
-                      </div>
-                      <audio controls src={m.audioData} className="w-full h-9" />
-                    </div>
-                  )}
-
-                  {m.code && (
-                    <div className="rounded-xl border border-slate-800 bg-[#070B14] overflow-hidden">
-                      <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px]">
-                        <span className="font-mono text-slate-400">
-                          {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
-                        </span>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              navigator.clipboard?.writeText(m.code || '').catch(() => {});
-                              setCopiedId(m.id);
-                              window.setTimeout(() => setCopiedId(null), 1500);
-                            }}
-                            className="inline-flex items-center gap-1 text-slate-300 hover:text-white cursor-pointer"
-                          >
-                            {copiedId === m.id ? (
-                              <Check className="w-3 h-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="w-3 h-3" />
-                            )}
-                            <span>{copiedId === m.id ? 'Kopyalandı' : 'Kopyala'}</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              sound.click();
-                              emitMascotEvent({
-                                openChat: true,
-                                mood: 'thinking',
-                                question: `Kulüp sohbetindeki bu kodda ne yapılmış ve hata varsa nasıl düzeltilir?\n\n${m.message}`,
-                                contextTopic: 'Kulüp Sohbet Kodu',
-                                contextCode: m.code,
-                                aiMode: 'review',
-                              });
-                            }}
-                            className="inline-flex items-center gap-1 text-emerald-300 hover:text-emerald-200 font-semibold cursor-pointer"
-                          >
-                            <Bot className="w-3 h-3" /> AI İncelesin
-                          </button>
-                        </div>
-                      </div>
-                      <pre className="p-3 text-xs font-mono text-slate-200 overflow-x-auto max-h-60">
-                        {m.code}
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              ))
-            )}
-            <div ref={publicBottomRef} />
-          </div>
-
-          {/* Post Composer */}
+        {/* Superadmin-only Composer OR Calm Member Info Bar */}
+        {isSuperAdmin ? (
           <form
             onSubmit={(e) => void handleSend(e)}
             className="pt-4 border-t border-slate-800 space-y-3"
@@ -1049,35 +564,35 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setCategory('help')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                    category === 'help'
-                      ? 'bg-amber-500/20 border-amber-500/45 text-amber-200'
-                      : 'bg-[#0B1220] border-slate-800 text-slate-400'
+                  onClick={() => setCategory('project')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                    category === 'project'
+                      ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
+                      : 'bg-[#0B0F17] border-slate-800 text-slate-400'
                   }`}
                 >
-                  <HelpCircle className="w-3.5 h-3.5" /> Hata / Soru
+                  <Sparkles className="w-3.5 h-3.5" /> Duyuru / Paylaşım
                 </button>
                 <button
                   type="button"
-                  onClick={() => setCategory('project')}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
-                    category === 'project'
-                      ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-200'
-                      : 'bg-[#0B1220] border-slate-800 text-slate-400'
+                  onClick={() => setCategory('help')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
+                    category === 'help'
+                      ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+                      : 'bg-[#0B0F17] border-slate-800 text-slate-400'
                   }`}
                 >
-                  <Sparkles className="w-3.5 h-3.5" /> Proje Paylaşımı
+                  <HelpCircle className="w-3.5 h-3.5" /> İpucu / Soru
                 </button>
               </div>
 
               <button
                 type="button"
                 onClick={() => setShowCodeBox((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                   showCodeBox
-                    ? 'bg-sky-500/20 border-sky-500/45 text-sky-200'
-                    : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                    ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
+                    : 'bg-[#0B0F17] border-slate-800 text-slate-300'
                 }`}
               >
                 <Code2 className="w-3.5 h-3.5" />
@@ -1085,24 +600,87 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               </button>
             </div>
 
-            <VoiceComposerControls voice={publicVoice} accent="emerald" />
+            {/* Voice Recorder */}
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {!publicVoice.isRecording ? (
+                  <button
+                    type="button"
+                    onClick={() => void publicVoice.startRecording()}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                      publicVoice.audioData
+                        ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
+                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                    }`}
+                  >
+                    <Mic className="w-3.5 h-3.5 text-rose-400" />
+                    <span>{publicVoice.audioData ? 'Yeniden Kaydet' : 'Sesli Not (Max 15sn)'}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={publicVoice.stopRecording}
+                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold border border-rose-500/50 bg-rose-500/15 text-rose-200 cursor-pointer"
+                  >
+                    <Square className="w-3 h-3 fill-rose-400 text-rose-400" />
+                    <span>
+                      Kaydediliyor {formatDuration(publicVoice.recordingSec)} / 0:15 • Durdur
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {publicVoice.voiceError && (
+                <div className="rounded-xl border border-rose-500/35 bg-rose-950/30 px-3 py-2 text-xs text-rose-200 flex items-center justify-between gap-2">
+                  <span>{publicVoice.voiceError}</span>
+                  <button
+                    type="button"
+                    onClick={publicVoice.clearAudio}
+                    className="text-rose-300 hover:text-white cursor-pointer shrink-0"
+                    aria-label="Uyarıyı kapat"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {publicVoice.audioData && !publicVoice.isRecording && (
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2">
+                  <span className="text-[11px] font-medium text-indigo-300 shrink-0">
+                    🎤 {formatDuration(publicVoice.audioDurationSec)}
+                  </span>
+                  <audio controls src={publicVoice.audioData} className="h-8 flex-1 min-w-[180px]" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      publicVoice.clearAudio();
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-medium text-rose-300 cursor-pointer shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                    <span>Sil</span>
+                  </button>
+                </div>
+              )}
+            </div>
 
             <textarea
               rows={2}
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Kulübe yaz: Örn. 'Bu döngüde neden hata alıyorum?' veya 'Yeni Arduino projem!'"
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-500 focus:outline-none"
+              placeholder="Kulüp panosuna duyuru veya örnek kod paylaşımı yaz..."
+              className="w-full rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
 
             {showCodeBox && (
-              <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0B1220] p-3">
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0B0F17] p-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold text-slate-400">Kod Dili</span>
+                  <span className="text-[11px] font-medium text-slate-400">Kod Dili</span>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as CodeLanguage)}
-                    className="rounded-lg border border-slate-700 bg-[#131C2E] px-2.5 py-1 text-xs text-white"
+                    className="rounded-lg border border-slate-700 bg-[#111827] px-2.5 py-1 text-xs text-white"
                   >
                     {ALL_CODE_LANGUAGES.map((l) => (
                       <option key={l} value={l}>
@@ -1116,7 +694,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="Kodunu buraya yapıştır..."
-                  className="code-font w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                  className="code-font w-full rounded-lg border border-slate-800 bg-[#080B12] px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             )}
@@ -1131,15 +709,38 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   publicVoice.isRecording ||
                   (!text.trim() && !code.trim() && !publicVoice.audioData)
                 }
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-slate-950 text-xs sm:text-sm font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-45 text-white text-xs sm:text-sm font-medium cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>{sending ? 'Gönderiliyor...' : 'Kulübe Gönder'}</span>
+                <span>{sending ? 'Gönderiliyor...' : 'Panoya Yayınla'}</span>
               </button>
             </div>
           </form>
-        </div>
-      )}
+        ) : (
+          <div className="pt-4 border-t border-slate-800">
+            <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 text-xs text-slate-300">
+                <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
+                <span>
+                  Toplu duyuru ve sohbet panosuna yalnızca <strong>Baş Admin</strong> mesaj
+                  gönderebilir. Kulüp üyeleriyle konuşmak için Özel Mesajlar bölümünü
+                  kullanabilirsin.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.click();
+                  onOpenDm?.();
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer shrink-0"
+              >
+                <span>💬 Üyelerle Özel Mesajlaşmaya Git</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

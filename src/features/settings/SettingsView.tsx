@@ -175,7 +175,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       });
     }
     return () => window.removeEventListener('kodarena:ai-settings-changed', syncAi);
-  }, [isAdmin]);
+  }, [isHeadAdmin]);
 
   const notify = (kind: 'ok' | 'err', text: string) => {
     setToast({ kind, text });
@@ -311,7 +311,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#131C2E]">
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#111827]">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -320,10 +320,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               sound.click();
               setTab(t.id);
             }}
-            className={`flex-1 min-w-[125px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition cursor-pointer ${
+            className={`flex-1 min-w-[125px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
               tab === t.id
-                ? 'bg-emerald-500 text-slate-950'
-                : 'text-slate-300 hover:bg-[#0B1220]'
+                ? 'bg-indigo-600 text-white'
+                : 'text-slate-300 hover:bg-[#0B0F17]'
             }`}
           >
             {t.icon}
@@ -829,20 +829,20 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB 3: AI, AUDIO & MOBILE */}
       {tab === 'ai_audio' && (
         <div className="grid md:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-amber-400" /> Yapay Zeka Sağlayıcın (BYOK)
               </h2>
               <span
-                className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
-                  userKeyReady ? 'bg-emerald-500/20 text-emerald-300' : 'bg-amber-500/20 text-amber-300'
+                className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
+                  userKeyReady ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-300'
                 }`}
               >
                 {userKeyReady ? 'Kendi Anahtarın Bağlı' : 'Anahtar Girilmemiş'}
               </span>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 text-xs space-y-1.5">
+            <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5 text-xs space-y-1.5">
               <div className="text-slate-400">
                 Aktif Sağlayıcı:{' '}
                 <strong className="text-white">
@@ -852,16 +852,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </strong>
               </div>
               <div className="text-slate-400 font-mono truncate">
-                Model: <span className="text-sky-300">{aiInfo.model}</span>
+                Model: <span className="text-indigo-300">{aiInfo.model}</span>
               </div>
               <div className="pt-1 flex flex-wrap gap-1">
                 {Object.values(PROVIDER_PRESETS).map((p) => (
                   <span
                     key={p.id}
-                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                       aiInfo.provider === p.id
-                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                        : 'bg-[#131C2E] border-slate-800 text-slate-400'
+                        ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-200'
+                        : 'bg-[#111827] border-slate-800 text-slate-400'
                     }`}
                   >
                     {p.label}
@@ -876,7 +876,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenAiSettings}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium cursor-pointer"
               >
                 <Sparkles className="w-3.5 h-3.5" /> API Anahtarı &amp; Model Seç
               </button>
@@ -887,7 +887,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     clearUserAiKey();
                     notify('ok', 'Kayıtlı AI anahtarı tarayıcıdan temizlendi.');
                   }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-rose-300 text-xs font-medium cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> Anahtarı Sil
                 </button>
