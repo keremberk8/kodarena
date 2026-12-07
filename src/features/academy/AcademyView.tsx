@@ -648,8 +648,8 @@ function evaluateCodeExercise(
 // ============================================================================
 const MemoryTraceVisualizer: React.FC<{
   steps: MemoryTraceStep[];
-  themeGradient: string;
-}> = ({ steps, themeGradient }) => {
+  themeGradient?: string;
+}> = ({ steps }) => {
   const [stepIdx, setStepIdx] = useState(0);
   const safeIdx = Math.min(stepIdx, Math.max(0, steps.length - 1));
   const current = steps[safeIdx];
@@ -660,7 +660,7 @@ const MemoryTraceVisualizer: React.FC<{
   const varEntries = Object.entries(current.vars);
 
   return (
-    <div className="rounded-2xl border border-cyan-500/35 bg-gradient-to-br from-slate-950 via-slate-900/95 to-cyan-950/25 overflow-hidden shadow-xl">
+    <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
       <div className="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
@@ -695,7 +695,7 @@ const MemoryTraceVisualizer: React.FC<{
               sound.step();
               setStepIdx((i) => Math.min(steps.length - 1, i + 1));
             }}
-            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-black text-white bg-gradient-to-r ${themeGradient} hover:brightness-110 disabled:opacity-35 transition cursor-pointer disabled:cursor-default`}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-35 transition cursor-pointer disabled:cursor-default"
           >
             İleri <ChevronRight className="w-3.5 h-3.5" />
           </button>
@@ -763,7 +763,7 @@ const MemoryTraceVisualizer: React.FC<{
                     key={k}
                     className={`rounded-xl border px-3 py-2 transition-all ${
                       changed
-                        ? 'bg-cyan-500/15 border-cyan-400/60 shadow-[0_0_15px_rgba(34,211,238,0.2)] animate-pop'
+                        ? 'bg-cyan-500/15 border-cyan-400/60 animate-pop'
                         : 'bg-slate-900/90 border-slate-800'
                     }`}
                   >
@@ -1639,7 +1639,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
                       {/* 4-Language Comparison Code Box */}
                       {currentSlide.codeByLang && slideCode && (
-                        <div className="rounded-2xl border border-slate-700/90 bg-slate-950 overflow-hidden shadow-lg">
+                        <div className="rounded-xl border border-slate-800 bg-slate-950 overflow-hidden">
                           <div className="px-3.5 py-2.5 bg-slate-900/95 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <Code2 className="w-4 h-4 text-cyan-400 mr-1" />
@@ -2035,9 +2035,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                       return (
                         <div
                           key={idx}
-                          className={`rounded-2xl border transition overflow-hidden ${
+                          className={`rounded-xl border transition overflow-hidden ${
                             isOpen
-                              ? 'border-amber-400/50 bg-slate-950 shadow-lg'
+                              ? 'border-amber-500/45 bg-slate-950'
                               : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
                           }`}
                         >
@@ -2095,7 +2095,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                       <button
                         type="submit"
                         disabled={!customQuestion.trim()}
-                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm text-white bg-gradient-to-r from-indigo-500 to-cyan-500 hover:brightness-110 disabled:opacity-40 transition cursor-pointer disabled:cursor-default"
+                        className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-white bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 transition cursor-pointer disabled:cursor-default"
                       >
                         <Send className="w-3.5 h-3.5" />
                         Hoca&apos;ya Sor
@@ -2128,13 +2128,12 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
     if (runnerPhase === 'complete' && completionSummary) {
       return (
         <div className="max-w-2xl mx-auto px-4 py-10 animate-pop">
-          <div className="rounded-3xl border border-emerald-500/40 bg-gradient-to-b from-slate-900 via-emerald-950/25 to-slate-950 p-6 sm:p-10 text-center space-y-6 shadow-2xl">
+          <div className="rounded-2xl border border-emerald-500/35 bg-[#111827] p-6 sm:p-10 text-center space-y-6">
             <div className="relative inline-flex items-center justify-center mx-auto">
-              <div className="absolute inset-0 rounded-full bg-amber-400/25 blur-2xl pointer-events-none" />
               <img
                 src="/mascot/yaz.png"
                 alt="Kod Hoca Kutluyor"
-                className="relative w-32 h-32 object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.65)] animate-mascot-jump select-none"
+                className="relative w-32 h-32 object-contain animate-mascot-jump select-none"
               />
             </div>
 
@@ -2228,7 +2227,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                     sound.levelUp();
                     setShowCertModal(true);
                   }}
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl font-extrabold text-sm text-slate-950 bg-gradient-to-r from-amber-400 to-orange-400 hover:brightness-110 transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-slate-950 bg-amber-400 hover:bg-amber-300 transition cursor-pointer"
                 >
                   <Award className="w-4 h-4" />
                   <span>🎓 {LANGUAGES[activeLang].name} Mezuniyet Sertifikası</span>
@@ -2238,7 +2237,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 <button
                   type="button"
                   onClick={() => startLesson(nextAfterCurrent)}
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-sm text-white bg-gradient-to-r from-emerald-500 to-cyan-500 hover:brightness-110 active:scale-95 transition shadow-lg shadow-emerald-500/25 cursor-pointer"
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition cursor-pointer"
                 >
                   <span>Sonraki Ders: {nextAfterCurrent.lesson.title}</span>
                   <ArrowRight className="w-4 h-4" />
@@ -2311,7 +2310,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             </div>
             <div className="h-3 rounded-full bg-slate-800 overflow-hidden p-0.5 border border-slate-700/70">
               <div
-                className={`h-full rounded-full bg-gradient-to-r ${unit.themeColor} transition-all duration-500`}
+                className="h-full rounded-full bg-indigo-500 transition-all duration-500"
                 style={{ width: `${Math.max(8, progressPct)}%` }}
               />
             </div>
@@ -2319,7 +2318,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
           {/* Combo Streak Badge */}
           {combo >= 2 && (
-            <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gradient-to-r from-amber-500/20 to-orange-500/20 border border-amber-400/40 text-amber-300 text-xs font-black animate-pop">
+            <div className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-300 text-xs font-bold animate-pop">
               <Flame className="w-4 h-4 fill-amber-400 text-amber-400" />
               <span>{combo}x Seri!</span>
             </div>
@@ -2385,7 +2384,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
         {/* Collapsible Unit 9 Guided Concept & Kod Hoca Card */}
         {unit.id === 'unit-9' && (
-          <div className="rounded-2xl border border-violet-500/40 bg-gradient-to-br from-slate-900/95 via-violet-950/20 to-slate-950 overflow-hidden shadow-lg">
+          <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -2469,7 +2468,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         {/* Main Exercise Card */}
         <div
           key={currentExercise.id}
-          className={`rounded-3xl border border-slate-700/80 bg-slate-900/90 p-5 sm:p-7 shadow-2xl space-y-5 ${
+          className={`rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5 ${
             isShaking ? 'animate-shake' : ''
           }`}
         >
@@ -2587,13 +2586,13 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                         setSelectedOption(opt);
                         if (feedback?.status === 'wrong') setFeedback(null);
                       }}
-                      className={`group text-left p-4 rounded-2xl border-2 transition flex items-start gap-3 cursor-pointer disabled:cursor-default ${
+                      className={`group text-left p-4 rounded-xl border-2 transition flex items-start gap-3 cursor-pointer disabled:cursor-default ${
                         isCorrectLocked
-                          ? 'bg-emerald-500/20 border-emerald-400 text-emerald-100 shadow-lg shadow-emerald-500/15'
+                          ? 'bg-emerald-500/15 border-emerald-400 text-emerald-100'
                           : isWrongPick
                           ? 'bg-rose-500/15 border-rose-400 text-rose-100'
                           : isSelected
-                          ? 'bg-indigo-500/20 border-indigo-400 text-white shadow-lg shadow-indigo-500/15'
+                          ? 'bg-indigo-500/15 border-indigo-400 text-white'
                           : 'bg-slate-950/75 border-slate-800 hover:border-slate-600 text-slate-200'
                       }`}
                     >
@@ -2991,10 +2990,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         {/* Immediate Bottom Feedback Banner */}
         {feedback && (
           <div
-            className={`rounded-3xl border-2 p-5 shadow-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-pop ${
+            className={`rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-pop ${
               feedback.status === 'correct'
-                ? 'bg-emerald-950/85 border-emerald-400/70 text-emerald-50'
-                : 'bg-rose-950/85 border-rose-400/70 text-rose-50'
+                ? 'bg-emerald-950/85 border-emerald-500/60 text-emerald-50'
+                : 'bg-rose-950/85 border-rose-500/60 text-rose-50'
             }`}
           >
             <div className="flex items-start gap-3">
@@ -3021,7 +3020,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               <button
                 type="button"
                 onClick={handleNextExerciseOrFinish}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl font-black text-sm text-slate-950 bg-emerald-400 hover:bg-emerald-300 active:scale-95 transition shrink-0 cursor-pointer shadow-lg"
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition shrink-0 cursor-pointer"
               >
                 <span>
                   {exerciseIdx + 1 < totalExercises ? 'Devam Et' : 'Dersi Tamamla 🏆'}
@@ -3058,7 +3057,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 pb-24 space-y-8">
       {/* Locked Toast */}
       {lockedToast && (
-        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-2xl border border-amber-400/50 bg-slate-900/95 text-amber-200 text-xs sm:text-sm font-bold shadow-2xl flex items-center gap-2 animate-pop max-w-[92vw]">
+        <div className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl border border-amber-500/40 bg-slate-900 text-amber-200 text-xs sm:text-sm font-semibold flex items-center gap-2 animate-pop max-w-[92vw]">
           <Lock className="w-4 h-4 text-amber-400 shrink-0" />
           <span>{lockedToast}</span>
         </div>
@@ -3089,9 +3088,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 key={lId}
                 type="button"
                 onClick={() => handleSelectLanguage(lId)}
-                className={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer border ${
+                className={`shrink-0 px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-semibold transition cursor-pointer border ${
                   active
-                    ? `${m.badgeClass} shadow-md`
+                    ? m.badgeClass
                     : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
                 }`}
               >
@@ -3205,9 +3204,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   );
                 }
               }}
-              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer ${
                 activeCertStatus.unlocked || anyCertUnlocked
-                  ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110'
+                  ? 'bg-amber-500 border-amber-400 text-slate-950 hover:bg-amber-400'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/40'
               }`}
             >
@@ -3484,11 +3483,11 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                           <button
                             type="button"
                             onClick={() => startLesson(flatItem)}
-                            className={`text-left w-[min(78vw,300px)] sm:w-72 rounded-2xl border px-3.5 sm:px-4 py-3 transition cursor-pointer ${
+                            className={`text-left w-[min(78vw,300px)] sm:w-72 rounded-xl border px-3.5 sm:px-4 py-3 transition cursor-pointer ${
                               completed
                                 ? 'bg-slate-900/90 border-emerald-500/35 hover:border-emerald-400/70'
                                 : isCurrent
-                                ? 'bg-slate-900/95 border-indigo-400/60 shadow-lg shadow-indigo-500/10 hover:border-indigo-300'
+                                ? 'bg-slate-900 border-indigo-500 hover:border-indigo-400'
                                 : unlocked
                                 ? 'bg-slate-900/80 border-slate-700 hover:border-slate-500'
                                 : 'bg-slate-950/60 border-slate-800/80 opacity-65 hover:opacity-80'

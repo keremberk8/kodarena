@@ -617,6 +617,8 @@ export const ArduinoStudio: React.FC<{
   const [code, setCode] = useState(preset.code);
   const [board, setBoard] = useState<ArduinoBoardState>(() => createInitialBoardState());
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [errorLine, setErrorLine] = useState<number | null>(null);
+  const [mobilePane, setMobilePane] = useState<'palette' | 'workbench' | 'code'>('workbench');
 
   // Live sensor states (per component)
   const [btnPressedMap, setBtnPressedMap] = useState<Record<string, boolean>>({});
@@ -642,6 +644,13 @@ export const ArduinoStudio: React.FC<{
   const [camZoom, setCamZoom] = useState<number>(1);
   const [orbitMode, setOrbitMode] = useState<boolean>(false);
   const [isOrbitDragging, setIsOrbitDragging] = useState<boolean>(false);
+  const workbenchScrollRef = useRef<HTMLDivElement | null>(null);
+  const panDragRef = useRef<{
+    startX: number;
+    startY: number;
+    origScrollLeft: number;
+    origScrollTop: number;
+  } | null>(null);
   const orbitDragRef = useRef<{
     startX: number;
     startY: number;
@@ -841,6 +850,14 @@ export const ArduinoStudio: React.FC<{
 
   useEffect(() => {
     const onPointerMove = (ev: PointerEvent) => {
+      const pDrag = panDragRef.current;
+      if (pDrag && workbenchScrollRef.current) {
+        const dx = ev.clientX - pDrag.startX;
+        const dy = ev.clientY - pDrag.startY;
+        workbenchScrollRef.current.scrollLeft = pDrag.origScrollLeft - dx;
+        workbenchScrollRef.current.scrollTop = pDrag.origScrollTop - dy;
+        return;
+      }
       const oDrag = orbitDragRef.current;
       if (oDrag) {
         const dx = ev.clientX - oDrag.startX;
@@ -870,6 +887,7 @@ export const ArduinoStudio: React.FC<{
 
     const onPointerUp = () => {
       compDragRef.current = null;
+      panDragRef.current = null;
       if (orbitDragRef.current) {
         orbitDragRef.current = null;
         setIsOrbitDragging(false);
@@ -906,6 +924,7 @@ export const ArduinoStudio: React.FC<{
   const handleStart = () => {
     handleStop();
     setErrorMsg(null);
+    setErrorLine(null);
     setManualMap({});
     sound.click();
 
@@ -921,6 +940,8 @@ export const ArduinoStudio: React.FC<{
       onError: (err) => {
         sound.wrong();
         setErrorMsg(err);
+        const lm = err.match(/(?:Satır|line)\s*(\d+)/i);
+        setErrorLine(lm ? parseInt(lm[1], 10) : 1);
         emitMascotEvent({
           mood: 'oops',
           message: 'Arduino C++ kodunda ufak bir hata var! Satır sonu `;` ve parantezlere göz atalım.',
@@ -944,6 +965,7 @@ export const ArduinoStudio: React.FC<{
     setCode(p.code);
     setBoard(createInitialBoardState());
     setErrorMsg(null);
+    setErrorLine(null);
     setPendingWire(null);
     setSelectedCompId(null);
     setBtnPressedMap({});
@@ -976,6 +998,7 @@ export const ArduinoStudio: React.FC<{
     };
     setComponents((prev) => [...prev, newComp]);
     setSelectedCompId(id);
+    setMobilePane('workbench');
   };
 
   const handleDeleteComponent = (id: string) => {
@@ -1169,11 +1192,45 @@ export const ArduinoStudio: React.FC<{
         </div>
       </div>
 
+      {/* Dedicated Mobile 3-Tab Switcher (< xl) */}
+      <div className="xl:hidden grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5">
+        {(
+          [
+            { id: 'palette', label: '🧰 Modüller' },
+            { id: 'workbench', label: '🔌 Devre Tezgahı' },
+            { id: 'code', label: '💻 Kod & Seri Port' },
+          ] as const
+        ).map((tab) => {
+          const active = mobilePane === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                sound.click();
+                setMobilePane(tab.id);
+              }}
+              className={`px-2 py-2 rounded-lg text-xs font-semibold transition cursor-pointer text-center truncate ${
+                active
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-slate-900 text-slate-400 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main Layout */}
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         {/* LEFT (8 cols or 12 wide): Categorized Module Palette + Workbench */}
-        <div className={`${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} space-y-3`}>
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5">
+        <div
+          className={`${
+            mobilePane === 'palette' || mobilePane === 'workbench' ? 'block' : 'hidden xl:block'
+          } ${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} space-y-3`}
+        >
+          <div className={`${mobilePane === 'palette' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-emerald-400" />
@@ -1248,7 +1305,7 @@ export const ArduinoStudio: React.FC<{
           </div>
 
           {/* 2D / 2.5D 3D Perspective Camera Toolbar */}
-          <div className="rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div className={`${mobilePane === 'workbench' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex flex-wrap items-center justify-between gap-2`}>
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
                 <button
@@ -1398,11 +1455,33 @@ export const ArduinoStudio: React.FC<{
 
           {/* Interactive Workbench (2D / 2.5D Rotatable 3D Stage) */}
           <div
-            className={`rounded-xl border border-slate-800 bg-[#0b1322] p-2 sm:p-4 overflow-x-auto shadow-xl ${
+            ref={workbenchScrollRef}
+            onContextMenu={(e) => e.preventDefault()}
+            className={`${mobilePane === 'workbench' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#0b1322] p-2 sm:p-4 overflow-x-auto ${
               orbitMode && view3D ? 'cursor-grab active:cursor-grabbing touch-none' : ''
             }`}
             style={{ perspective: '1150px' }}
             onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button === 2) {
+                e.preventDefault();
+                if (view3D) {
+                  setIsOrbitDragging(true);
+                  orbitDragRef.current = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origRotX: camRotateX,
+                    origRotY: camRotateY,
+                  };
+                } else if (workbenchScrollRef.current) {
+                  panDragRef.current = {
+                    startX: e.clientX,
+                    startY: e.clientY,
+                    origScrollLeft: workbenchScrollRef.current.scrollLeft,
+                    origScrollTop: workbenchScrollRef.current.scrollTop,
+                  };
+                }
+                return;
+              }
               if (e.pointerType === 'mouse' && e.button !== 0) return;
               if (view3D && (orbitMode || e.shiftKey)) {
                 e.preventDefault();
@@ -1681,10 +1760,17 @@ export const ArduinoStudio: React.FC<{
                 return (
                   <div
                     key={comp.id}
+                    onContextMenu={(e) => e.preventDefault()}
                     onPointerDown={(e) => {
                       if (view3D && orbitMode) return;
-                      if (e.pointerType === 'mouse' && e.button !== 0) return;
+                      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
                       e.stopPropagation();
+                      if (e.button === 2) e.preventDefault();
+                      try {
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore
+                      }
                       setSelectedCompId(comp.id);
                       const pt = toSvgPoint(e.clientX, e.clientY);
                       compDragRef.current = {
@@ -1694,6 +1780,15 @@ export const ArduinoStudio: React.FC<{
                         origX: comp.x,
                         origY: comp.y,
                       };
+                    }}
+                    onPointerUp={(e) => {
+                      try {
+                        if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+                          (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+                        }
+                      } catch {
+                        // Ignore
+                      }
                     }}
                     onClick={(e) => e.stopPropagation()}
                     style={{
@@ -2400,7 +2495,11 @@ export const ArduinoStudio: React.FC<{
         </div>
 
         {/* RIGHT (4 cols or 12 wide): Arduino C++ Editor + Quick Snippets + Serial Monitor */}
-        <div className={`${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-4'} space-y-3`}>
+        <div
+          className={`${mobilePane === 'code' ? 'block' : 'hidden xl:block'} ${
+            wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-4'
+          } space-y-3`}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-300">
               <Activity className="w-4 h-4 text-emerald-400" />
@@ -2435,10 +2534,13 @@ export const ArduinoStudio: React.FC<{
             value={code}
             onChange={(next) => {
               setCode(next);
+              setErrorLine(null);
+              setErrorMsg(null);
               if (board.running) handleStop();
             }}
             language="cpp"
             allowedLanguages={['cpp']}
+            errorLine={errorLine}
             onRun={handleStart}
             runLabel={board.running ? 'Yeniden Başlat' : 'Devreyi Başlat'}
             minHeight="310px"
@@ -2462,7 +2564,7 @@ export const ArduinoStudio: React.FC<{
 
           {errorMsg && (
             <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200 font-mono">
-              ❌ {errorMsg}
+              ❌ {errorLine ? `Satır ${errorLine}: ` : ''}{errorMsg}
             </div>
           )}
 

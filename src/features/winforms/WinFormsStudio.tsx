@@ -526,10 +526,10 @@ const COLOR_SWATCHES = ['#ffffff', '#f1f5f9', '#e2e8f0', '#dbeafe', '#dcfce7', '
 
 function defaultHandlerStub(ctrlName: string, kind: ControlKind, eventName: string): string {
   if (eventName === 'Load') {
-    return `// Form açıldığında başlangıç ayarlarını buraya yaz:\n`;
+    return `// Form açıldığında başlangıç ayarlarını buraya yaz`;
   }
   if (kind === 'button') {
-    return `// ${ctrlName} tıklandığında çalışır:\nMessageBox.Show("${ctrlName} tıklandı!", "Bilgi");`;
+    return `// ${ctrlName} tıklandığında çalışacak C# kodunu buraya yaz\nMessageBox.Show("${ctrlName} tıklandı!", "Bilgi");`;
   }
   if (kind === 'checkbox' || kind === 'radiobutton') {
     return `// ${ctrlName} seçimi değiştiğinde:\nif (${ctrlName}.Checked) {\n    MessageBox.Show("${ctrlName} işaretlendi!", "Durum");\n}`;
@@ -550,6 +550,133 @@ function defaultHandlerStub(ctrlName: string, kind: ControlKind, eventName: stri
     return `// Bağlantıya tıklandığında:\nMessageBox.Show("Bağlantı açılıyor: " + ${ctrlName}.Text, "Link");`;
   }
   return `// ${ctrlName}_${eventName} olayı:\nConsole.WriteLine("${ctrlName} güncellendi: " + ${ctrlName}.Text);`;
+}
+
+function buildFullFormClassCode(
+  handlers: Record<string, string>,
+  controls: FormControl[]
+): { code: string; methodLines: Record<string, number> } {
+  const orderedKeys: string[] = ['Form1_Load'];
+  for (const ctl of controls) {
+    const defEv = DEFAULT_EVENT_FOR_KIND[ctl.kind] || 'Click';
+    const defKey = `${ctl.name}_${defEv}`;
+    if (handlers[defKey] !== undefined && !orderedKeys.includes(defKey)) {
+      orderedKeys.push(defKey);
+    }
+  }
+  for (const k of Object.keys(handlers)) {
+    if (!orderedKeys.includes(k)) orderedKeys.push(k);
+  }
+
+  const lines: string[] = [
+    'using System;',
+    'using System.Windows.Forms;',
+    '',
+    'public partial class Form1 : Form',
+    '{',
+    '    public Form1()',
+    '    {',
+    '        InitializeComponent();',
+    '    }',
+  ];
+
+  const methodLines: Record<string, number> = {};
+
+  for (const key of orderedKeys) {
+    lines.push('');
+    const signatureLine = lines.length + 1;
+    methodLines[key] = signatureLine;
+    lines.push(`    private void ${key}(object sender, EventArgs e)`);
+    lines.push('    {');
+    const rawBody = (handlers[key] ?? '// kod...').replace(/\r\n/g, '\n');
+    const bodyLines = rawBody.split('\n');
+    for (const bl of bodyLines) {
+      lines.push(bl.trim().length > 0 ? `        ${bl}` : '');
+    }
+    lines.push('    }');
+  }
+
+  lines.push('}');
+  return { code: lines.join('\n'), methodLines };
+}
+
+function findMatchingBraceCSharp(src: string, openIdx: number): number {
+  let depth = 0;
+  let i = openIdx;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === '/' && src[i + 1] === '/') {
+      while (i < n && src[i] !== '\n') i++;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      i += 2;
+      while (i < n && !(src[i] === '*' && src[i + 1] === '/')) i++;
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      i++;
+      while (i < n && src[i] !== q) {
+        if (src[i] === '\\') i++;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) return i;
+    }
+    i++;
+  }
+  return -1;
+}
+
+function parseFullFormClassCode(
+  fullCode: string,
+  prevHandlers: Record<string, string>
+): { handlers: Record<string, string>; methodLines: Record<string, number> } {
+  const nextHandlers: Record<string, string> = {};
+  const methodLines: Record<string, number> = {};
+  const methodRx = /\b(?:private|public|protected|internal)?\s*(?:async\s+)?void\s+([A-Za-z_]\w*)\s*\([^)]*\)\s*\{/g;
+  let m: RegExpExecArray | null;
+  let matchedAny = false;
+
+  while ((m = methodRx.exec(fullCode)) !== null) {
+    const methodName = m[1];
+    if (methodName === 'InitializeComponent') continue;
+    const openBraceIdx = fullCode.indexOf('{', m.index);
+    if (openBraceIdx === -1) continue;
+    const closeBraceIdx = findMatchingBraceCSharp(fullCode, openBraceIdx);
+    const lineNum = fullCode.slice(0, m.index).split('\n').length;
+    methodLines[methodName] = lineNum;
+    matchedAny = true;
+
+    if (closeBraceIdx === -1) {
+      if (prevHandlers[methodName] !== undefined) {
+        nextHandlers[methodName] = prevHandlers[methodName];
+      }
+      continue;
+    }
+
+    const rawBody = fullCode.slice(openBraceIdx + 1, closeBraceIdx).replace(/\r\n/g, '\n');
+    const bodyLines = rawBody.split('\n');
+    while (bodyLines.length > 0 && bodyLines[0].trim() === '') bodyLines.shift();
+    while (bodyLines.length > 0 && bodyLines[bodyLines.length - 1].trim() === '') bodyLines.pop();
+
+    const dedented = bodyLines.map((l) => l.replace(/^ {1,8}/, '')).join('\n');
+    nextHandlers[methodName] = dedented;
+    methodRx.lastIndex = closeBraceIdx + 1;
+  }
+
+  if (!matchedAny) {
+    return { handlers: prevHandlers, methodLines };
+  }
+  return { handlers: nextHandlers, methodLines };
 }
 
 export const WinFormsStudio: React.FC<{
@@ -576,16 +703,31 @@ export const WinFormsStudio: React.FC<{
 
   // Visual Studio workspace mode tabs: design | run | code | classes
   const [workspaceTab, setWorkspaceTab] = useState<'design' | 'run' | 'code' | 'classes'>('design');
+  const [codeViewMode, setCodeViewMode] = useState<'full' | 'single'>('full');
+  const [mobilePane, setMobilePane] = useState<'toolbox' | 'canvas' | 'code' | 'props'>('canvas');
+  const [fullFormDraft, setFullFormDraft] = useState<string>(() =>
+    buildFullFormClassCode(project.handlers, project.controls).code
+  );
   const [wideDesigner, setWideDesigner] = useState(false);
   const [inspectorTab, setInspectorTab] = useState<'props' | 'events'>('props');
   const [logs, setLogs] = useState<string[]>([]);
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
+  const [errorLine, setErrorLine] = useState<number | null>(null);
   const [messageBoxes, setMessageBoxes] = useState<{ title: string; message: string }[]>([]);
   const [clickedButtons, setClickedButtons] = useState<string[]>([]);
   const [completedProjects, setCompletedProjects] = useState<string[]>([]);
 
-  // Drag / resize state with 4px drag threshold so double-click ALWAYS fires cleanly
+  // Drag / resize / pan / double-tap state
+  const canvasScrollRef = useRef<HTMLDivElement | null>(null);
   const surfaceRef = useRef<HTMLDivElement | null>(null);
+  const lastTapRef = useRef<{ id: string; time: number } | null>(null);
+  const lastOpenedEventAtRef = useRef<number>(0);
+  const panStateRef = useRef<{
+    startX: number;
+    startY: number;
+    origScrollLeft: number;
+    origScrollTop: number;
+  } | null>(null);
   const dragStateRef = useRef<{
     id: string;
     mode: 'move' | 'resize';
@@ -600,11 +742,19 @@ export const WinFormsStudio: React.FC<{
 
   useEffect(() => {
     const onMove = (ev: PointerEvent) => {
+      const ps = panStateRef.current;
+      if (ps && canvasScrollRef.current) {
+        const dx = ev.clientX - ps.startX;
+        const dy = ev.clientY - ps.startY;
+        canvasScrollRef.current.scrollLeft = ps.origScrollLeft - dx;
+        canvasScrollRef.current.scrollTop = ps.origScrollTop - dy;
+        return;
+      }
       const ds = dragStateRef.current;
       if (!ds) return;
       const dx = ev.clientX - ds.startX;
       const dy = ev.clientY - ds.startY;
-      if (!ds.moved && Math.abs(dx) < 4 && Math.abs(dy) < 4) return;
+      if (!ds.moved && Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
       ds.moved = true;
 
       setControls((prev) =>
@@ -627,6 +777,7 @@ export const WinFormsStudio: React.FC<{
     };
     const onUp = () => {
       dragStateRef.current = null;
+      panStateRef.current = null;
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
@@ -646,16 +797,20 @@ export const WinFormsStudio: React.FC<{
     setFormW(proj.formW);
     setFormH(proj.formH);
     setFormBackColor(proj.formBackColor);
-    setControls(proj.controls.map((c) => ({ ...c, items: c.items ? [...c.items] : undefined })));
+    const clonedControls = proj.controls.map((c) => ({ ...c, items: c.items ? [...c.items] : undefined }));
+    setControls(clonedControls);
     setClassesCode(proj.classesCode);
     setHandlers({ ...proj.handlers });
+    setFullFormDraft(buildFullFormClassCode(proj.handlers, clonedControls).code);
     const firstBtn = proj.controls.find((c) => c.kind === 'button') || proj.controls[0];
     setSelectedControlId(firstBtn?.id || '');
     const firstEventKey = Object.keys(proj.handlers)[0] || 'Form1_Load';
     setActiveEventKey(firstEventKey);
     setWorkspaceTab(proj.id === 'blank' ? 'design' : 'run');
+    setMobilePane('canvas');
     setLogs([]);
     setRuntimeError(null);
+    setErrorLine(null);
     setMessageBoxes([]);
     setClickedButtons([]);
   };
@@ -663,20 +818,33 @@ export const WinFormsStudio: React.FC<{
   const selectedControl = controls.find((c) => c.id === selectedControlId) || null;
 
   const openEventInCodeEditor = (ctrlName: string, kind: ControlKind | 'form', eventName?: string) => {
+    const now = Date.now();
+    if (now - lastOpenedEventAtRef.current < 250) return;
+    lastOpenedEventAtRef.current = now;
     sound.click();
     const resolvedEvent =
       eventName || (kind === 'form' ? 'Load' : DEFAULT_EVENT_FOR_KIND[kind] || 'Click');
     const key = `${ctrlName}_${resolvedEvent}`;
     setHandlers((prev) => {
-      if (prev[key] !== undefined) return prev;
+      if (prev[key] !== undefined) {
+        setFullFormDraft(buildFullFormClassCode(prev, controls).code);
+        return prev;
+      }
       const stub =
         kind === 'form'
           ? defaultHandlerStub('Form1', 'panel', 'Load')
           : defaultHandlerStub(ctrlName, kind, resolvedEvent);
-      return { ...prev, [key]: stub };
+      const next = { ...prev, [key]: stub };
+      setFullFormDraft(buildFullFormClassCode(next, controls).code);
+      return next;
     });
     setActiveEventKey(key);
     setWorkspaceTab('code');
+    setMobilePane('code');
+  };
+
+  const openEventCodeForControl = (ctl: FormControl) => {
+    openEventInCodeEditor(ctl.name, ctl.kind);
   };
 
   const handleAddControl = (tool: (typeof TOOLBOX_GROUPS)[number]['items'][number]) => {
@@ -730,17 +898,24 @@ export const WinFormsStudio: React.FC<{
       visible: true,
       fontSize: 12,
     };
-    setControls((prev) => [...prev, newCtrl]);
+    const nextControls = [...controls, newCtrl];
+    setControls(nextControls);
     setSelectedControlId(newCtrl.id);
+    setMobilePane('canvas');
     if (workspaceTab !== 'design') {
       setWorkspaceTab('design');
     }
+    const defEv = DEFAULT_EVENT_FOR_KIND[tool.kind] || 'Click';
     if (tool.kind === 'button') {
-      const evKey = `${name}_Click`;
-      setHandlers((prev) => ({
-        ...prev,
-        [evKey]: defaultHandlerStub(name, 'button', 'Click'),
-      }));
+      const evKey = `${name}_${defEv}`;
+      setHandlers((prev) => {
+        const nextH = {
+          ...prev,
+          [evKey]: defaultHandlerStub(name, 'button', 'Click'),
+        };
+        setFullFormDraft(buildFullFormClassCode(nextH, nextControls).code);
+        return nextH;
+      });
       setActiveEventKey(evKey);
     }
   };
@@ -809,6 +984,7 @@ export const WinFormsStudio: React.FC<{
     if (!handlerBody.trim()) return;
 
     setRuntimeError(null);
+    setErrorLine(null);
     const workingControls = overrideState?.controlsSnapshot ?? controls;
     const liveProxies: Record<string, Record<string, unknown>> = {};
     const snapshotItems: Record<string, string[]> = {};
@@ -880,6 +1056,15 @@ export const WinFormsStudio: React.FC<{
     if (!res.success) {
       sound.wrong();
       setRuntimeError(res.error || 'C# kodunda hata oluştu.');
+      const classesLinesCount = classesCode ? classesCode.split('\n').length + 2 : 0;
+      const rawErrLine = res.errorLine ? Math.max(1, res.errorLine - classesLinesCount) : 1;
+      if (codeViewMode === 'full') {
+        const parsed = parseFullFormClassCode(fullFormDraft, handlers);
+        const methodStart = parsed.methodLines[key] ?? parsed.methodLines[activeEventKey];
+        setErrorLine(methodStart ? methodStart + rawErrLine + 1 : rawErrLine);
+      } else {
+        setErrorLine(rawErrLine);
+      }
       emitMascotEvent({
         mood: 'oops',
         message: 'C# olay kodunda bir hata var. Satır sonu `;` ve kontrol adlarını kontrol et!',
@@ -887,7 +1072,7 @@ export const WinFormsStudio: React.FC<{
         contextCode: combinedCSharp,
         lastError: res.error,
       });
-      return;
+      return false;
     }
 
     if (eventName === 'Click') sound.correct();
@@ -959,6 +1144,7 @@ export const WinFormsStudio: React.FC<{
           : `"${project.title}" C# projesini başarıyla tamamladın! (+70 XP)`,
       });
     }
+    return true;
   };
 
   const goalCtx: RuntimeCheckCtx = {
@@ -983,12 +1169,16 @@ export const WinFormsStudio: React.FC<{
   }, [handlers, activeEventKey]);
 
   const activeHandlerCode = handlers[activeEventKey] ?? '';
+  const fullFormMethodLines = useMemo(
+    () => parseFullFormClassCode(fullFormDraft, handlers).methodLines,
+    [fullFormDraft, handlers]
+  );
 
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24 overflow-x-clip">
       <PageHeaderBar
         title="C# WinForms & OOP Tasarım Stüdyosu"
-        subtitle="Visual Studio tarzı Form Tasarımcısı: Araç ekle, kontrole ÇİFT TIKLA olay kodunu aç, Çalıştır Modunda test et"
+        subtitle="Visual Studio tarzı Form Tasarımcısı: Araç ekle, kontrole ÇİFT TIKLA veya ⚡ Olay Kodu Yaz'a bas, Çalıştır Modunda test et"
         onBack={onBack || (() => {})}
         aiQuestion={`"${project.title}" projesindeki C# OOP sınıfı ve form olayları (${activeEventKey}) nasıl çalışıyor? Bana sade anlatır mısın?`}
         aiTopic={project.title}
@@ -1036,10 +1226,46 @@ export const WinFormsStudio: React.FC<{
         </button>
       </div>
 
+      {/* Dedicated Mobile 4-Tab Switcher (< xl) */}
+      <div className="xl:hidden grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5">
+        {(
+          [
+            { id: 'toolbox', label: '🧰 Araçlar' },
+            { id: 'canvas', label: '🪟 Form Tuvali' },
+            { id: 'code', label: '💻 Form1.cs Kod' },
+            { id: 'props', label: '⚙️ Özellikler' },
+          ] as const
+        ).map((tab) => {
+          const active = mobilePane === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                sound.click();
+                setMobilePane(tab.id);
+                if (tab.id === 'code') {
+                  setWorkspaceTab('code');
+                } else if (tab.id === 'canvas' && (workspaceTab === 'code' || workspaceTab === 'classes')) {
+                  setWorkspaceTab('design');
+                }
+              }}
+              className={`px-2 py-2 rounded-lg text-[11px] font-semibold transition cursor-pointer text-center truncate ${
+                active
+                  ? 'bg-indigo-600 text-white'
+                  : 'bg-slate-900 text-slate-400 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Main 3-Column Visual Studio Layout */}
       <div className="grid xl:grid-cols-12 gap-4 items-start">
         {/* LEFT COLUMN (2 cols): Categorized Toolbox + Goals */}
-        <div className="xl:col-span-2 space-y-3">
+        <div className={`${mobilePane === 'toolbox' ? 'block' : 'hidden xl:block'} xl:col-span-2 space-y-3`}>
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
@@ -1101,7 +1327,7 @@ export const WinFormsStudio: React.FC<{
         </div>
 
         {/* CENTER COLUMN (7 cols or 12 wide): Visual Studio Tabbed Designer / Runner / Form1.cs / Models.cs */}
-        <div className={`${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-7'} space-y-3`}>
+        <div className={`${mobilePane === 'canvas' || mobilePane === 'code' ? 'block' : 'hidden xl:block'} ${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-7'} space-y-3`}>
           {/* VS Document Tabs */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
@@ -1110,6 +1336,7 @@ export const WinFormsStudio: React.FC<{
                 onClick={() => {
                   sound.click();
                   setWorkspaceTab('design');
+                  setMobilePane('canvas');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   workspaceTab === 'design'
@@ -1126,6 +1353,7 @@ export const WinFormsStudio: React.FC<{
                 onClick={() => {
                   sound.click();
                   setWorkspaceTab('run');
+                  setMobilePane('canvas');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   workspaceTab === 'run'
@@ -1141,7 +1369,9 @@ export const WinFormsStudio: React.FC<{
                 type="button"
                 onClick={() => {
                   sound.click();
+                  setFullFormDraft(buildFullFormClassCode(handlers, controls).code);
                   setWorkspaceTab('code');
+                  setMobilePane('code');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   workspaceTab === 'code'
@@ -1158,6 +1388,7 @@ export const WinFormsStudio: React.FC<{
                 onClick={() => {
                   sound.click();
                   setWorkspaceTab('classes');
+                  setMobilePane('code');
                 }}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                   workspaceTab === 'classes'
@@ -1206,9 +1437,9 @@ export const WinFormsStudio: React.FC<{
                 <span className="text-slate-300">
                   {workspaceTab === 'design' ? (
                     <>
-                      💡 <strong className="text-white">İpucu:</strong> Bileşeni sürükle, köşeden boyutlandır veya{' '}
+                      💡 <strong className="text-white">İpucu:</strong> Bileşeni sürükle (sağ tık ile de taşı/kaydır), köşeden boyutlandır veya{' '}
                       <strong className="text-indigo-300">ÇİFT TIKLA</strong> ile doğrudan{' '}
-                      <code className="text-amber-300">Click / Event</code> C# koduna geç!
+                      <code className="text-amber-300">Form1.cs</code> olay kodunu aç!
                     </>
                   ) : (
                     <>
@@ -1220,26 +1451,30 @@ export const WinFormsStudio: React.FC<{
                   <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => openEventInCodeEditor(selectedControl.name, selectedControl.kind)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-semibold cursor-pointer"
+                      onClick={() => openEventCodeForControl(selectedControl)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-semibold cursor-pointer"
                     >
                       <Zap className="w-3 h-3" />
-                      <span>{selectedControl.name}_{DEFAULT_EVENT_FOR_KIND[selectedControl.kind]} Koduna Git</span>
+                      <span>⚡ Olay Kodu Yaz ({selectedControl.name}_{DEFAULT_EVENT_FOR_KIND[selectedControl.kind]})</span>
                     </button>
                     <button
                       type="button"
                       onClick={handleDeleteSelected}
                       title="Seçili bileşeni sil (Delete)"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/40 text-rose-200 font-semibold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-200 font-semibold cursor-pointer"
                     >
                       <Trash2 className="w-3 h-3" />
-                      <span>Sil (Del)</span>
+                      <span>🗑️ Sil</span>
                     </button>
                   </div>
                 )}
               </div>
 
-              <div className="overflow-auto rounded-2xl border border-slate-700 bg-slate-200 shadow-xl">
+              <div
+                ref={canvasScrollRef}
+                onContextMenu={(e) => e.preventDefault()}
+                className="overflow-auto rounded-xl border border-slate-800 bg-slate-200"
+              >
                 {/* Windows Title Bar */}
                 <div className="bg-slate-900 text-white px-3.5 py-2 flex items-center justify-between border-b border-slate-700">
                   <div className="flex items-center gap-2 text-xs font-semibold">
@@ -1261,7 +1496,18 @@ export const WinFormsStudio: React.FC<{
                 {/* Interactive Form Canvas */}
                 <div
                   ref={surfaceRef}
-                  onPointerDown={() => {
+                  onContextMenu={(e) => e.preventDefault()}
+                  onPointerDown={(e) => {
+                    if (e.pointerType === 'mouse' && e.button === 2 && canvasScrollRef.current) {
+                      e.preventDefault();
+                      panStateRef.current = {
+                        startX: e.clientX,
+                        startY: e.clientY,
+                        origScrollLeft: canvasScrollRef.current.scrollLeft,
+                        origScrollTop: canvasScrollRef.current.scrollTop,
+                      };
+                      return;
+                    }
                     if (workspaceTab === 'design') setSelectedControlId('');
                   }}
                   onDoubleClick={(e) => {
@@ -1286,8 +1532,8 @@ export const WinFormsStudio: React.FC<{
                       <div className="rounded-xl border border-dashed border-slate-400 bg-white/75 px-6 py-5 max-w-sm space-y-1.5">
                         <div className="text-sm font-bold text-slate-800">Boş Windows Formu</div>
                         <p className="text-xs text-slate-600">
-                          Sol taraftaki <strong>Araç Kutusu</strong>ndan Button, TextBox, Label veya ListBox ekle.
-                          Kontrole <strong>çift tıklayınca</strong> C# Click/Event kodu otomatik açılır!
+                          <strong>Araçlar</strong> sekmesinden Button, TextBox, Label veya ListBox ekle.
+                          Kontrole <strong>çift tıkla</strong> veya <strong>⚡ Olay Kodu Yaz</strong> butonuna bas!
                         </p>
                       </div>
                     </div>
@@ -1299,8 +1545,14 @@ export const WinFormsStudio: React.FC<{
                     const isSel = ctl.id === selectedControlId;
                     const startDrag = (e: React.PointerEvent, mode: 'move' | 'resize') => {
                       if (workspaceTab !== 'design') return;
-                      if (e.pointerType === 'mouse' && e.button !== 0) return;
+                      if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 2) return;
                       e.stopPropagation();
+                      if (e.button === 2) e.preventDefault();
+                      try {
+                        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                      } catch {
+                        // Ignore synthetic events
+                      }
                       setSelectedControlId(ctl.id);
                       dragStateRef.current = {
                         id: ctl.id,
@@ -1336,6 +1588,7 @@ export const WinFormsStudio: React.FC<{
                     return (
                       <div
                         key={ctl.id}
+                        onContextMenu={(e) => e.preventDefault()}
                         onPointerDown={(e) => {
                           if (workspaceTab === 'design') {
                             startDrag(e, 'move');
@@ -1344,15 +1597,41 @@ export const WinFormsStudio: React.FC<{
                             setSelectedControlId(ctl.id);
                           }
                         }}
+                        onPointerUp={(e) => {
+                          try {
+                            if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+                              (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+                            }
+                          } catch {
+                            // Ignore
+                          }
+                          if (workspaceTab !== 'design') return;
+                          const ds = dragStateRef.current;
+                          if (ds && ds.id === ctl.id && !ds.moved && e.button !== 2) {
+                            const now = Date.now();
+                            if (
+                              lastTapRef.current &&
+                              lastTapRef.current.id === ctl.id &&
+                              now - lastTapRef.current.time <= 380
+                            ) {
+                              lastTapRef.current = null;
+                              dragStateRef.current = null;
+                              openEventCodeForControl(ctl);
+                              return;
+                            }
+                            lastTapRef.current = { id: ctl.id, time: now };
+                          }
+                        }}
                         onDoubleClick={(e) => {
                           if (workspaceTab !== 'design') return;
                           e.stopPropagation();
                           dragStateRef.current = null;
-                          openEventInCodeEditor(ctl.name, ctl.kind);
+                          lastTapRef.current = null;
+                          openEventCodeForControl(ctl);
                         }}
                         title={
                           workspaceTab === 'design'
-                            ? `${ctl.name} (${ctl.kind}) — Çift tıkla: Olay kodunu aç`
+                            ? `${ctl.name} (${ctl.kind}) — Çift tıkla: Olay kodunu aç · Sürükle: Taşı`
                             : ctl.name
                         }
                         style={{
@@ -1366,6 +1645,7 @@ export const WinFormsStudio: React.FC<{
                           ctl.kind === 'panel' ? 'z-0' : 'z-10'
                         }`}
                       >
+                        <div className={`w-full h-full ${workspaceTab === 'design' ? 'pointer-events-none' : ''}`}>
                         {ctl.kind === 'panel' && (
                           <div
                             className="w-full h-full rounded border border-slate-300 px-2.5 pt-1 text-[11px] font-semibold"
@@ -1739,21 +2019,58 @@ export const WinFormsStudio: React.FC<{
                           </div>
                         )}
 
+                        </div>
                         {workspaceTab === 'design' && isSel && (
                           <div
                             onPointerDown={(e) => startDrag(e, 'resize')}
                             title="Boyutlandırmak için sürükle"
-                            className="absolute -right-2 -bottom-2 sm:-right-1.5 sm:-bottom-1.5 w-5 h-5 sm:w-3.5 sm:h-3.5 rounded-sm bg-indigo-600 border-2 border-white cursor-nwse-resize touch-none z-30 shadow"
+                            className="absolute -right-2 -bottom-2 sm:-right-1.5 sm:-bottom-1.5 w-5 h-5 sm:w-3.5 sm:h-3.5 rounded-sm bg-indigo-600 border-2 border-white cursor-nwse-resize touch-none z-30"
                           />
                         )}
                       </div>
                     );
                   })}
 
+                  {/* Floating Quick Action Bar right above/below selected control in Design mode */}
+                  {workspaceTab === 'design' && selectedControl && (
+                    <div
+                      onPointerDown={(e) => e.stopPropagation()}
+                      onClick={(e) => e.stopPropagation()}
+                      style={{
+                        left: `${Math.max(4, Math.min(formW - 230, selectedControl.x))}px`,
+                        top: `${
+                          selectedControl.y >= 42
+                            ? selectedControl.y - 36
+                            : Math.min(formH - 36, selectedControl.y + selectedControl.h + 8)
+                        }px`,
+                      }}
+                      className="absolute z-30 inline-flex items-center gap-1 rounded-lg bg-slate-900 border border-slate-700 px-1.5 py-1 text-[11px] font-semibold text-white"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => openEventCodeForControl(selectedControl)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer whitespace-nowrap"
+                      >
+                        <Zap className="w-3 h-3" />
+                        <span>
+                          ⚡ Olay Kodu Yaz ({selectedControl.name}_{DEFAULT_EVENT_FOR_KIND[selectedControl.kind]})
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleDeleteSelected}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-rose-600/25 hover:bg-rose-600/40 text-rose-200 cursor-pointer whitespace-nowrap"
+                        title="Sil"
+                      >
+                        <span>🗑️ Sil</span>
+                      </button>
+                    </div>
+                  )}
+
                   {/* Modal MessageBox Simulation */}
                   {messageBoxes.length > 0 && (
                     <div className="absolute inset-0 z-40 bg-black/45 flex items-center justify-center p-4">
-                      <div className="w-full max-w-xs rounded-lg bg-white border border-slate-300 shadow-2xl overflow-hidden text-slate-900 animate-pop">
+                      <div className="w-full max-w-xs rounded-lg bg-white border border-slate-300 shadow-lg overflow-hidden text-slate-900 animate-pop">
                         <div className="bg-slate-800 text-white px-3 py-1.5 flex items-center justify-between text-xs font-bold">
                           <span>{messageBoxes[0].title}</span>
                           <button
@@ -1789,10 +2106,46 @@ export const WinFormsStudio: React.FC<{
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
-                  <span className="text-xs font-bold text-slate-300">Aktif Olay:</span>
+                  <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setFullFormDraft(buildFullFormClassCode(handlers, controls).code);
+                        setCodeViewMode('full');
+                        setErrorLine(null);
+                      }}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                        codeViewMode === 'full'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      📄 Tam Form1.cs (Gerçek C# Sınıfı)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setCodeViewMode('single');
+                        setErrorLine(null);
+                      }}
+                      className={`px-2.5 py-1 rounded-md cursor-pointer transition ${
+                        codeViewMode === 'single'
+                          ? 'bg-amber-600 text-white'
+                          : 'text-slate-400 hover:text-white'
+                      }`}
+                    >
+                      ⚡ Tek Olay Görünümü
+                    </button>
+                  </div>
+
                   <select
                     value={activeEventKey}
-                    onChange={(e) => setActiveEventKey(e.target.value)}
+                    onChange={(e) => {
+                      setActiveEventKey(e.target.value);
+                      setErrorLine(null);
+                    }}
                     className="max-w-full min-w-0 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-amber-300"
                   >
                     {allHandlerKeys.map((k) => (
@@ -1806,7 +2159,10 @@ export const WinFormsStudio: React.FC<{
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setWorkspaceTab('design')}
+                    onClick={() => {
+                      setWorkspaceTab('design');
+                      setMobilePane('canvas');
+                    }}
                     className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs text-slate-200 cursor-pointer"
                   >
                     ← Tasarıma Dön
@@ -1820,11 +2176,11 @@ export const WinFormsStudio: React.FC<{
                         mood: 'thinking',
                         question: `Bu C# WinForms olay kodunu (${activeEventKey}) inceleyip ne yaptığını anlatır mısın?`,
                         contextTopic: project.title,
-                        contextCode: `${classesCode}\n\n${activeHandlerCode}`,
+                        contextCode: codeViewMode === 'full' ? fullFormDraft : `${classesCode}\n\n${activeHandlerCode}`,
                         aiMode: 'review',
                       });
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600/20 border border-indigo-500/40 text-indigo-200 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-indigo-300 text-xs font-semibold cursor-pointer"
                   >
                     <Bot className="w-3.5 h-3.5" />
                     AI&apos;a Sor
@@ -1832,30 +2188,95 @@ export const WinFormsStudio: React.FC<{
                 </div>
               </div>
 
-              <div className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-xs text-slate-400">
-                <span className="text-indigo-400">private void</span>{' '}
-                <span className="text-amber-300 font-bold">{activeEventKey}</span>
-                (object sender, EventArgs e) {'{'}
-              </div>
+              {codeViewMode === 'full' ? (
+                <>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-xs text-slate-400 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      📄 <strong className="text-slate-200">Form1.cs</strong> — Odaklanılan metot:{' '}
+                      <span className="text-amber-300 font-bold">{activeEventKey}</span>
+                      {fullFormMethodLines[activeEventKey] && (
+                        <span className="text-slate-500 ml-1.5">
+                          (Satır {fullFormMethodLines[activeEventKey]})
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[11px] text-slate-500">
+                      Metot gövdelerine doğrudan yaz; değişiklikler anında olaylara kaydedilir.
+                    </span>
+                  </div>
 
-              <CodeEditor
-                value={activeHandlerCode}
-                onChange={(val) =>
-                  setHandlers((prev) => ({ ...prev, [activeEventKey]: val }))
-                }
-                language="csharp"
-                allowedLanguages={['csharp']}
-                onRun={() => {
-                  const [ctrlName, evName] = activeEventKey.split('_');
-                  const target = controls.find((c) => c.name === ctrlName);
-                  setWorkspaceTab('run');
-                  if (target) {
-                    executeControlEvent(target, evName || 'Click');
-                  }
-                }}
-                runLabel={`${activeEventKey} Test Et`}
-                minHeight="320px"
-              />
+                  <CodeEditor
+                    value={fullFormDraft}
+                    onChange={(val) => {
+                      setFullFormDraft(val);
+                      setErrorLine(null);
+                      setRuntimeError(null);
+                      const parsed = parseFullFormClassCode(val, handlers);
+                      setHandlers(parsed.handlers);
+                    }}
+                    language="csharp"
+                    allowedLanguages={['csharp']}
+                    activeLine={fullFormMethodLines[activeEventKey] ?? null}
+                    errorLine={errorLine}
+                    onRun={() => {
+                      const [ctrlName, evName] = activeEventKey.split('_');
+                      const target = controls.find((c) => c.name === ctrlName);
+                      if (target) {
+                        const ok = executeControlEvent(target, evName || 'Click');
+                        if (ok) {
+                          setWorkspaceTab('run');
+                          setMobilePane('canvas');
+                        }
+                      } else {
+                        setWorkspaceTab('run');
+                        setMobilePane('canvas');
+                      }
+                    }}
+                    runLabel={`${activeEventKey} Test Et`}
+                    minHeight="360px"
+                  />
+                </>
+              ) : (
+                <>
+                  <div className="rounded-xl border border-slate-800 bg-slate-950 px-3.5 py-2 font-mono text-xs text-slate-400">
+                    <span className="text-indigo-400">private void</span>{' '}
+                    <span className="text-amber-300 font-bold">{activeEventKey}</span>
+                    (object sender, EventArgs e) {'{'}
+                  </div>
+
+                  <CodeEditor
+                    value={activeHandlerCode}
+                    onChange={(val) => {
+                      setErrorLine(null);
+                      setRuntimeError(null);
+                      setHandlers((prev) => {
+                        const next = { ...prev, [activeEventKey]: val };
+                        setFullFormDraft(buildFullFormClassCode(next, controls).code);
+                        return next;
+                      });
+                    }}
+                    language="csharp"
+                    allowedLanguages={['csharp']}
+                    errorLine={errorLine}
+                    onRun={() => {
+                      const [ctrlName, evName] = activeEventKey.split('_');
+                      const target = controls.find((c) => c.name === ctrlName);
+                      if (target) {
+                        const ok = executeControlEvent(target, evName || 'Click');
+                        if (ok) {
+                          setWorkspaceTab('run');
+                          setMobilePane('canvas');
+                        }
+                      } else {
+                        setWorkspaceTab('run');
+                        setMobilePane('canvas');
+                      }
+                    }}
+                    runLabel={`${activeEventKey} Test Et`}
+                    minHeight="320px"
+                  />
+                </>
+              )}
             </div>
           )}
 
@@ -1884,7 +2305,7 @@ export const WinFormsStudio: React.FC<{
 
           {runtimeError && (
             <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3.5 py-2.5 text-xs text-rose-200 font-mono">
-              ❌ {runtimeError}
+              ❌ {errorLine ? `Satır ${errorLine}: ` : ''}{runtimeError}
             </div>
           )}
 
@@ -1898,7 +2319,7 @@ export const WinFormsStudio: React.FC<{
         </div>
 
         {/* RIGHT COLUMN (3 cols or 12 wide): Visual Studio Properties & Events Inspector */}
-        <div className={`${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-3'} space-y-3`}>
+        <div className={`${mobilePane === 'props' ? 'block' : 'hidden xl:block'} ${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-3'} space-y-3`}>
           <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
             {/* Inspector Header + Tabs */}
             <div className="px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">

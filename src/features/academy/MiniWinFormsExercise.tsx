@@ -296,10 +296,12 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
       setPreviewMsg(`▶ Canlı Çalıştırma: ${numCtrl.name}.Value = ${score} → ${lbl.name}.Text`);
       didAction = true;
     } else if (lbl) {
-      const lblAssign = code.match(/([a-zA-Z0-9_]+)\.Text\s*=\s*"([^"]*)"/);
+      const lblAssign = code.match(/([a-zA-Z0-9_]+)\.Text\s*=\s*"([^"]*)"(?:\s*\+\s*([a-zA-Z0-9_]+)\.Text)?/);
       if (lblAssign) {
         const targetName = lblAssign[1].toLowerCase();
-        const nextText = lblAssign[2];
+        const extraName = lblAssign[3]?.toLowerCase();
+        const extraCtrl = extraName ? controls.find((c) => c.name.toLowerCase() === extraName) : null;
+        const nextText = lblAssign[2] + (extraCtrl ? extraCtrl.text : '');
         setControls((prev) =>
           prev.map((c) =>
             c.name.toLowerCase() === targetName || c.id === lbl.id ? { ...c, text: nextText } : c
@@ -616,7 +618,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
       {/* Form Designer + Properties */}
       <div className="grid lg:grid-cols-12 gap-4">
         {/* Live Drag-and-Drop Windows Form Preview */}
-        <div className="lg:col-span-7 rounded-2xl border border-slate-700 bg-slate-900 overflow-hidden shadow-lg">
+        <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
           <div className="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-100 min-w-0">
               <AppWindow className="w-4 h-4 text-sky-400 shrink-0" />
@@ -688,7 +690,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                 {controls.map((ctrl) => {
                   const isSel = ctrl.id === selectedId;
                   const ring = isSel
-                    ? 'ring-2 ring-amber-400 border-amber-400 shadow-lg shadow-amber-500/10'
+                    ? 'ring-2 ring-amber-400 border-amber-400'
                     : 'border-slate-700 hover:border-slate-500';
                   return (
                     <div
@@ -1037,7 +1039,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
           <button
             type="button"
             onClick={handleVerify}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-sm text-slate-950 bg-emerald-400 hover:bg-emerald-300 transition cursor-pointer shadow-lg"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-semibold text-sm text-white bg-emerald-600 hover:bg-emerald-500 transition cursor-pointer"
           >
             <Check className="w-4 h-4" />
             <span>Formu &amp; Kodu Kontrol Et</span>

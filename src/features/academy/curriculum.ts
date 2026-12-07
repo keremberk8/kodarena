@@ -9547,6 +9547,470 @@ cout << (ort >= 85 ? "Takdir" : "Gecti") << endl;`,
           },
         ],
       },
+      {
+        id: 'u8-l6',
+        unitId: 'unit-8',
+        title: 'Arduino & C++ Sensör Modülleri: Mesafe, Nem ve Röle Mantığı',
+        subtitle: 'Gerçek sensör eşik değerleri (HC-SR04, DHT11/Toprak Nem) ve aktüatör kontrolü',
+        icon: '🔌',
+        xpReward: 115,
+        durationMin: 8,
+        conceptSummary:
+          'Arduino ve gömülü C++ sistemlerinde sensörler çevreden sayısal veri okur (mesafe cm, nem %, sıcaklık °C), kontrolcü ise bu veriyi eşik (threshold) değerlerle kıyaslayarak Buzzer, Fan veya 5V Röle gibi aktüatörleri tetikler. Aynı karar mantığı Python, C#, JS ve C++ dillerinin hepsinde birebir aynıdır!',
+        cheatCode: `// Sensör Eşik & Aktüatör Karar Mantığı:
+if (mesafe < 20) {
+    digitalWrite(BUZZER, HIGH); // Engel çok yakın!
+} else if (nem < 35) {
+    digitalWrite(ROLE, HIGH);   // Toprak kuru -> Sulama aç!
+} else {
+    digitalWrite(ROLE, LOW);    // Her şey normal
+}`,
+        cheatCodeByLang: {
+          python: `mesafe = 18
+nem = 45
+if mesafe < 20:
+    print("ALARM")
+elif nem < 35:
+    print("SULAMA_AC")
+else:
+    print("NORMAL")`,
+          csharp: `int mesafe = 18;
+int nem = 45;
+if (mesafe < 20) {
+    Console.WriteLine("ALARM");
+} else if (nem < 35) {
+    Console.WriteLine("SULAMA_AC");
+} else {
+    Console.WriteLine("NORMAL");
+}`,
+          javascript: `const mesafe = 18;
+const nem = 45;
+if (mesafe < 20) {
+    console.log("ALARM");
+} else if (nem < 35) {
+    console.log("SULAMA_AC");
+} else {
+    console.log("NORMAL");
+}`,
+          cpp: `int mesafe = 18;
+int nem = 45;
+if (mesafe < 20) {
+    cout << "ALARM" << endl;
+} else if (nem < 35) {
+    cout << "SULAMA_AC" << endl;
+} else {
+    cout << "NORMAL" << endl;
+}`,
+        },
+        lectureSlides: [
+          {
+            title: 'Sensör Oku → Eşikle Kıyasla → Aktüatörü Tetikle!',
+            emoji: '📏',
+            story:
+               'Arduino Laboratuvarında bağladığın HC-SR04 ultrasonik mesafe sensörü sana santimetre cinsinden mesafe verir. Diyelim ki akıllı park sensörü ya da akıllı sera yapıyorsun: mesafe 20 cm altına düşerse Buzzer ötmeli, toprak nemi %35 altına düşerse 5V Röle su pompasını açmalı!',
+            analogy:
+              'Evin termostatı gibidir: Termometre sıcaklığı ölçer (sensör), hedef derecenin altına düştüyse kombiyi çalıştırır (röle/aktüatör).',
+            hocaQuote:
+              'Donanım kodlamanın %80\'i sensörden gelen sayıyı doğru `if / else if / else` eşiklerine bağlamaktır!',
+            codeByLang: {
+              python: `mesafe = 15
+sicaklik = 31
+if mesafe < 20:
+    print("Buzzer: DIIT!")
+if sicaklik >= 28:
+    print("Fan: %90 Hız")`,
+              csharp: `int mesafe = 15;
+int sicaklik = 31;
+if (mesafe < 20) {
+    Console.WriteLine("Buzzer: DIIT!");
+}
+if (sicaklik >= 28) {
+    Console.WriteLine("Fan: %90 Hız");
+}`,
+              javascript: `const mesafe = 15;
+const sicaklik = 31;
+if (mesafe < 20) {
+    console.log("Buzzer: DIIT!");
+}
+if (sicaklik >= 28) {
+    console.log("Fan: %90 Hız");
+}`,
+              cpp: `int mesafe = 15;
+int sicaklik = 31;
+if (mesafe < 20) {
+    cout << "Buzzer: DIIT!" << endl;
+}
+if (sicaklik >= 28) {
+    cout << "Fan: %90 Hiz" << endl;
+}`,
+            },
+            memoryTrace: [
+              {
+                stepLabel: '1. Sensör Verisi Okundu',
+                codeLine: 'mesafe = 15; sicaklik = 31',
+                vars: { mesafe: '15 cm', sicaklik: '31 °C' },
+                output: '',
+                note: 'HC-SR04 ve DHT11 sensörlerinden anlık ölçümler alındı.',
+              },
+              {
+                stepLabel: '2. Mesafe Eşiği Kontrolü',
+                codeLine: 'if (mesafe < 20) -> true',
+                vars: { mesafe: '15', buzzer: 'HIGH (Aktif)' },
+                output: 'Buzzer: DIIT!',
+                note: '15 < 20 olduğu için uyarı sesi açıldı.',
+              },
+              {
+                stepLabel: '3. Sıcaklık ve Fan Kontrolü',
+                codeLine: 'if (sicaklik >= 28) -> true',
+                vars: { sicaklik: '31', fan_pwm: '230' },
+                output: 'Buzzer: DIIT!\nFan: %90 Hız',
+                note: 'Ortam 28°C üzerinde olduğu için soğutma fanı devreye girdi.',
+              },
+            ],
+          },
+          {
+            title: 'Röle (Relay) ve Histerezis: Titremeyi Önlemek',
+            emoji: '⚡',
+            story:
+              'Nem tam %35 sınırında gidip geliyorsa röle saniyede 10 kez açılıp kapanabilir (tık-tık-tık!). Bu yüzden gerçek mühendisler açma eşiğini %35, kapatma eşiğini %45 yapar. Ayrıca ilk kritik kontrol (ör. engel alarmı) her zaman önce kontrol edilir.',
+            analogy:
+              'Okul zili çalarken kapı kolunu bir saniyede 20 kez açıp kapatmazsın; bir kez açar, iş bitince kapatırsın!',
+            codeByLang: {
+              python: `nem = 28
+if nem < 35:
+    print("Röle AÇIK -> Sulama Başladı")
+else:
+    print("Röle KAPALI")`,
+              csharp: `int nem = 28;
+if (nem < 35) {
+    Console.WriteLine("Röle AÇIK -> Sulama Başladı");
+} else {
+    Console.WriteLine("Röle KAPALI");
+}`,
+              javascript: `const nem = 28;
+if (nem < 35) {
+    console.log("Röle AÇIK -> Sulama Başladı");
+} else {
+    console.log("Röle KAPALI");
+}`,
+              cpp: `int nem = 28;
+if (nem < 35) {
+    cout << "Role ACIK -> Sulama Basladi" << endl;
+} else {
+    cout << "Role KAPALI" << endl;
+}`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `mesafe = 32
+nem = 29
+if mesafe < 20:
+    print("ALARM: Engel cok yakin!")
+elif nem < 35:
+    print("ROLE ACIK: Toprak sulaniyor")
+else:
+    print("Sistem stabil")`,
+          csharp: `int mesafe = 32;
+int nem = 29;
+if (mesafe < 20) {
+    Console.WriteLine("ALARM: Engel cok yakin!");
+} else if (nem < 35) {
+    Console.WriteLine("ROLE ACIK: Toprak sulaniyor");
+} else {
+    Console.WriteLine("Sistem stabil");
+}`,
+          javascript: `const mesafe = 32;
+const nem = 29;
+if (mesafe < 20) {
+    console.log("ALARM: Engel cok yakin!");
+} else if (nem < 35) {
+    console.log("ROLE ACIK: Toprak sulaniyor");
+} else {
+    console.log("Sistem stabil");
+}`,
+          cpp: `int mesafe = 32;
+int nem = 29;
+if (mesafe < 20) {
+    cout << "ALARM: Engel cok yakin!" << endl;
+} else if (nem < 35) {
+    cout << "ROLE ACIK: Toprak sulaniyor" << endl;
+} else {
+    cout << "Sistem stabil" << endl;
+}`,
+        },
+        faq: [
+          {
+            q: 'Arduino\'da analogRead(A0) neden 0 ile 1023 arası değer döndürür?',
+            a: 'Arduino Uno/Nano üzerinde 10-bit ADC (Analog-Dijital Çevirici) bulunur: 2^10 = 1024 adım olduğu için 0V -> 0, 5V -> 1023 olarak okunur. `map(okunan, 0, 1023, 0, 100)` ile yüzdeye çevirebilirsin!',
+          },
+          {
+            q: '5V Röle neden doğrudan motor yerine kullanılır?',
+            a: 'Arduino pinleri çok düşük akım (20-40 mA) verebilir. Röle, küçük bir sinyalle yüksek güçlü su pompası veya lambayı güvenle açıp kapatan elektromanyetik anahtardır!',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u8-l6-e1',
+            type: 'predict',
+            prompt: 'Aşağıdaki akıllı sera sensör kodu çalıştırıldığında ekrana ne yazar?',
+            codeSnippet: `mesafe = 45
+nem = 25
+if mesafe < 20:
+    print("ALARM")
+elif nem < 35:
+    print("SULAMA_AC")
+else:
+    print("NORMAL")`,
+            options: ['SULAMA_AC', 'ALARM', 'NORMAL', 'Hata verir'],
+            correctAnswer: 'SULAMA_AC',
+            hint: 'mesafe 45 olduğu için ilk if (45 < 20) false olur; ardından nem < 35 kontrol edilir.',
+            explanation: '45 < 20 yanlış, 25 < 35 doğru olduğundan SULAMA_AC yazdırılır!',
+          },
+          {
+            id: 'u8-l6-e2',
+            type: 'code',
+            storyNote: 'Akıllı Sera & Güvenlik Röle Kontrolcüsü!',
+            prompt:
+              'Hazır gelen `mesafe` (cm) ve `nem` (%) değerlerine göre: `mesafe < 20` ise `ALARM`, değilse `nem < 35` ise `SULAMA_AC`, aksi halde `NORMAL` yazdır!',
+            starterCode: `# mesafe ve nem degiskenleri testlerden hazir geliyor
+`,
+            starterCodeByLang: {
+              python: `# mesafe ve nem değişkenleri testlerden hazır geliyor\n`,
+              csharp: `// mesafe ve nem değişkenleri testlerden hazır geliyor\n`,
+              javascript: `// mesafe ve nem değişkenleri testlerden hazır geliyor\n`,
+              cpp: `// mesafe ve nem değişkenleri testlerden hazır geliyor\n`,
+            },
+            language: 'cpp',
+            tests: [
+              { description: 'mesafe=12, nem=60 -> ALARM', presetVars: { mesafe: 12, nem: 60 }, expectedOutput: 'ALARM' },
+              { description: 'mesafe=40, nem=22 -> SULAMA_AC', presetVars: { mesafe: 40, nem: 22 }, expectedOutput: 'SULAMA_AC' },
+              { description: 'mesafe=50, nem=70 -> NORMAL', presetVars: { mesafe: 50, nem: 70 }, expectedOutput: 'NORMAL' },
+            ],
+            hint: 'if (mesafe < 20) ... else if (nem < 35) ... else ... yapısını kur!',
+            explanation: 'Harika! Sensör öncelik sırasını ve röle tetikleme mantığını tam oturttun!',
+          },
+        ],
+      },
+      {
+        id: 'u8-l7',
+        unitId: 'unit-8',
+        title: 'C# Hata Yakalama (try-catch) & Güvenli Giriş Dönüşümü',
+        subtitle: 'Kullanıcı harf veya boş veri girdiğinde form ve konsol uygulaman çökmesin',
+        icon: '🛟',
+        xpReward: 115,
+        durationMin: 8,
+        conceptSummary:
+          'Kullanıcı bir TextBox veya konsol satırına sayı yerine `"merhaba"` yazarsa `Convert.ToInt32()` programı çökertir (FormatException). Bunu önlemek için `try { ... } catch { ... }` bloğu ile hatayı yakalar veya `int.TryParse(girdi, out int sayi)` ile önce geçerli sayı olup olmadığını kontrol ederiz!',
+        cheatCode: `// 1. Yöntem: try-catch ile hata yakalama
+try {
+    int sayi = Convert.ToInt32(textBox1.Text);
+    label1.Text = "Karesi: " + (sayi * sayi);
+} catch (Exception ex) {
+    MessageBox.Show("Lütfen geçerli bir sayı gir!");
+}
+
+// 2. Yöntem: int.TryParse ile güvenli kontrol
+if (int.TryParse(textBox1.Text, out int n)) {
+    label1.Text = "Sayı: " + n;
+}`,
+        cheatCodeByLang: {
+          python: `girdi = "42"
+if girdi.isdigit():
+    sayi = int(girdi)
+    print("Sonuç:", sayi * 2)
+else:
+    print("Lütfen geçerli bir tam sayı gir!")`,
+          csharp: `string girdi = "abc";
+try {
+    int sayi = Convert.ToInt32(girdi);
+    Console.WriteLine("Sonuç: " + (sayi * 2));
+} catch (ex) {
+    Console.WriteLine("Hatalı giriş yakalandı!");
+}`,
+          javascript: `const girdi = "abc";
+try {
+    if (girdi.trim() === "" || Number.isNaN(Number(girdi))) throw new Error("Geçersiz sayı");
+    const sayi = Number(girdi);
+    console.log("Sonuç:", sayi * 2);
+} catch (ex) {
+    console.log("Hatalı giriş yakalandı!");
+}`,
+          cpp: `string girdi = "abc";
+try {
+    int sayi = stoi(girdi);
+    cout << "Sonuc: " << (sayi * 2) << endl;
+} catch (ex) {
+    cout << "Hatali giris yakalandi!" << endl;
+}`,
+        },
+        lectureSlides: [
+          {
+            title: 'Uygulamalar Neden Çöker ve try-catch Nasıl Kurtarır?',
+            emoji: '🛡️',
+            story:
+              'E-Okul not hesaplama formunda bir öğrenci 1. yazılı kutusuna yanlışlıkla `"yok"` yazıp Hesapla butonuna basarsa `Convert.ToInt32("yok")` hata fırlatır. `try` bloğu riskli kodu dener; hata çıkarsa program kapanmak yerine `catch` bloğuna atlar ve kullanıcıya nazik bir uyarı gösterir!',
+            analogy:
+              'Trapez akrobatının altındaki güvenlik ağıdır: akrobat düşerse gösteri bitmez, ağ onu yakalar!',
+            hocaQuote:
+              'Asla kullanıcıya güvenme — form veya konsol girdisi her zaman doğrulanmalı (`try-catch` veya `TryParse`)!',
+            codeByLang: {
+              python: `girdi = "abc"
+if girdi.isdigit():
+    print(int(girdi) + 10)
+else:
+    print("Güvenli uyarı: Sayı girilmedi!")`,
+              csharp: `string girdi = "abc";
+try {
+    int x = Convert.ToInt32(girdi);
+    Console.WriteLine(x + 10);
+} catch (ex) {
+    Console.WriteLine("Güvenli uyarı: Sayı girilmedi!");
+}`,
+              javascript: `const girdi = "abc";
+try {
+    const x = Number(girdi);
+    if (Number.isNaN(x)) throw new Error("NaN");
+    console.log(x + 10);
+} catch (ex) {
+    console.log("Güvenli uyarı: Sayı girilmedi!");
+}`,
+              cpp: `string girdi = "abc";
+try {
+    int x = stoi(girdi);
+    cout << (x + 10) << endl;
+} catch (ex) {
+    cout << "Guvenli uyari: Sayi girilmedi!" << endl;
+}`,
+            },
+            memoryTrace: [
+              {
+                stepLabel: '1. try Bloğu Başlıyor',
+                codeLine: 'int x = Convert.ToInt32("abc");',
+                vars: { girdi: '"abc"', durum: 'Dönüşüm deneniyor...' },
+                output: '',
+                note: '"abc" metni tam sayıya çevrilemediği için hata fırlatıldı!',
+              },
+              {
+                stepLabel: '2. catch Bloğu Devreye Girdi',
+                codeLine: 'catch (ex) { Console.WriteLine(...); }',
+                vars: { girdi: '"abc"', durum: 'Hata yakalandı 🛡️' },
+                output: 'Güvenli uyarı: Sayı girilmedi!',
+                note: 'Program çökmedi, kullanıcıya anlaşılır mesaj gösterildi.',
+              },
+            ],
+          },
+          {
+            title: 'Geçerli Sayı Geldiğinde Normal Akış Devam Eder',
+            emoji: '✅',
+            story:
+              'Eğer `try` içindeki dönüştürme hatasız tamamlanırsa `catch` bloğu tamamen atlanır ve normal hesaplama devam eder. Gerçek Visual Studio projelerinde hem `try-catch` hem de `int.TryParse(txtSayi.Text, out int sayi)` birlikte sıkça kullanılır.',
+            codeByLang: {
+              python: `girdi = "25"
+if girdi.isdigit():
+    print("Onaylandı:", int(girdi) * 2)
+else:
+    print("Hata")`,
+              csharp: `string girdi = "25";
+try {
+    int n = Convert.ToInt32(girdi);
+    Console.WriteLine("Onaylandı: " + (n * 2));
+} catch (ex) {
+    Console.WriteLine("Hata");
+}`,
+              javascript: `const girdi = "25";
+const n = Number(girdi);
+console.log("Onaylandı:", n * 2);`,
+              cpp: `string girdi = "25";
+int n = stoi(girdi);
+cout << "Onaylandi: " << (n * 2) << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `for girdi in ["15", "merhaba", "8"]:
+    if girdi.isdigit():
+        print(f"{girdi} -> 2 katı: {int(girdi) * 2}")
+    else:
+        print(f"{girdi} -> Geçersiz giriş engellendi!")`,
+          csharp: `string[] girdiler = { "15", "merhaba", "8" };
+foreach (string girdi in girdiler) {
+    try {
+        int sayi = Convert.ToInt32(girdi);
+        Console.WriteLine($"{girdi} -> 2 katı: {sayi * 2}");
+    } catch (ex) {
+        Console.WriteLine($"{girdi} -> Geçersiz giriş engellendi!");
+    }
+}`,
+          javascript: `for (const girdi of ["15", "merhaba", "8"]) {
+    try {
+        const sayi = Number(girdi);
+        if (girdi.trim() === "" || Number.isNaN(sayi)) throw new Error("NaN");
+        console.log(\`\${girdi} -> 2 katı: \${sayi * 2}\`);
+    } catch (ex) {
+        console.log(\`\${girdi} -> Geçersiz giriş engellendi!\`);
+    }
+}`,
+          cpp: `vector<string> girdiler = {"15", "merhaba", "8"};
+for (string girdi : girdiler) {
+    try {
+        int sayi = stoi(girdi);
+        cout << girdi << " -> 2 kati: " << (sayi * 2) << endl;
+    } catch (ex) {
+        cout << girdi << " -> Gecersiz giris engellendi!" << endl;
+    }
+}`,
+        },
+        faq: [
+          {
+            q: 'Visual Studio C#\'ta `int.TryParse` ile `try-catch` arasındaki fark nedir?',
+            a: '`int.TryParse(textBox1.Text, out int sayi)` hata fırlatmadan `true/false` döndürdüğü için form girişlerinde çok hızlıdır. `try-catch` ise dosya okuma, ağ bağlantısı veya bölme gibi beklenmedik tüm çalışma zamanı hatalarını yakalamak için kullanılır.',
+          },
+          {
+            q: '`finally` bloğu ne zaman çalışır?',
+            a: 'Hata çıksa da çıkmasa da `try` ve `catch` sonrasında mutlaka çalışan temizlik bloğudur (ör. dosya veya veritabanı bağlantısını kapatmak için).',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u8-l7-e1',
+            type: 'predict',
+            prompt: 'Bu güvenli giriş kontrolü çalıştırıldığında ekrana ne yazar?',
+            codeSnippet: `girdi = "not_yok"
+if girdi.isdigit():
+    print(int(girdi) * 2)
+else:
+    print("HATALI_GIRIS")`,
+            options: ['HATALI_GIRIS', '0', 'not_yok', 'Hata verir'],
+            correctAnswer: 'HATALI_GIRIS',
+            hint: '"not_yok" sadece rakamlardan oluşmadığı için isdigit() False döndürür.',
+            explanation: 'Doğrulama kontrolü hatalı veriyi yakalayıp çökmeden HATALI_GIRIS yazdırdı!',
+          },
+          {
+            id: 'u8-l7-e2',
+            type: 'code',
+            storyNote: 'Çökmeyen Güvenli Sayı Dönüştürücü!',
+            prompt:
+              'Hazır gelen `girdi` metnini güvenli şekilde tam sayıya çevirip 2 katını (`sayi * 2`) yazdır; eğer geçerli tam sayı değilse çökmeden `HATALI_GIRIS` yazdır!',
+            starterCode: `# girdi değişkeni testlerden string olarak hazır geliyor
+`,
+            starterCodeByLang: {
+              python: `# girdi değişkeni testlerden string olarak hazır geliyor\n`,
+              csharp: `// girdi değişkeni testlerden string olarak hazır geliyor\n`,
+              javascript: `// girdi değişkeni testlerden string olarak hazır geliyor\n`,
+              cpp: `// girdi değişkeni testlerden string olarak hazır geliyor\n`,
+            },
+            language: 'csharp',
+            tests: [
+              { description: 'girdi="21" -> 42', presetVars: { girdi: '21' }, expectedOutput: '42' },
+              { description: 'girdi="abc" -> HATALI_GIRIS', presetVars: { girdi: 'abc' }, expectedOutput: 'HATALI_GIRIS' },
+              { description: 'girdi="0" -> 0', presetVars: { girdi: '0' }, expectedOutput: '0' },
+            ],
+            hint: 'C#: try { int s = Convert.ToInt32(girdi); Console.WriteLine(s * 2); } catch (ex) { Console.WriteLine("HATALI_GIRIS"); }',
+            explanation: 'Tebrikler! Artık kullanıcı ne yazarsa yazsın uygulaman asla çökmeyecek! 🛡️',
+          },
+        ],
+      },
     ],
   },
 
@@ -10147,6 +10611,319 @@ console.log(u.ozet());`,
             },
             hint: 'Forma RadioButton, NumericUpDown, Button ve Label ekle ve kontrol şartını kodla.',
             explanation: 'Tebrikler! Bölüm 9 görsel form nesnelerinin tamamını başarıyla yönettin! 🏆',
+          },
+        ],
+      },
+      {
+        id: 'u9-l7',
+        unitId: 'unit-9',
+        title: 'Gerçek Form1.cs Yapısı: EventArgs ve Çoklu Buton Yönetimi',
+        subtitle: 'partial class Form1 : Form içinde birden fazla Click olayını koordine etme',
+        icon: '🧩',
+        xpReward: 125,
+        durationMin: 8,
+        conceptSummary:
+          'Gerçek Visual Studio C# projelerinde tüm olaylar `public partial class Form1 : Form` sınıfının içindeki ayrı metotlar olarak yazılır (`button1_Click`, `button2_Click`). Her butonun `(object sender, EventArgs e)` imzası vardır ve hepsi aynı formdaki `textBox1` ve `label1` nesnelerine erişebilir!',
+        cheatCode: `public partial class Form1 : Form
+{
+    private void button1_Click(object sender, EventArgs e)
+    {
+        label1.Text = "Merhaba " + textBox1.Text;
+    }
+
+    private void button2_Click(object sender, EventArgs e)
+    {
+        textBox1.Text = "";
+        label1.Text = "Temizlendi";
+    }
+}`,
+        cheatCodeByLang: {
+          python: `text_box = "Ada"
+label = ""
+label = "Merhaba " + text_box
+print(label)
+text_box = ""
+label = "Temizlendi"
+print(label)`,
+          csharp: `string textBox1Text = "Ada";
+string label1Text = "Merhaba " + textBox1Text;
+Console.WriteLine(label1Text);
+label1Text = "Temizlendi";
+Console.WriteLine(label1Text);`,
+          javascript: `let textBox1Text = "Ada";
+let label1Text = "Merhaba " + textBox1Text;
+console.log(label1Text);
+label1Text = "Temizlendi";
+console.log(label1Text);`,
+          cpp: `string textBox1Text = "Ada";
+string label1Text = "Merhaba " + textBox1Text;
+cout << label1Text << endl;
+label1Text = "Temizlendi";
+cout << label1Text << endl;`,
+        },
+        lectureSlides: [
+          {
+            title: 'Form1.cs Dosyası Aslında Tek Bir C# Sınıfıdır!',
+            emoji: '📄',
+            story:
+              'Visual Studio\'da bir butona çift tıkladığında yeni bir dosya açılmaz; `Form1` sınıfının içine `private void button1_Click(object sender, EventArgs e)` metodu eklenir. İkinci bir buton (ör. Temizle) eklediğinde aynı sınıfın içine `button2_Click` metodu gelir!',
+            analogy:
+              'Bir sınıf odası (`Form1`) içinde farklı görevlere bakan iki öğrenci (`button1_Click` ve `button2_Click`) aynı tahtayı (`label1`) güncelleyebilir!',
+            hocaQuote:
+              '`WinForms Stüdyosu`nda da artık **Tam Form1.cs** moduyla bu gerçek sınıf yapısını birebir görüp düzenleyebilirsin!',
+            codeByLang: {
+              python: `durum = "Hazır"
+def btn_onayla():
+    return "Onaylandı!"
+def btn_temizle():
+    return "Temizlendi"
+print(btn_onayla(), "|", btn_temizle())`,
+              csharp: `static string Button1Click(string ad) { return "Merhaba " + ad; }
+static string Button2Click() { return "Temizlendi"; }
+Console.WriteLine(Button1Click("Kerem"));
+Console.WriteLine(Button2Click());`,
+              javascript: `function button1Click(ad) { return "Merhaba " + ad; }
+function button2Click() { return "Temizlendi"; }
+console.log(button1Click("Kerem"));
+console.log(button2Click());`,
+              cpp: `string button1Click(string ad) { return "Merhaba " + ad; }
+string button2Click() { return "Temizlendi"; }
+cout << button1Click("Kerem") << endl;
+cout << button2Click() << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `mesaj = "Bekleniyor"
+mesaj = "Kaydedildi: Kerem"
+print(mesaj)
+mesaj = "Sıfırlandı"
+print(mesaj)`,
+          csharp: `string mesaj = "Kaydedildi: Kerem";
+Console.WriteLine(mesaj);
+mesaj = "Sıfırlandı";
+Console.WriteLine(mesaj);`,
+          javascript: `let mesaj = "Kaydedildi: Kerem";
+console.log(mesaj);
+mesaj = "Sıfırlandı";
+console.log(mesaj);`,
+          cpp: `string mesaj = "Kaydedildi: Kerem";
+cout << mesaj << endl;
+mesaj = "Sifirlandi";
+cout << mesaj << endl;`,
+        },
+        faq: [
+          {
+            q: '`partial class Form1 : Form` ne anlama gelir?',
+            a: '`partial` sınıfın iki dosyaya bölünebilmesini sağlar: tasarım kodları `Form1.Designer.cs` içinde gizli tutulur, senin yazdığın olay kodları ise temiz şekilde `Form1.cs` içinde durur!',
+          },
+          {
+            q: '`(object sender, EventArgs e)` parametreleri ne işe yarar?',
+            a: '`sender` olayı tetikleyen kontrolü (ör. hangi butona basıldığını), `e` ise olaya ait ek bilgileri taşır.',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l7-e1',
+            type: 'winforms',
+            storyNote: 'İki Butonlu Gerçek Form1.cs Sınıfı!',
+            prompt:
+              'Araç Kutusundan forma en az 2 `Button`, 1 `TextBox` ve 1 `Label` ekle. Ardından `Form1` sınıfı içinde hem `button1_Click` hem de `button2_Click` olay metotlarını kullanarak `label1.Text` değerini güncelle!',
+            winformsTask: {
+              formTitle: 'Form1.cs — Çoklu Buton Yönetimi',
+              requiredControls: [
+                { type: 'Button', minCount: 2 },
+                { type: 'TextBox', minCount: 1 },
+                { type: 'Label', minCount: 1 },
+              ],
+              starterCode: `public partial class Form1 : Form\n{\n    private void button1_Click(object sender, EventArgs e)\n    {\n        label1.Text = "Merhaba " + textBox1.Text;\n    }\n\n    private void button2_Click(object sender, EventArgs e)\n    {\n        // Temizle butonu tıklandığında label1.Text'i sıfırla:\n        \n    }\n}`,
+              mustIncludeCode: ['button1_Click', 'button2_Click', 'label1.Text'],
+              hint: 'button2_Click içine: textBox1.Text = ""; label1.Text = "Temizlendi"; yazabilirsin.',
+            },
+            hint: 'Forma 2 tane + Button, 1 + TextBox, 1 + Label ekle ve button2_Click içinde label1.Text güncelle.',
+            explanation: 'Harika! Artık gerçek `Form1.cs` sınıfı içinde birden fazla olayı aynı anda yönetebiliyorsun!',
+          },
+          {
+            id: 'u9-l7-e2',
+            type: 'predict',
+            prompt: 'Kullanıcı önce "Kaydet" (button1) sonra "Temizle" (button2) butonuna basarsa son durumda ekranda ne yazar?',
+            codeSnippet: `label_text = "Boş"
+label_text = "Kaydedildi"
+label_text = "Temizlendi"
+print(label_text)`,
+            options: ['Temizlendi', 'Kaydedildi', 'Boş', 'Hata verir'],
+            correctAnswer: 'Temizlendi',
+            hint: 'En son çalışan buton olayı `label_text` değerini neye eşitledi?',
+            explanation: 'İkinci buton olayı en son çalıştığı için `label_text` son değer olarak "Temizlendi" kalır!',
+          },
+        ],
+      },
+      {
+        id: 'u9-l8',
+        unitId: 'unit-9',
+        title: 'Kapsamlı WinForms Kulüp Kayıt & İlerleme Uygulaması',
+        subtitle: 'TextBox, ComboBox, CheckBox, ProgressBar, ListBox ve Button bir arada!',
+        icon: '🏆',
+        xpReward: 150,
+        durationMin: 10,
+        conceptSummary:
+          'Bölüm 9 Final Projesinde tüm WinForms kontrollerini tek bir kulüp kayıt ekranında birleştiriyoruz: Öğrenci adını `TextBox`tan, ekibini `ComboBox`tan, onay durumunu `CheckBox`tan okuyup `ListBox` listesine ekliyor ve kayıt doluluğunu `ProgressBar` ile gösteriyoruz!',
+        cheatCode: `private void button1_Click(object sender, EventArgs e)
+{
+    string ad = textBox1.Text;
+    string ekip = comboBox1.SelectedItem?.ToString() ?? "Genel";
+    if (checkBox1.Checked) {
+        listBox1.Items.Add("⭐ " + ad + " (" + ekip + ")");
+        progressBar1.Value = 100;
+    }
+}`,
+        cheatCodeByLang: {
+          python: `ad = "Zeynep"
+ekip = "Robotik"
+onay = True
+if onay:
+    print("⭐ " + ad + " (" + ekip + ")")
+    print("İlerleme: %100")`,
+          csharp: `string ad = "Zeynep";
+string ekip = "Robotik";
+bool onay = true;
+if (onay) {
+    Console.WriteLine("⭐ " + ad + " (" + ekip + ")");
+    Console.WriteLine("İlerleme: %100");
+}`,
+          javascript: `const ad = "Zeynep", ekip = "Robotik", onay = true;
+if (onay) {
+    console.log("⭐ " + ad + " (" + ekip + ")");
+    console.log("İlerleme: %100");
+}`,
+          cpp: `string ad = "Zeynep";
+string ekip = "Robotik";
+bool onay = true;
+if (onay) {
+    cout << "* " << ad << " (" << ekip << ")" << endl;
+    cout << "Ilerleme: %100" << endl;
+}`,
+        },
+        lectureSlides: [
+          {
+            title: '6 Kontrolü Tek Bir Kulüp Kayıt Ekranında Birleştirmek',
+            emoji: '🏆',
+            story:
+              'Gerçek bir masaüstü uygulaması asla tek bir butondan ibaret değildir. Üye adını yaz (`TextBox`), kulüp birimini seç (`ComboBox`), kuralları onayla (`CheckBox`), kaydet butonuna bas (`Button`): kayıt listeye düşsün (`ListBox`) ve kayıt barı dolsun (`ProgressBar`)!',
+            analogy:
+              'Bir orkestra şefi gibisin: 6 farklı enstrüman (kontrol) tek bir nota kağıdından (`button1_Click`) uyum içinde çalar!',
+            codeByLang: {
+              python: `uyeler = []
+ad = "Deniz"
+ekip = "C# Masaüstü"
+uyeler.append(f"{ad} [{ekip}]")
+print("Kayıt:", uyeler[0], "| Doluluk: %100")`,
+              csharp: `List<string> uyeler = new List<string>();
+string ad = "Deniz";
+string ekip = "C# Masaüstü";
+uyeler.Add($"{ad} [{ekip}]");
+Console.WriteLine($"Kayıt: {uyeler[0]} | Doluluk: %100");`,
+              javascript: `const uyeler = [];
+const ad = "Deniz", ekip = "C# Masaüstü";
+uyeler.push(\`\${ad} [\${ekip}]\`);
+console.log(\`Kayıt: \${uyeler[0]} | Doluluk: %100\`);`,
+              cpp: `cout << "Kayit: Deniz [C# Masaustu] | Doluluk: %100" << endl;`,
+            },
+          },
+        ],
+        tryItCode: {
+          python: `kayitlar = []
+ad = "Kerem"
+ekip = "Oyun Geliştirme"
+onayli = True
+if onayli and len(ad) > 0:
+    kayitlar.append(f"{ad} - {ekip}")
+print("Toplam Kayıt:", len(kayitlar))
+print("Son Üye:", kayitlar[-1])`,
+          csharp: `List<string> kayitlar = new List<string>();
+string ad = "Kerem";
+string ekip = "Oyun Geliştirme";
+bool onayli = true;
+if (onayli && ad.Length > 0) {
+    kayitlar.Add($"{ad} - {ekip}");
+}
+Console.WriteLine("Toplam Kayıt: " + kayitlar.Count);
+Console.WriteLine("Son Üye: " + kayitlar[0]);`,
+          javascript: `const kayitlar = [];
+const ad = "Kerem", ekip = "Oyun Geliştirme", onayli = true;
+if (onayli && ad.length > 0) {
+    kayitlar.push(\`\${ad} - \${ekip}\`);
+}
+console.log("Toplam Kayıt:", kayitlar.length);
+console.log("Son Üye:", kayitlar[0]);`,
+          cpp: `vector<string> kayitlar;
+string ad = "Kerem";
+string ekip = "Oyun Gelistirme";
+bool onayli = true;
+if (onayli && ad.length() > 0) {
+    kayitlar.push_back(ad + " - " + ekip);
+}
+cout << "Toplam Kayit: " << kayitlar.size() << endl;
+cout << "Son Uye: " << kayitlar[0] << endl;`,
+        },
+        faq: [
+          {
+            q: 'Kayıt eklenirken ProgressBar değerini %100 yerine kademeli nasıl artırırım?',
+            a: '`progressBar1.Value = Math.Min(100, listBox1.Items.Count * 20);` yazarsan her yeni üyede çubuk %20 ilerler ve %100 sınırını asla aşmaz!',
+          },
+        ],
+        exercises: [
+          {
+            id: 'u9-l8-e1',
+            type: 'winforms',
+            storyNote: 'Bölüm 9 Final Projesi: Tam Kulüp Kayıt Formu!',
+            prompt:
+              'Araç Kutusundan forma `TextBox`, `ComboBox`, `CheckBox`, `ProgressBar`, `ListBox` ve `Button` ekle! Kodda `textBox1.Text`, `comboBox1.SelectedItem`, `checkBox1.Checked`, `listBox1.Items.Add` ve `progressBar1.Value` ifadelerinin hepsini birleştir!',
+            winformsTask: {
+              formTitle: 'Kulüp Kayıt & İlerleme Formu',
+              requiredControls: [
+                { type: 'TextBox', minCount: 1 },
+                { type: 'ComboBox', minCount: 1 },
+                { type: 'CheckBox', minCount: 1 },
+                { type: 'ProgressBar', minCount: 1 },
+                { type: 'ListBox', minCount: 1 },
+                { type: 'Button', minCount: 1 },
+              ],
+              starterCode: `private void button1_Click(object sender, EventArgs e)\n{\n    string ad = textBox1.Text;\n    string ekip = comboBox1.SelectedItem?.ToString() ?? "";\n    // checkBox1.Checked kontrolü yap, listBox1.Items.Add ile ekle ve progressBar1.Value = 100 ayarla:\n    \n}`,
+              mustIncludeCode: [
+                'textBox1.Text',
+                'comboBox1.SelectedItem',
+                'checkBox1.Checked',
+                'listBox1.Items.Add',
+                'progressBar1.Value',
+              ],
+              hint: 'if (checkBox1.Checked) { listBox1.Items.Add(ad + " - " + ekip); progressBar1.Value = 100; }',
+            },
+            hint: '6 kontrolü de (+ TextBox, + ComboBox, + CheckBox, + ProgressBar, + ListBox, + Button) eklediğinden emin ol!',
+            explanation: 'EFSANE! Tüm WinForms kontrollerini tek bir profesyonel uygulamada birleştirdin! 🎓🏆',
+          },
+          {
+            id: 'u9-l8-e2',
+            type: 'code',
+            storyNote: 'ProgressBar Doluluk Hesaplayıcı!',
+            prompt:
+              'Hazır gelen `uyeSayisi` için her üye %25 ilerleme sağlasın; ancak ProgressBar sınırı %100 olduğu için sonucu en fazla `100` olacak şekilde hesaplayıp yazdır!',
+            starterCode: `# uyeSayisi testlerden hazır geliyor (1 üye = 25, max 100)
+`,
+            starterCodeByLang: {
+              python: `# uyeSayisi testlerden hazır geliyor (1 üye = 25, max 100)\n`,
+              csharp: `// uyeSayisi testlerden hazır geliyor (1 üye = 25, max 100)\n`,
+              javascript: `// uyeSayisi testlerden hazır geliyor (1 üye = 25, max 100)\n`,
+              cpp: `// uyeSayisi testlerden hazır geliyor (1 üye = 25, max 100)\n`,
+            },
+            language: 'csharp',
+            tests: [
+              { description: 'uyeSayisi=2 -> 50', presetVars: { uyeSayisi: 2 }, expectedOutput: '50' },
+              { description: 'uyeSayisi=6 -> 100 (üst sınır!)', presetVars: { uyeSayisi: 6 }, expectedOutput: '100' },
+              { description: 'uyeSayisi=0 -> 0', presetVars: { uyeSayisi: 0 }, expectedOutput: '0' },
+            ],
+            hint: 'C#: Console.WriteLine(Math.Min(100, uyeSayisi * 25)); | Python: print(min(100, uyeSayisi * 25))',
+            explanation: 'Tebrikler! ProgressBar taşma korumasını (clamping) da ustaca uyguladın! 🏆',
           },
         ],
       },
