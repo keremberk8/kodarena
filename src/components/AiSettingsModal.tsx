@@ -16,9 +16,8 @@ interface AiSettingsModalProps {
   onClose: () => void;
 }
 
-const PROVIDER_ORDER: AiProvider[] = ['openrouter', 'claude', 'openai', 'gemini', 'server'];
-
 export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose }) => {
+  const providers = Object.values(PROVIDER_PRESETS);
   const [form, setForm] = useState<UserAiSettings>(() => loadUserAiSettings());
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -27,7 +26,13 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
 
   useEffect(() => {
     if (open) {
-      setForm(loadUserAiSettings());
+      const loaded = loadUserAiSettings();
+      const validPreset = PROVIDER_PRESETS[loaded.provider] ?? Object.values(PROVIDER_PRESETS)[0];
+      setForm({
+        provider: validPreset.id,
+        apiKey: loaded.apiKey,
+        model: loaded.model || validPreset.models[0]?.id || '',
+      });
       setTestResult(null);
       setSavedNote(false);
     }
@@ -35,14 +40,15 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
 
   if (!open) return null;
 
-  const preset = PROVIDER_PRESETS[form.provider];
+  const preset = PROVIDER_PRESETS[form.provider] ?? providers[0];
 
   const handleSelectProvider = (provider: AiProvider) => {
     sound.click();
-    const firstModel = PROVIDER_PRESETS[provider].models[0]?.id ?? '';
+    const nextPreset = PROVIDER_PRESETS[provider] ?? providers[0];
+    const firstModel = nextPreset.models[0]?.id ?? '';
     setForm((prev) => ({
       ...prev,
-      provider,
+      provider: nextPreset.id,
       model: firstModel,
     }));
     setTestResult(null);
@@ -66,7 +72,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
   };
 
   const handleTest = async () => {
-    if (testing) return;
+    if (testing || !form.apiKey.trim()) return;
     sound.click();
     setTesting(true);
     setTestResult(null);
@@ -89,18 +95,18 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
-      <div className="w-full max-w-xl rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 shadow-2xl space-y-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-bold text-white">
-                AI Sağlayıcı, Claude / Codex &amp; Model Ayarları
+                Kişisel AI Sağlayıcı &amp; Model Ayarları
               </h2>
               <p className="text-xs text-slate-400">
-                Kendi OpenRouter, Claude, OpenAI / Codex veya Gemini anahtarını bağla.
+                OpenRouter, Gemini, Groq, DeepSeek, Mistral, OpenAI, Claude veya xAI anahtarını bağla.
               </p>
             </div>
           </div>
@@ -114,35 +120,36 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
           </button>
         </div>
 
-        {/* Güvenlik Uyarısı */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
+        {/* Güvenlik ve Gizlilik Notu */}
+        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <span>
-            API anahtarın <strong>sadece senin tarayıcında</strong> (localStorage) saklanır; kodda
-            gömülü değildir ve sunucuda kaydedilmez.
+            API anahtarın <strong>yalnızca senin hesabına özeldir</strong> ve sadece senin
+            cihazında (localStorage) saklanır. Sunucuya kaydedilmez ve başka hiçbir üyeyle
+            paylaşılmaz.
           </span>
         </div>
 
-        {/* Sağlayıcı Seçimi */}
+        {/* Sağlayıcı Seçimi (8 Sağlayıcı) */}
         <div className="space-y-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            1. Sağlayıcı Seç
+            1. Sağlayıcı Seç ({providers.length} Sağlayıcı)
           </label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-            {PROVIDER_ORDER.map((pid) => {
-              const active = form.provider === pid;
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {providers.map((p) => {
+              const active = form.provider === p.id;
               return (
                 <button
-                  key={pid}
+                  key={p.id}
                   type="button"
-                  onClick={() => handleSelectProvider(pid)}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  onClick={() => handleSelectProvider(p.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer truncate ${
                     active
                       ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
                       : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  {PROVIDER_PRESETS[pid].label}
+                  {p.label}
                 </button>
               );
             })}
@@ -151,52 +158,50 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         </div>
 
         {/* API Key Girişi */}
-        {form.provider !== 'server' && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                2. {preset.label} API Anahtarı
-              </label>
-              {preset.docsUrl && (
-                <a
-                  href={preset.docsUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] text-sky-300 underline hover:text-sky-200"
-                >
-                  Anahtar Al →
-                </a>
-              )}
-            </div>
-            <div className="relative flex items-center gap-2">
-              <input
-                type={showKey ? 'text' : 'password'}
-                value={form.apiKey}
-                onChange={(e) => {
-                  setForm((prev) => ({ ...prev, apiKey: e.target.value }));
-                  setTestResult(null);
-                }}
-                placeholder={preset.keyPlaceholder}
-                autoComplete="off"
-                spellCheck={false}
-                className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey((s) => !s)}
-                className="absolute right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
-                aria-label={showKey ? 'Anahtarı gizle' : 'Anahtarı göster'}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+              2. {preset.label} API Anahtarı
+            </label>
+            {preset.docsUrl && (
+              <a
+                href={preset.docsUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="text-[11px] text-sky-300 underline hover:text-sky-200"
               >
-                {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+                Anahtar Al →
+              </a>
+            )}
           </div>
-        )}
+          <div className="relative flex items-center gap-2">
+            <input
+              type={showKey ? 'text' : 'password'}
+              value={form.apiKey}
+              onChange={(e) => {
+                setForm((prev) => ({ ...prev, apiKey: e.target.value }));
+                setTestResult(null);
+              }}
+              placeholder={preset.keyPlaceholder}
+              autoComplete="off"
+              spellCheck={false}
+              className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowKey((s) => !s)}
+              className="absolute right-2.5 p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer"
+              aria-label={showKey ? 'Anahtarı gizle' : 'Anahtarı göster'}
+            >
+              {showKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
+        </div>
 
         {/* Model Seçimi */}
         <div className="space-y-2">
           <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            {form.provider === 'server' ? '2. Sunucu Modeli' : '3. Model Seç veya Yaz'}
+            3. Model Seç veya Yaz
           </label>
           <div className="flex flex-wrap gap-1.5">
             {preset.models.map((m) => {
@@ -220,15 +225,13 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               );
             })}
           </div>
-          {form.provider !== 'server' && (
-            <input
-              type="text"
-              value={form.model}
-              onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
-              placeholder="İstersen özel model ID yaz (örn. claude-sonnet-4-20250514 veya codex-mini-latest)"
-              className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
-            />
-          )}
+          <input
+            type="text"
+            value={form.model}
+            onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
+            placeholder="İstersen özel model ID yaz (örn. gemini-2.5-flash veya claude-sonnet-4-20250514)"
+            className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+          />
         </div>
 
         {/* Test Sonucu */}
@@ -254,7 +257,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={testing || (form.provider !== 'server' && !form.apiKey.trim())}
+              disabled={testing || !form.apiKey.trim()}
               onClick={() => void handleTest()}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-slate-200 border border-slate-700 transition cursor-pointer"
             >

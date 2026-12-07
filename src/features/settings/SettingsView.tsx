@@ -842,15 +842,36 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {userKeyReady ? 'Kendi Anahtarın Bağlı' : 'Anahtar Girilmemiş'}
               </span>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 text-xs space-y-1">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 text-xs space-y-1.5">
               <div className="text-slate-400">
-                Sağlayıcı:{' '}
-                <strong className="text-white">{PROVIDER_PRESETS[aiInfo.provider]?.label}</strong>
+                Aktif Sağlayıcı:{' '}
+                <strong className="text-white">
+                  {PROVIDER_PRESETS[aiInfo.provider]?.label ||
+                    Object.values(PROVIDER_PRESETS)[0]?.label ||
+                    'OpenRouter'}
+                </strong>
               </div>
               <div className="text-slate-400 font-mono truncate">
                 Model: <span className="text-sky-300">{aiInfo.model}</span>
               </div>
+              <div className="pt-1 flex flex-wrap gap-1">
+                {Object.values(PROVIDER_PRESETS).map((p) => (
+                  <span
+                    key={p.id}
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                      aiInfo.provider === p.id
+                        ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                        : 'bg-[#131C2E] border-slate-800 text-slate-400'
+                    }`}
+                  >
+                    {p.label}
+                  </span>
+                ))}
+              </div>
             </div>
+            <p className="text-[11px] text-slate-400 leading-relaxed">
+              🔒 API anahtarın yalnızca senin hesabına özeldir; sadece bu tarayıcıda saklanır ve başka hiçbir kulüp üyesiyle paylaşılmaz.
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"

@@ -1788,11 +1788,25 @@ function tryCasualChat(rawQ: string, normQ: string, lang: CodeLanguage): MentorR
     };
   }
 
-  // 4) Kimsin / Ne işe yararsın
-  if (hasPhrase(['kimsin', 'adin ne', 'sen nesin', 'ne ise yararsin', 'neler yapabilirsin'])) {
+  // 4) Kimsin / Kendini tanıt / Ne işe yararsın
+  if (
+    hasWord(['kimsin']) ||
+    hasPhrase([
+      'sen kimsin',
+      'adin ne',
+      'kimsin',
+      'nesin sen',
+      'sen nesin',
+      'kendini tanit',
+      'kimin yapay zekasisin',
+      'yapay zeka misin',
+      'ne ise yararsin',
+      'neler yapabilirsin',
+    ])
+  ) {
     return {
       answer:
-        'Ben **Kod Hoca**! 🦉🧑‍🏫 Kulübün en samimi rehberiyim. Sana:\n• Takıldığın konuyu **aşırı basit dille** anlatırım,\n• Yapıştırdığın **hatalı kodu** inceleyip hatayı gösteririm,\n• Başlangıç/Orta/İleri seviyene göre oyun ve alıştırma öneririm!',
+        'Ben Kod Hoca! 👨‍🏫 KODARENA lise kodlama kulübünün yazılım ve donanım rehberiyim. Sana:\n• Takıldığın konuyu **aşırı basit Türkçe** ile anlatırım,\n• Yapıştırdığın **hatalı kodu** inceleyip hatayı gösteririm,\n• C# WinForms, Python, Arduino, algoritma mantığı ve oyunlarda adım adım yol gösteririm!',
       followUps: [
         'C# Hesap Makinesi nasıl yapılır?',
         'Neden = yerine == kullanıyoruz?',

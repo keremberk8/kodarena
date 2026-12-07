@@ -5,6 +5,7 @@ import {
   Dices,
   KeyRound,
   Lightbulb,
+  Maximize2,
   MessageCircleQuestion,
   Minimize2,
   PlaySquare,
@@ -55,9 +56,24 @@ interface ChatMessage {
   text?: string;
   reply?: MentorReply;
   unlockedBadge?: boolean;
+  requiresPersonalKey?: boolean;
   aiFallbackNote?: string;
   aiModelUsed?: string;
   timestamp: number;
+}
+
+const MASCOT_MINIMIZED_KEY = 'kodarena_mascot_minimized_v1';
+
+function loadInitialMinimized(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const saved = window.localStorage.getItem(MASCOT_MINIMIZED_KEY);
+    if (saved === 'true') return true;
+    if (saved === 'false') return false;
+  } catch {
+    // ignore storage errors
+  }
+  return window.innerWidth < 768;
 }
 
 const LANG_ORDER: CodeLanguage[] = ['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript'];
@@ -196,7 +212,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   );
   const [showBubble, setShowBubble] = useState<boolean>(true);
   const [bubbleHovered, setBubbleHovered] = useState<boolean>(false);
-  const [minimized, setMinimized] = useState<boolean>(false);
+  const [minimized, setMinimized] = useState<boolean>(() => loadInitialMinimized());
   const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
   const [drawerTab, setDrawerTab] = useState<'chat' | 'wardrobe' | 'studio'>('chat');
   const [studioState, setStudioState] = useState<MascotAnimState>('idle');
@@ -291,10 +307,22 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
     };
   }, []);
 
-  // Duolingo tarzi aralıklı komik maskot belirmesi (odak oyunlari haric)
+  // Persist minimized preference in localStorage
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem(MASCOT_MINIMIZED_KEY, minimized ? 'true' : 'false');
+    } catch {
+      // ignore storage errors
+    }
+  }, [minimized]);
+
+  // Duolingo tarzi aralıklı komik maskot belirmesi (odak oyunlari haric, kucultulmusken acilmaz)
   useEffect(() => {
     const nudgeTimer = window.setInterval(() => {
-      if (drawerOpenRef.current || HIGH_FOCUS_ROUTES.has(routeRef.current)) return;
+      if (drawerOpenRef.current || minimizedRef.current || HIGH_FOCUS_ROUTES.has(routeRef.current)) {
+        return;
+      }
       const moods: MascotMood[] = ['wave', 'happy', 'cool', 'celebrate'];
       const pickedMood = moods[Math.floor(Math.random() * moods.length)];
       if (profileRef.current.mascotOutfit === 'auto') {
@@ -305,9 +333,6 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         tempOutfitTimerRef.current = window.setTimeout(() => setTempOutfit(null), 6500);
       }
       const msg = getRandomDuolingoNudge(profileRef.current.preferredLanguage);
-      if (minimizedRef.current) {
-        setMinimized(false);
-      }
       triggerMood(pickedMood, 2600);
       showSpeechBubble(msg, 6500);
     }, 45000);
@@ -320,8 +345,13 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   useEffect(() => {
     if (isFirstMount.current) {
       isFirstMount.current = false;
-      triggerMood('wave', 2800);
-      showSpeechBubble(getRandomQuip(route, profileRef.current.preferredLanguage), 6500);
+      const initialQuip = getRandomQuip(route, profileRef.current.preferredLanguage);
+      if (!minimizedRef.current) {
+        triggerMood('wave', 2800);
+        showSpeechBubble(initialQuip, 6500);
+      } else {
+        setBubbleText(initialQuip);
+      }
       return;
     }
 
@@ -337,12 +367,12 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
     }
   }, [route, triggerMood, showSpeechBubble]);
 
-  // Auto-scroll chat when new messages arrive or drawer opens
+  // Auto-scroll chat when new messages arrive, thinking state changes, or drawer opens
   useEffect(() => {
     if (drawerOpen && drawerTab === 'chat') {
-      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-  }, [messages, drawerOpen, drawerTab]);
+  }, [messages.length, isThinking, drawerOpen, drawerTab]);
 
   const handleAskQuestion = useCallback(
     async (
@@ -398,9 +428,10 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         return;
       }
 
-      // 1. Önce OpenRouter AI sunucusunu dene (ayarlıysa gerçek yapay zeka yanıt verir)
+      // 1. Önce kullanıcının kişisel AI anahtarını / sunucuyu dene
       let finalReply: MentorReply | null = null;
       let usedAi = false;
+      let requiresPersonalKey = false;
       let aiModelUsed: string | undefined;
       let aiFallbackNote: string | undefined;
 
@@ -452,6 +483,13 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               'Neden böyle çalışıyor, mantığı nedir?',
             ],
           };
+        } else if (aiRes.requiresPersonalKey) {
+          requiresPersonalKey = true;
+          setAiConfigured(false);
+          aiFallbackNote =
+            aiRes.error ||
+            aiRes.detail ||
+            'Kendi kişisel API anahtarını eklediğinde yapay zeka canlı yanıt verir.';
         } else if (aiRes.error && !aiRes.fallback) {
           // Rate limit / kota uyarısı
           finalReply = {
@@ -483,6 +521,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           role: 'mentor',
           reply: finalReply!,
           unlockedBadge: isFirstQuestion,
+          requiresPersonalKey: usedAi ? false : requiresPersonalKey,
           aiFallbackNote: usedAi ? undefined : aiFallbackNote,
           aiModelUsed,
           timestamp: replyTime,
@@ -590,15 +629,24 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
       tapStreakRef.current = { count: 0, lastTs: now };
       const cur = profileRef.current;
       const newBadge = !cur.badges.includes('secret_finder');
-      onUpdateProfileRef.current((p) =>
-        awardXp(p, 20, newBadge ? 'secret_finder' : undefined)
-      );
-      sound.levelUp();
-      triggerMood('celebrate', 3200);
-      showSpeechBubble(
-        '🥚 GİZLİ SÜRPRİZ! 7 kere dürttün, lahmacun & cips partisini açtın! +20 XP + Easter Egg Avcısı rozeti! 🫓🥤',
-        8500
-      );
+      if (newBadge) {
+        onUpdateProfileRef.current((p) =>
+          p.badges.includes('secret_finder') ? p : awardXp(p, 20, 'secret_finder')
+        );
+        sound.levelUp();
+        triggerMood('celebrate', 3200);
+        showSpeechBubble(
+          '🥚 GİZLİ SÜRPRİZ! 7 kere dürttün, lahmacun & cips partisini açtın! +20 XP + Easter Egg Avcısı rozeti! 🫓🥤',
+          8500
+        );
+      } else {
+        sound.powerup();
+        triggerMood('celebrate', 3200);
+        showSpeechBubble(
+          '🥚 Yine 7 kere dürttün aslanım! Cips kola partisi devam ediyor ama gizli +20 XP ödülünü zaten kapmıştın! 🫓🥤😄',
+          7000
+        );
+      }
       return;
     }
 
@@ -875,12 +923,31 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
 
                         {msg.aiModelUsed && (
                           <div className="text-[10.5px] text-emerald-300/80 flex items-center gap-1 pt-0.5">
-                            <span>✨ OpenRouter AI</span>
+                            <span>✨ Yapay Zeka</span>
                             <span className="text-slate-500">· {msg.aiModelUsed}</span>
                           </div>
                         )}
 
-                        {msg.aiFallbackNote && (
+                        {msg.requiresPersonalKey && (
+                          <div className="rounded-xl bg-amber-500/10 border border-amber-400/30 p-2.5 space-y-2">
+                            <div className="text-[11px] text-amber-200 leading-relaxed">
+                              🔑 {msg.aiFallbackNote || 'Gerçek yapay zeka yanıtları için kendi API anahtarını ekle.'}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sound.click();
+                                window.dispatchEvent(new CustomEvent('kodarena:open-ai-settings'));
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold transition cursor-pointer"
+                            >
+                              <KeyRound className="w-3.5 h-3.5" />
+                              <span>AI Ayarlarını Aç (Anahtar Gir)</span>
+                            </button>
+                          </div>
+                        )}
+
+                        {!msg.requiresPersonalKey && msg.aiFallbackNote && (
                           <div className="rounded-lg bg-slate-900/90 border border-slate-700/80 px-2.5 py-1.5 text-[11px] text-amber-200/90">
                             ℹ️ Yerel Mod: {msg.aiFallbackNote}
                           </div>
@@ -1184,25 +1251,27 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   }
 
   // ============================================================================
-  // Render: Minimized Compact Pill
+  // Render: Minimized Compact Unobtrusive Corner Pill
   // ============================================================================
   if (minimized) {
     return (
-      <div className="fixed bottom-4 right-4 z-40 flex items-center gap-1.5">
+      <div className="fixed bottom-3 right-3 z-40 flex items-center gap-1 rounded-full bg-slate-900/90 backdrop-blur-sm border border-indigo-500/35 shadow-lg shadow-slate-950/70 p-1">
         <button
           type="button"
           onClick={() => handleOpenDrawer('chat')}
-          className="relative flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full bg-slate-900/95 hover:bg-slate-800 border border-indigo-500/40 hover:border-indigo-400 shadow-xl shadow-slate-950/70 transition-all cursor-pointer active:scale-95"
+          className="relative flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full hover:bg-slate-800/90 transition-colors cursor-pointer active:scale-95"
           title="Kod Hoca'ya soru sor"
         >
           <img
             src={spriteUrl}
             alt="Kod Hoca"
-            className="w-8 h-8 object-contain rounded-full bg-indigo-500/15"
+            className="w-6 h-6 object-contain rounded-full bg-indigo-500/15"
           />
-          <span className="text-xs font-semibold text-slate-100">💬 Kod Hoca</span>
+          <span className="text-[11px] font-semibold text-slate-200 hidden sm:inline">
+            Kod Hoca
+          </span>
           {unreadPulse && (
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
           )}
         </button>
         <button
@@ -1214,10 +1283,11 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             triggerMood('wave', 1800);
             showSpeechBubble(bubbleText || getRandomQuip(route, profile.preferredLanguage), 6000);
           }}
-          className="px-2.5 py-2 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-700/80 text-[11px] font-semibold text-slate-300 hover:text-white shadow-lg transition-colors cursor-pointer"
-          title="Kod Hoca'yı geri büyüt"
+          className="p-1.5 rounded-full hover:bg-slate-800 text-slate-400 hover:text-white transition-colors cursor-pointer"
+          title="Kod Hoca'yı büyüt"
+          aria-label="Kod Hoca'yı büyüt"
         >
-          Göster
+          <Maximize2 className="w-3 h-3" />
         </button>
       </div>
     );
