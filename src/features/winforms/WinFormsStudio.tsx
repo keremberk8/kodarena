@@ -599,7 +599,7 @@ export const WinFormsStudio: React.FC<{
   } | null>(null);
 
   useEffect(() => {
-    const onMove = (ev: MouseEvent) => {
+    const onMove = (ev: PointerEvent) => {
       const ds = dragStateRef.current;
       if (!ds) return;
       const dx = ev.clientX - ds.startX;
@@ -628,11 +628,13 @@ export const WinFormsStudio: React.FC<{
     const onUp = () => {
       dragStateRef.current = null;
     };
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onUp);
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
     return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onUp);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
     };
   }, [formH, formW]);
 
@@ -983,7 +985,7 @@ export const WinFormsStudio: React.FC<{
   const activeHandlerCode = handlers[activeEventKey] ?? '';
 
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24">
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24 overflow-x-clip">
       <PageHeaderBar
         title="C# WinForms & OOP Tasarım Stüdyosu"
         subtitle="Visual Studio tarzı Form Tasarımcısı: Araç ekle, kontrole ÇİFT TIKLA olay kodunu aç, Çalıştır Modunda test et"
@@ -1052,13 +1054,13 @@ export const WinFormsStudio: React.FC<{
                   <div className="text-[10px] font-bold uppercase tracking-wider text-slate-500 px-1">
                     {grp.group}
                   </div>
-                  <div className="space-y-1">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-1 gap-1">
                     {grp.items.map((tool) => (
                       <button
                         key={tool.kind}
                         type="button"
                         onClick={() => handleAddControl(tool)}
-                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/50 text-xs font-medium text-slate-200 transition cursor-pointer"
+                        className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 hover:border-indigo-500/50 text-xs font-medium text-slate-200 transition cursor-pointer min-w-0"
                       >
                         <span className="flex items-center gap-1.5 truncate">
                           <span>{tool.icon}</span>
@@ -1215,7 +1217,7 @@ export const WinFormsStudio: React.FC<{
                   )}
                 </span>
                 {selectedControl && workspaceTab === 'design' && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => openEventInCodeEditor(selectedControl.name, selectedControl.kind)}
@@ -1259,7 +1261,7 @@ export const WinFormsStudio: React.FC<{
                 {/* Interactive Form Canvas */}
                 <div
                   ref={surfaceRef}
-                  onMouseDown={() => {
+                  onPointerDown={() => {
                     if (workspaceTab === 'design') setSelectedControlId('');
                   }}
                   onDoubleClick={(e) => {
@@ -1295,8 +1297,9 @@ export const WinFormsStudio: React.FC<{
                     if (workspaceTab === 'run' && ctl.visible === false) return null;
 
                     const isSel = ctl.id === selectedControlId;
-                    const startDrag = (e: React.MouseEvent, mode: 'move' | 'resize') => {
+                    const startDrag = (e: React.PointerEvent, mode: 'move' | 'resize') => {
                       if (workspaceTab !== 'design') return;
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       e.stopPropagation();
                       setSelectedControlId(ctl.id);
                       dragStateRef.current = {
@@ -1315,8 +1318,8 @@ export const WinFormsStudio: React.FC<{
                     const designOutline =
                       workspaceTab === 'design'
                         ? isSel
-                          ? 'ring-2 ring-indigo-600 cursor-move'
-                          : 'hover:ring-1 hover:ring-indigo-400 cursor-move'
+                          ? 'ring-2 ring-indigo-600 cursor-move touch-none'
+                          : 'hover:ring-1 hover:ring-indigo-400 cursor-move touch-none'
                         : isSel
                         ? 'ring-1 ring-indigo-500/40'
                         : '';
@@ -1333,7 +1336,7 @@ export const WinFormsStudio: React.FC<{
                     return (
                       <div
                         key={ctl.id}
-                        onMouseDown={(e) => {
+                        onPointerDown={(e) => {
                           if (workspaceTab === 'design') {
                             startDrag(e, 'move');
                           } else {
@@ -1738,9 +1741,9 @@ export const WinFormsStudio: React.FC<{
 
                         {workspaceTab === 'design' && isSel && (
                           <div
-                            onMouseDown={(e) => startDrag(e, 'resize')}
+                            onPointerDown={(e) => startDrag(e, 'resize')}
                             title="Boyutlandırmak için sürükle"
-                            className="absolute -right-1.5 -bottom-1.5 w-3.5 h-3.5 rounded-sm bg-indigo-600 border border-white cursor-nwse-resize z-30"
+                            className="absolute -right-2 -bottom-2 sm:-right-1.5 sm:-bottom-1.5 w-5 h-5 sm:w-3.5 sm:h-3.5 rounded-sm bg-indigo-600 border-2 border-white cursor-nwse-resize touch-none z-30 shadow"
                           />
                         )}
                       </div>
@@ -1785,12 +1788,12 @@ export const WinFormsStudio: React.FC<{
           {workspaceTab === 'code' && (
             <div className="space-y-3">
               <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   <span className="text-xs font-bold text-slate-300">Aktif Olay:</span>
                   <select
                     value={activeEventKey}
                     onChange={(e) => setActiveEventKey(e.target.value)}
-                    className="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-amber-300"
+                    className="max-w-full min-w-0 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-amber-300"
                   >
                     {allHandlerKeys.map((k) => (
                       <option key={k} value={k}>
@@ -1859,7 +1862,7 @@ export const WinFormsStudio: React.FC<{
           {/* TAB 4: MODELS.CS CLASSES */}
           {workspaceTab === 'classes' && (
             <div className="space-y-2.5">
-              <div className="rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5 flex items-center justify-between text-xs text-slate-300">
+              <div className="rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
                 <span>🧱 Form olaylarının kullandığı tüm OOP sınıfları (`class`, `constructor`, `override`) burada tanımlanır.</span>
                 <button
                   type="button"

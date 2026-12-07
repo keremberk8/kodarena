@@ -1,12 +1,17 @@
-import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { io } from 'socket.io-client';
+import { MessageSquare, X } from 'lucide-react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
 import { AppSettings, applyAppSettingsToDom, loadAppSettings } from './utils/appSettings';
+import { setActiveAiUser } from './utils/aiSettings';
 import { sound } from './utils/sound';
 import {
   AuthAccount,
   AuthSession,
+  ClubChatMessage,
   ClubConfig,
+  DirectMessage,
   fetchClubConfig,
   loadAuthSession,
   logoutAuthSession,
@@ -95,6 +100,13 @@ export function App() {
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [duelTarget, setDuelTarget] = useState<string | null>(null);
   const [dmTarget, setDmTarget] = useState<string | null>(null);
+  const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [chatToast, setChatToast] = useState<{
+    id: string;
+    sender: string;
+    preview: string;
+    isDm: boolean;
+  } | null>(null);
 
   const invitedBy = useMemo(() => {
     try {
@@ -249,6 +261,10 @@ export function App() {
   };
 
   const handleNavigate = (nextRoute: AppRoute) => {
+    if (nextRoute === 'community') {
+      setUnreadChatCount(0);
+      setChatToast(null);
+    }
     if (nextRoute !== route) {
       setRouteHistory((prev) => [...prev.slice(-19), route]);
       setRoute(nextRoute);
@@ -272,6 +288,119 @@ export function App() {
 
   const showAuthGate = forceAuthScreen || (!authSession && !guestMode);
   const isAdminUser = authSession?.role === 'superadmin' || authSession?.role === 'admin';
+  const authUsername = authSession?.username ?? null;
+
+  const routeRef = useRef<AppRoute>(route);
+  routeRef.current = route;
+  const authUsernameRef = useRef<string | null>(authUsername);
+  authUsernameRef.current = authUsername;
+  const profileNameRef = useRef<string>(profile.name);
+  profileNameRef.current = profile.name;
+  const soundEnabledRef = useRef<boolean>(profile.soundEnabled);
+  soundEnabledRef.current = profile.soundEnabled;
+  const toastTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setActiveAiUser(authUsername);
+  }, [authUsername]);
+
+  useEffect(() => {
+    if (route === 'community') {
+      setUnreadChatCount(0);
+      setChatToast(null);
+    }
+  }, [route]);
+
+  useEffect(() => {
+    if (showAuthGate) return;
+    const socket = io({ transports: ['websocket', 'polling'] });
+
+    const matchesCurrentUser = (candidate?: string | null) => {
+      const clean = (candidate || '').trim().toLowerCase();
+      if (!clean) return false;
+      const myAuth = (authUsernameRef.current || '').trim().toLowerCase();
+      const myProfile = (profileNameRef.current || '').trim().toLowerCase();
+      return (Boolean(myAuth) && clean === myAuth) || (Boolean(myProfile) && clean === myProfile);
+    };
+
+    const handleIncomingChat = (
+      id: string,
+      sender: string,
+      rawMessage: string,
+      hasAudio: boolean,
+      audioDurationSec: number | undefined,
+      isDm: boolean
+    ) => {
+      if (routeRef.current === 'community') return;
+      setUnreadChatCount((prev) => prev + 1);
+      if (soundEnabledRef.current) {
+        sound.powerup();
+      }
+
+      const cleanText = rawMessage.trim();
+      const rawPreview = cleanText
+        ? cleanText
+        : hasAudio
+        ? `🎤 Sesli mesaj${audioDurationSec ? ` (${Math.round(audioDurationSec)}sn)` : ''}`
+        : 'Yeni kod / mesaj';
+      const preview = rawPreview.length > 64 ? `${rawPreview.slice(0, 64)}…` : rawPreview;
+
+      setChatToast({ id, sender, preview, isDm });
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = window.setTimeout(() => {
+        setChatToast(null);
+      }, 7500);
+
+      if (typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'granted') {
+        try {
+          const notif = new Notification(
+            isDm ? `💬 @${sender} (Özel Mesaj)` : `💬 @${sender} · Kulüp Sohbet`,
+            { body: preview }
+          );
+          notif.onclick = () => {
+            window.focus();
+            if (isDm) setDmTarget(sender);
+            handleNavigate('community');
+            notif.close();
+          };
+        } catch {
+          // Ignore Notification errors on restricted mobile webviews
+        }
+      }
+    };
+
+    socket.on('club:chat:new', (msg: ClubChatMessage) => {
+      if (!msg?.id) return;
+      if (matchesCurrentUser(msg.author)) return;
+      handleIncomingChat(
+        msg.id,
+        msg.author,
+        msg.message || '',
+        Boolean(msg.audioData),
+        msg.audioDurationSec,
+        false
+      );
+    });
+
+    socket.on('club:dm:new', (msg: DirectMessage) => {
+      if (!msg?.id) return;
+      if (matchesCurrentUser(msg.from)) return;
+      if (!matchesCurrentUser(msg.to)) return;
+      handleIncomingChat(
+        msg.id,
+        msg.from,
+        msg.message || '',
+        Boolean(msg.audioData),
+        msg.audioDurationSec,
+        true
+      );
+    });
+
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      socket.disconnect();
+    };
+  }, [showAuthGate]);
 
   if (showAuthGate) {
     return (
@@ -331,9 +460,58 @@ export function App() {
         authUsername={authSession?.username ?? null}
         authRole={authSession?.role}
         clubConfig={clubConfig}
+        unreadChatCount={unreadChatCount}
         onOpenLogin={() => setForceAuthScreen(true)}
         onLogout={handleLogout}
       />
+
+      {chatToast && route !== 'community' && (
+        <div className="fixed top-20 left-3 right-3 sm:left-auto sm:right-5 sm:w-[400px] z-50 animate-pop">
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => {
+              sound.click();
+              if (chatToast.isDm) setDmTarget(chatToast.sender);
+              handleNavigate('community');
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                if (chatToast.isDm) setDmTarget(chatToast.sender);
+                handleNavigate('community');
+              }
+            }}
+            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-emerald-500/45 bg-[#131C2E]/95 backdrop-blur-md shadow-2xl hover:border-emerald-400 transition cursor-pointer"
+          >
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 flex items-center justify-center shrink-0">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 flex-1 text-xs">
+                <div className="text-slate-100 truncate">
+                  <span className="font-bold text-emerald-300">💬 @{chatToast.sender}:</span>{' '}
+                  <span className="text-slate-200">{chatToast.preview}</span>
+                </div>
+                <div className="text-[11px] font-semibold text-emerald-400">
+                  {chatToast.isDm ? 'Özel Mesaj · ' : ''}Sohbeti Aç →
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setChatToast(null);
+              }}
+              className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 shrink-0 cursor-pointer"
+              aria-label="Bildirimi kapat"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+      )}
 
       <main className="flex-1">
         <Suspense

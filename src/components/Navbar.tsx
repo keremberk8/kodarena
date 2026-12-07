@@ -30,6 +30,7 @@ import {
   LogIn,
   LogOut,
   Menu,
+  MessageSquare,
   Settings,
   Shield,
   Shirt,
@@ -40,7 +41,6 @@ import {
   Trophy,
   Unlock,
   UserPlus,
-  Users,
   Volume2,
   VolumeX,
   X,
@@ -56,6 +56,7 @@ interface NavbarProps {
   authUsername: string | null;
   authRole?: UserRole;
   clubConfig?: ClubConfig;
+  unreadChatCount?: number;
   onOpenLogin: () => void;
   onLogout: () => void;
 }
@@ -85,6 +86,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   authUsername,
   authRole = 'member',
   clubConfig,
+  unreadChatCount = 0,
   onOpenLogin,
   onLogout,
 }) => {
@@ -109,12 +111,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const disabledSet = new Set(clubConfig?.disabledModules || []);
 
+  const showCommunity = isAdmin || !disabledSet.has('community');
+
   const primaryNav = (
     [
       { id: 'home', label: 'Ana Sayfa', icon: <Home className="w-4 h-4" /> },
       { id: 'academy', label: 'Akademi', icon: <BookOpen className="w-4 h-4" /> },
       { id: 'practice', label: 'Pratik', icon: <Target className="w-4 h-4" /> },
       { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-4 h-4" />, matchPrefix: 'game' },
+      { id: 'community', label: 'Sohbet', icon: <MessageSquare className="w-4 h-4" /> },
       { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-4 h-4" /> },
     ] as { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[]
   ).filter((item) => isAdmin || !disabledSet.has(item.id));
@@ -123,7 +128,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     [
       { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
       { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
-      { id: 'community', label: 'Topluluk & Sohbet', desc: 'Toplu / Özel Mesaj & Kod Panosu', icon: <Users className="w-4 h-4" /> },
       { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
       { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
       { id: 'sandbox', label: 'Çalışma Odası', desc: 'Konsol & Gerçek Derleyici', icon: <Terminal className="w-4 h-4" /> },
@@ -200,23 +204,24 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <div className="font-bold tracking-tight text-sm sm:text-base text-white">
                   {clubConfig?.siteName || 'KODARENA'}
                 </div>
-                <div className="text-[10px] font-medium text-slate-400 hidden xl:block truncate max-w-[160px]">
+                <div className="text-[10px] font-medium text-slate-400 hidden 2xl:block truncate max-w-[160px]">
                   {clubConfig?.siteSubtitle || 'Kodlama & Kulüp Platformu'}
                 </div>
               </div>
             </button>
           </div>
 
-          {/* Center: Clean Desktop Nav (Compact so PC never overflows) */}
-          <nav className="hidden lg:flex items-center gap-1 min-w-0">
+          {/* Center: Clean Desktop Nav (Spacious, never overflows) */}
+          <nav className="hidden lg:flex items-center gap-1.5 min-w-0">
             {primaryNav.map((item) => {
               const active = isNavActive(item);
+              const badgeCount = item.id === 'community' ? unreadChatCount : 0;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigateAndClose(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap cursor-pointer ${
+                  className={`relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap cursor-pointer ${
                     active
                       ? 'bg-emerald-500 text-slate-950 font-semibold'
                       : 'text-slate-300 hover:text-white hover:bg-[#131C2E]'
@@ -224,6 +229,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 >
                   {item.icon}
                   <span>{item.label}</span>
+                  {badgeCount > 0 && (
+                    <span
+                      className={`ml-0.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center leading-none ${
+                        active ? 'bg-slate-950 text-emerald-300' : 'bg-rose-500 text-white'
+                      }`}
+                    >
+                      {badgeCount > 99 ? '99+' : badgeCount}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -296,15 +310,37 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </nav>
 
-          {/* Right Controls: Invite + APK + AI + Level + Lang + Sound + Profile */}
+          {/* Right Controls: Mobile 1-click Chat + Compact Utilities */}
           <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+            {showCommunity && (
+              <button
+                type="button"
+                onClick={() => navigateAndClose('community')}
+                className={`lg:hidden relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                  route === 'community'
+                    ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                    : 'border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-slate-200'
+                }`}
+                title="Kulüp Sohbeti"
+                aria-label="Sohbet"
+              >
+                <MessageSquare className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sohbet</span>
+                {unreadChatCount > 0 && (
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold inline-flex items-center justify-center leading-none">
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
                 sound.click();
                 onOpenInvite();
               }}
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-sky-300 transition cursor-pointer"
+              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#131C2E] hover:bg-slate-800 text-xs font-medium text-sky-300 transition cursor-pointer"
               title="Arkadaşını Davet Et"
             >
               <UserPlus className="w-3.5 h-3.5" />
@@ -314,7 +350,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <a
               href="/downloads/KODARENA.apk"
               download="KODARENA.apk"
-              className="hidden xl:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition"
+              className="hidden 2xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 text-xs font-semibold text-emerald-300 transition"
               title="Android APK İndir"
             >
               <Smartphone className="w-3.5 h-3.5" />
@@ -327,7 +363,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 onOpenAiSettings();
               }}
-              className={`relative inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
+              className={`relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition cursor-pointer ${
                 userKeyActive
                   ? 'border-emerald-500/30 bg-[#131C2E] hover:bg-slate-800 text-slate-200'
                   : 'border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-200'
@@ -344,7 +380,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </button>
 
             {/* Level Picker */}
-            <div className="relative hidden md:block">
+            <div className="relative hidden xl:block">
               <button
                 type="button"
                 onClick={() => {
@@ -457,7 +493,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={toggleSound}
-              className="hidden sm:inline-flex p-2 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer"
+              className="hidden xl:inline-flex p-2 rounded-lg bg-[#131C2E] hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer"
               title={profile.soundEnabled ? 'Sesi Kapat' : 'Sesi Aç'}
             >
               {profile.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
@@ -466,7 +502,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => navigateAndClose('settings')}
-              className={`p-2 rounded-lg border transition cursor-pointer ${
+              className={`hidden sm:inline-flex p-2 rounded-lg border transition cursor-pointer ${
                 route === 'settings'
                   ? 'bg-emerald-500 text-slate-950 border-emerald-500'
                   : 'bg-[#131C2E] hover:bg-slate-800 border-slate-800 text-slate-300 hover:text-white'
@@ -532,19 +568,31 @@ export const Navbar: React.FC<NavbarProps> = ({
             <div className="grid grid-cols-2 gap-2">
               {[...primaryNav, ...studioNav].map((item) => {
                 const active = route === item.id;
+                const badgeCount = item.id === 'community' ? unreadChatCount : 0;
                 return (
                   <button
                     key={item.id}
                     type="button"
                     onClick={() => navigateAndClose(item.id)}
-                    className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer min-w-0 ${
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer min-w-0 ${
                       active
                         ? 'bg-emerald-500 text-slate-950 border-emerald-500'
                         : 'bg-[#0B1220] border-slate-800 text-slate-200'
                     }`}
                   >
-                    {item.icon}
-                    <span className="truncate">{item.label}</span>
+                    <span className="flex items-center gap-2 min-w-0">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {badgeCount > 0 && (
+                      <span
+                        className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold inline-flex items-center justify-center shrink-0 ${
+                          active ? 'bg-slate-950 text-emerald-300' : 'bg-rose-500 text-white'
+                        }`}
+                      >
+                        {badgeCount > 99 ? '99+' : badgeCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}

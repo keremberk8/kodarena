@@ -839,6 +839,53 @@ export const ArduinoStudio: React.FC<{
     };
   };
 
+  useEffect(() => {
+    const onPointerMove = (ev: PointerEvent) => {
+      const oDrag = orbitDragRef.current;
+      if (oDrag) {
+        const dx = ev.clientX - oDrag.startX;
+        const dy = ev.clientY - oDrag.startY;
+        setCamRotateY(Math.max(-45, Math.min(45, oDrag.origRotY + dx * 0.28)));
+        setCamRotateX(Math.max(0, Math.min(58, oDrag.origRotX - dy * 0.28)));
+        return;
+      }
+      const drag = compDragRef.current;
+      if (drag) {
+        const pt = toSvgPoint(ev.clientX, ev.clientY);
+        const dx = pt.x - drag.startSvgX;
+        const dy = pt.y - drag.startSvgY;
+        setComponents((prev) =>
+          prev.map((c) => {
+            if (c.id !== drag.id) return c;
+            const sz = COMP_SIZE[c.type];
+            return {
+              ...c,
+              x: Math.max(8, Math.min(CANVAS_W - sz.w - 8, Math.round(drag.origX + dx))),
+              y: Math.max(8, Math.min(boardGeo.y - sz.h - 10, Math.round(drag.origY + dy))),
+            };
+          })
+        );
+      }
+    };
+
+    const onPointerUp = () => {
+      compDragRef.current = null;
+      if (orbitDragRef.current) {
+        orbitDragRef.current = null;
+        setIsOrbitDragging(false);
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
+    return () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
+    };
+  }, [boardGeo.y]);
+
   const getCompPinPos = (comp: ArduinoPlacedComponent, pinId: string): { x: number; y: number } => {
     const defs = COMP_PINS[comp.type] || [];
     const pinDef = defs.find((d) => d.id === pinId) || defs[0];
@@ -1030,7 +1077,7 @@ export const ArduinoStudio: React.FC<{
   const wiredBoardPins = useMemo(() => new Set(wires.map((w) => w.toBoardPin)), [wires]);
 
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24">
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24 overflow-x-clip">
       <PageHeaderBar
         title="Arduino Devre, Kart & Kablolama Laboratuvarı"
         subtitle="Uno R3 / Nano / Mega 2560 seç · 15 farklı modül ekle, kablo çek, ⚡ Test ile elle tetikle veya C++ kodunu çalıştır"
@@ -1133,7 +1180,7 @@ export const ArduinoStudio: React.FC<{
                 <span>Modül Paleti (21 Farklı Modül — Tıkla &amp; Tezgaha Ekle):</span>
               </div>
 
-              <div className="flex items-center gap-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
                 <Cable className="w-3.5 h-3.5 text-amber-400" />
                 <span className="text-slate-400 text-[11px]">Kablo:</span>
                 {WIRE_COLORS.map((wc) => (
@@ -1166,7 +1213,7 @@ export const ArduinoStudio: React.FC<{
             <div className="space-y-1.5">
               {PALETTE_GROUPS.map((grp) => (
                 <div key={grp.title} className="flex flex-wrap items-center gap-1">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 w-24 shrink-0">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 w-full sm:w-24 shrink-0">
                     {grp.title}:
                   </span>
                   {grp.items.map((item, i) => (
@@ -1249,7 +1296,7 @@ export const ArduinoStudio: React.FC<{
                     <span>🔄 Kamera Döndür (Sürükle)</span>
                   </button>
 
-                  <div className="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold">
+                  <div className="inline-flex flex-wrap items-center gap-1 text-[10px] font-semibold">
                     <button
                       type="button"
                       onClick={() => {
@@ -1288,7 +1335,7 @@ export const ArduinoStudio: React.FC<{
               )}
             </div>
 
-            <div className="flex items-center gap-1.5 text-[11px] font-mono">
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">
               {view3D && (
                 <span className="hidden md:inline text-[10px] text-slate-400 mr-1">
                   X:{Math.round(camRotateX)}° Y:{Math.round(camRotateY)}°
@@ -1352,10 +1399,11 @@ export const ArduinoStudio: React.FC<{
           {/* Interactive Workbench (2D / 2.5D Rotatable 3D Stage) */}
           <div
             className={`rounded-xl border border-slate-800 bg-[#0b1322] p-2 sm:p-4 overflow-x-auto shadow-xl ${
-              orbitMode && view3D ? 'cursor-grab active:cursor-grabbing' : ''
+              orbitMode && view3D ? 'cursor-grab active:cursor-grabbing touch-none' : ''
             }`}
             style={{ perspective: '1150px' }}
-            onMouseDown={(e) => {
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
               if (view3D && (orbitMode || e.shiftKey)) {
                 e.preventDefault();
                 setIsOrbitDragging(true);
@@ -1365,53 +1413,6 @@ export const ArduinoStudio: React.FC<{
                   origRotX: camRotateX,
                   origRotY: camRotateY,
                 };
-              }
-            }}
-            onMouseMove={(e) => {
-              const oDrag = orbitDragRef.current;
-              if (oDrag) {
-                const dx = e.clientX - oDrag.startX;
-                const dy = e.clientY - oDrag.startY;
-                setCamRotateY(Math.max(-45, Math.min(45, oDrag.origRotY + dx * 0.25)));
-                setCamRotateX(Math.max(0, Math.min(58, oDrag.origRotX - dy * 0.25)));
-              }
-            }}
-            onMouseUp={() => {
-              if (orbitDragRef.current) {
-                orbitDragRef.current = null;
-                setIsOrbitDragging(false);
-              }
-            }}
-            onMouseLeave={() => {
-              if (orbitDragRef.current) {
-                orbitDragRef.current = null;
-                setIsOrbitDragging(false);
-              }
-            }}
-            onTouchStart={(e) => {
-              if (view3D && orbitMode && e.touches[0]) {
-                setIsOrbitDragging(true);
-                orbitDragRef.current = {
-                  startX: e.touches[0].clientX,
-                  startY: e.touches[0].clientY,
-                  origRotX: camRotateX,
-                  origRotY: camRotateY,
-                };
-              }
-            }}
-            onTouchMove={(e) => {
-              const oDrag = orbitDragRef.current;
-              if (oDrag && e.touches[0]) {
-                const dx = e.touches[0].clientX - oDrag.startX;
-                const dy = e.touches[0].clientY - oDrag.startY;
-                setCamRotateY(Math.max(-45, Math.min(45, oDrag.origRotY + dx * 0.3)));
-                setCamRotateX(Math.max(0, Math.min(58, oDrag.origRotX - dy * 0.3)));
-              }
-            }}
-            onTouchEnd={() => {
-              if (orbitDragRef.current) {
-                orbitDragRef.current = null;
-                setIsOrbitDragging(false);
               }
             }}
           >
@@ -1436,32 +1437,11 @@ export const ArduinoStudio: React.FC<{
                   ? '0 28px 50px -12px rgba(2,6,23,0.92), 0 10px 0 0 rgba(15,23,42,0.95)'
                   : undefined,
               }}
-              onMouseMove={(e) => {
+              onPointerMove={(e) => {
                 if (orbitDragRef.current || (view3D && orbitMode)) return;
-                const pt = toSvgPoint(e.clientX, e.clientY);
-                if (pendingWire) setCursorSvg(pt);
-                const drag = compDragRef.current;
-                if (drag) {
-                  const dx = pt.x - drag.startSvgX;
-                  const dy = pt.y - drag.startSvgY;
-                  setComponents((prev) =>
-                    prev.map((c) => {
-                      if (c.id !== drag.id) return c;
-                      const sz = COMP_SIZE[c.type];
-                      return {
-                        ...c,
-                        x: Math.max(8, Math.min(CANVAS_W - sz.w - 8, Math.round(drag.origX + dx))),
-                        y: Math.max(8, Math.min(boardGeo.y - sz.h - 10, Math.round(drag.origY + dy))),
-                      };
-                    })
-                  );
+                if (pendingWire) {
+                  setCursorSvg(toSvgPoint(e.clientX, e.clientY));
                 }
-              }}
-              onMouseUp={() => {
-                compDragRef.current = null;
-              }}
-              onMouseLeave={() => {
-                compDragRef.current = null;
               }}
               onClick={() => {
                 if (orbitMode) return;
@@ -1701,8 +1681,9 @@ export const ArduinoStudio: React.FC<{
                 return (
                   <div
                     key={comp.id}
-                    onMouseDown={(e) => {
+                    onPointerDown={(e) => {
                       if (view3D && orbitMode) return;
+                      if (e.pointerType === 'mouse' && e.button !== 0) return;
                       e.stopPropagation();
                       setSelectedCompId(comp.id);
                       const pt = toSvgPoint(e.clientX, e.clientY);
@@ -1725,7 +1706,7 @@ export const ArduinoStudio: React.FC<{
                         ? '0 5px 0 #1e293b, 0 10px 18px rgba(0,0,0,0.52)'
                         : undefined,
                     }}
-                    className={`absolute rounded-xl border bg-slate-900/95 p-2 flex flex-col justify-between cursor-grab active:cursor-grabbing z-10 ${
+                    className={`absolute rounded-xl border bg-slate-900/95 p-2 flex flex-col justify-between cursor-grab active:cursor-grabbing touch-none z-10 ${
                       isSel ? 'border-emerald-400 ring-1 ring-emerald-400/50' : 'border-slate-700'
                     }`}
                   >
@@ -1734,7 +1715,7 @@ export const ArduinoStudio: React.FC<{
                       <span className="truncate">{comp.label}</span>
                       <button
                         type="button"
-                        onMouseDown={(e) => e.stopPropagation()}
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteComponent(comp.id);
@@ -1817,20 +1798,25 @@ export const ArduinoStudio: React.FC<{
                       {comp.type === 'button' && (
                         <button
                           type="button"
-                          onMouseDown={(e) => {
+                          onPointerDown={(e) => {
                             e.stopPropagation();
                             setBtnPressedMap((prev) => ({ ...prev, [comp.id]: true }));
                           }}
-                          onMouseUp={(e) => {
+                          onPointerUp={(e) => {
                             e.stopPropagation();
                             setBtnPressedMap((prev) => ({ ...prev, [comp.id]: false }));
                           }}
-                          onMouseLeave={() => {
+                          onPointerCancel={() => {
                             if (btnPressedMap[comp.id]) {
                               setBtnPressedMap((prev) => ({ ...prev, [comp.id]: false }));
                             }
                           }}
-                          className="group relative w-11 h-11 rounded-md bg-slate-300 border-2 border-slate-500 flex items-center justify-center cursor-pointer shadow"
+                          onPointerLeave={() => {
+                            if (btnPressedMap[comp.id]) {
+                              setBtnPressedMap((prev) => ({ ...prev, [comp.id]: false }));
+                            }
+                          }}
+                          className="group relative w-11 h-11 rounded-md bg-slate-300 border-2 border-slate-500 flex items-center justify-center cursor-pointer shadow touch-none"
                           title="Basılı tutarak tetikle"
                         >
                           <span className="absolute top-0.5 left-0.5 w-1.5 h-1.5 rounded-full bg-slate-700" />
@@ -1850,7 +1836,7 @@ export const ArduinoStudio: React.FC<{
                       {comp.type === 'switch' && (
                         <button
                           type="button"
-                          onMouseDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             sound.click();
@@ -1876,7 +1862,7 @@ export const ArduinoStudio: React.FC<{
                       {comp.type === 'pir' && (
                         <button
                           type="button"
-                          onMouseDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             sound.click();
@@ -1905,7 +1891,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'potentiometer' && (
-                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
                           {/* Gerçek Döner Potansiyometre Düğmesi */}
                           <div className="w-8 h-8 rounded-full bg-sky-700 border-2 border-slate-400 flex items-center justify-center shadow">
                             <div
@@ -1934,7 +1920,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'ldr' && (
-                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
                           {/* Seramik CdS Fotoresistor Kıvrım Yüzeyi */}
                           <div className="w-8 h-7 rounded-full bg-amber-700 border-2 border-amber-300/70 flex flex-col justify-center gap-0.5 px-1.5 shadow">
                             <span className="h-0.5 w-full bg-rose-400 rounded-full" />
@@ -1958,7 +1944,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'dht11' && (
-                        <div className="w-full flex items-center gap-1.5" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex items-center gap-1.5" onPointerDown={(e) => e.stopPropagation()}>
                           {/* Mavi Izgaralı DHT11 Plastik Kasası */}
                           <div className="w-8 h-10 rounded-sm bg-sky-500 border border-sky-300 p-1 grid grid-cols-3 gap-0.5 shrink-0 shadow">
                             {Array.from({ length: 9 }).map((_, idx) => (
@@ -2029,7 +2015,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'ultrasonic' && (
-                        <div className="w-full flex flex-col items-center gap-0.5" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-0.5" onPointerDown={(e) => e.stopPropagation()}>
                           {/* Mavi HC-SR04 PCB + Çift Gümüş Ultrasonik Kapsül + Kristal */}
                           <div className="w-24 h-8 rounded bg-sky-700 border border-sky-400 px-1.5 flex items-center justify-between shadow">
                             <div className="w-6 h-6 rounded-full bg-slate-300 border-2 border-slate-500 flex items-center justify-center">
@@ -2123,7 +2109,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'joystick' && (
-                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
                           <div className="w-9 h-9 rounded-full bg-slate-950 border-2 border-slate-600 flex items-center justify-center shadow-inner">
                             <div
                               className="w-5 h-5 rounded-full bg-slate-700 border border-slate-400 shadow transition-transform"
@@ -2149,7 +2135,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'soil' && (
-                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
                           <div className="flex items-end gap-1">
                             <span className="w-1.5 h-6 rounded-b bg-amber-300/80 border border-amber-500" />
                             <span className="w-4 h-3 rounded-t bg-rose-700 border border-rose-500 text-[7px] text-white flex items-center justify-center">
@@ -2174,7 +2160,7 @@ export const ArduinoStudio: React.FC<{
                       )}
 
                       {comp.type === 'gas' && (
-                        <div className="w-full flex flex-col items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
+                        <div className="w-full flex flex-col items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
                           <div
                             className={`w-8 h-8 rounded-full border-2 flex items-center justify-center text-[8px] font-bold ${
                               (potValMap[comp.id] ?? 180) > 600
@@ -2253,7 +2239,7 @@ export const ArduinoStudio: React.FC<{
                       {isOutputModule && (
                         <button
                           type="button"
-                          onMouseDown={(e) => e.stopPropagation()}
+                          onPointerDown={(e) => e.stopPropagation()}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleToggleManualTrigger(comp);
@@ -2374,6 +2360,7 @@ export const ArduinoStudio: React.FC<{
                       }
                       strokeWidth={2}
                       className="pointer-events-auto cursor-crosshair"
+                      onPointerDown={(e) => e.stopPropagation()}
                       onClick={(e) => handleClickBoardPin(e, bp.id)}
                     >
                       <title>{bp.id} pinine kablo bağla</title>
@@ -2399,6 +2386,7 @@ export const ArduinoStudio: React.FC<{
                         stroke={isPending ? '#ffffff' : '#94a3b8'}
                         strokeWidth={2}
                         className="pointer-events-auto cursor-crosshair"
+                        onPointerDown={(e) => e.stopPropagation()}
                         onClick={(e) => handleClickCompPin(e, comp.id, pin.id)}
                       >
                         <title>{comp.label} · {pin.id} pinine kablo bağla</title>

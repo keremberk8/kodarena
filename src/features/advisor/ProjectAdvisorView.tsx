@@ -8,7 +8,6 @@ import {
   SkillLevel,
 } from '../../types';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
-import { MascotAnimator } from '../../components/MascotAnimator';
 import { askKodHocaAI } from '../../utils/aiClient';
 import { hasUserApiKey } from '../../utils/aiSettings';
 import { sound } from '../../utils/sound';
@@ -298,11 +297,14 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
     setCheckedSteps((prev) => ({ ...prev, [idx]: !prev[idx] }));
   };
 
+  const completedStepsCount = Object.values(checkedSteps).filter(Boolean).length;
+  const activeStep = plan ? 2 : 1;
+
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
+    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
         title="Ödev & Proje Önerici"
-        subtitle="Önce mantığı kavra, sonra Arduino, C# veya Python projeni adım adım kodla."
+        subtitle="3 adımda ödevini seç, önce mantığını öğren, sonra stüdyoda uygula."
         onBack={onBack}
         rightSlot={
           <button
@@ -314,17 +316,55 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
-            <span>{hasUserApiKey() ? 'AI Anahtarın Hazır' : 'API Key & Model Seç'}</span>
+            <span>{hasUserApiKey() ? 'AI Hazır' : 'API Key Seç'}</span>
           </button>
         }
       />
 
-      {/* Input Card */}
-      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-5">
+      {/* 3-Step Workflow Overview */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {[
+          { num: 1, title: 'Alan & Seviye Seç', active: activeStep === 1, done: Boolean(plan) },
+          { num: 2, title: 'Mantığı & Adımları Oku', active: activeStep === 2, done: Boolean(plan && completedStepsCount > 0) },
+          { num: 3, title: 'Stüdyoda Uygula', active: Boolean(plan), done: false },
+        ].map((step) => (
+          <div
+            key={step.num}
+            className={`flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition ${
+              step.active
+                ? 'border-emerald-500/50 bg-emerald-500/10 text-white'
+                : step.done
+                ? 'border-slate-700 bg-[#131C2E] text-slate-200'
+                : 'border-slate-800/80 bg-[#131C2E]/70 text-slate-400'
+            }`}
+          >
+            <span
+              className={`w-6 h-6 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                step.done
+                  ? 'bg-emerald-500 text-slate-950'
+                  : step.active
+                  ? 'bg-emerald-500/25 border border-emerald-400 text-emerald-200'
+                  : 'bg-[#0B1220] border border-slate-700 text-slate-400'
+              }`}
+            >
+              {step.done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : step.num}
+            </span>
+            <span className="text-xs font-semibold truncate">{step.title}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* STEP 1: Field & Level Selection */}
+      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-6 space-y-5">
+        <div className="flex items-center gap-2.5">
+          <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0">
+            1
+          </span>
+          <h2 className="text-sm sm:text-base font-bold text-white">Alan &amp; Seviye Seç</h2>
+        </div>
+
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            1. Dil / Çalışma Alanı
-          </label>
+          <label className="text-xs font-medium text-slate-400 block">Çalışma Alanı / Dil</label>
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {TRACKS.map((t) => {
               const active = track === t.id;
@@ -336,7 +376,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     setTrack(t.id);
                   }}
-                  className={`px-3 py-2.5 rounded-xl text-xs font-semibold border text-left transition cursor-pointer ${
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-semibold border text-left transition cursor-pointer ${
                     active
                       ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
                       : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
@@ -350,9 +390,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
         </div>
 
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            2. Seviyen
-          </label>
+          <label className="text-xs font-medium text-slate-400 block">Seviyen</label>
           <div className="grid grid-cols-3 gap-2">
             {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lv) => {
               const info = SKILL_LEVELS[lv];
@@ -365,13 +403,13 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                     sound.click();
                     setLevel(lv);
                   }}
-                  className={`px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  className={`px-2.5 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                     active
                       ? 'bg-emerald-500 text-slate-950 border-emerald-400 font-bold'
                       : 'bg-[#0B1220] text-slate-300 border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  {info.emoji} {info.label}
+                  {info.emoji} {info.label.split(' ')[0]}
                 </button>
               );
             })}
@@ -379,17 +417,17 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
         </div>
 
         <div className="space-y-2">
-          <label className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            3. Konu (Opsiyonel — boş bırakırsan biz seçeriz)
+          <label className="text-xs font-medium text-slate-400 block">
+            Konu Fikri (opsiyonel — boş bırakırsan biz seçeriz)
           </label>
           <input
             type="text"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            placeholder="Örn: kantin kasası, park sensörü, not hesaplama, şifre kasası..."
+            placeholder="Örn: kantin kasası, park sensörü, not hesaplama..."
             className="w-full rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
           />
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap gap-1.5 pt-0.5">
             {TOPIC_SUGGESTIONS.map((s) => (
               <button
                 key={s}
@@ -398,7 +436,11 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   sound.click();
                   setTopic(s);
                 }}
-                className="px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-800 text-[11px] text-slate-300 cursor-pointer transition"
+                className={`px-2.5 py-1 rounded-lg border text-[11px] cursor-pointer transition ${
+                  topic === s
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-200'
+                    : 'bg-[#0B1220] hover:bg-slate-800 border-slate-800 text-slate-300'
+                }`}
               >
                 {s}
               </button>
@@ -407,26 +449,16 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-          <div className="flex items-center gap-3">
-            <MascotAnimator
-              characterSrc="/mascot/teacher.png"
-              state={loading ? 'thinking' : plan ? 'success' : 'idle'}
-              size="sm"
-              showBubble={false}
-              className="scale-75 origin-bottom"
-            />
-            <span className="text-xs text-slate-300">
-              {loading
-                ? 'Önce mantığını özetleyip sonra görevlerini hazırlıyorum...'
-                : 'Seviyene ve ilgine göre adım adım ödev önerisi al.'}
-            </span>
-          </div>
-
+          <span className="text-xs text-slate-400">
+            {loading
+              ? 'Önce mantığı sadeleştirip sonra uygulama adımlarını hazırlıyoruz...'
+              : 'Seçimini yap ve planı oluştur.'}
+          </span>
           <button
             type="button"
             disabled={loading}
             onClick={() => void handleGenerate()}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 disabled:opacity-50 transition cursor-pointer"
           >
             {loading ? (
               <>
@@ -436,7 +468,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>Ödev / Proje Öner</span>
+                <span>{plan ? 'Yeni Plan Oluştur' : 'Ödev Planını Oluştur'}</span>
               </>
             )}
           </button>
@@ -445,158 +477,190 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
         {note && <p className="text-xs text-amber-300">{note}</p>}
       </section>
 
-      {/* Output Plan */}
+      {/* STEP 2 & 3: Logic + Steps + Studio Launch */}
       {plan && (
-        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-5 animate-pop">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
-              <ClipboardList className="w-3.5 h-3.5" />
-              <span>{plan.sourceLabel}</span>
-            </div>
-            <h2 className="text-xl font-bold text-white">{plan.title}</h2>
-            <p className="text-sm text-slate-300 leading-relaxed">{plan.summary}</p>
-          </div>
-
-          {/* FIRST: Logic & Core Concept Box */}
-          <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 space-y-1.5">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
-              <Lightbulb className="w-4 h-4" />
-              <span>Önce Mantığı Anlayalım — Olay Nasıl İşliyor?</span>
-            </div>
-            <p className="text-xs sm:text-sm text-slate-100 leading-relaxed">
-              {plan.logicOverview}
-            </p>
-          </div>
-
-          {plan.concepts.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {plan.concepts.map((c) => (
-                <span
-                  key={c}
-                  className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-xs font-medium text-slate-300"
-                >
-                  {c}
+        <div className="space-y-6 animate-pop">
+          {/* STEP 2 */}
+          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <span className="w-6 h-6 rounded-full bg-sky-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0">
+                  2
                 </span>
-              ))}
+                <h2 className="text-sm sm:text-base font-bold text-white">Mantığı &amp; Adımları Oku</h2>
+              </div>
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-300">
+                <ClipboardList className="w-3.5 h-3.5" />
+                <span>{plan.sourceLabel}</span>
+              </span>
             </div>
-          )}
 
-          {plan.hardwarePins && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-100">
-              <strong className="text-amber-300">Pin &amp; Modül Bağlantısı: </strong>
-              {plan.hardwarePins}
+            <div className="space-y-1.5">
+              <h3 className="text-lg sm:text-xl font-bold text-white">{plan.title}</h3>
+              <p className="text-sm text-slate-300 leading-relaxed">{plan.summary}</p>
             </div>
-          )}
 
-          {/* Checkable Steps */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Uygulama Adımları (Tamamladıkça İşaretle)
-            </h3>
-            <div className="space-y-2">
-              {plan.steps.map((step, i) => {
-                const done = Boolean(checkedSteps[i]);
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => toggleStep(i)}
-                    className={`w-full text-left flex items-start gap-3 rounded-xl border px-3.5 py-2.5 transition cursor-pointer ${
-                      done
-                        ? 'bg-emerald-950/30 border-emerald-500/40 text-slate-300'
-                        : 'bg-[#0B1220] border-slate-800 text-slate-200 hover:border-slate-700'
-                    }`}
+            {/* Core Logic Box */}
+            <div className="rounded-xl border border-sky-500/35 bg-sky-500/10 p-4 space-y-2">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-300">
+                <Lightbulb className="w-4 h-4 shrink-0" />
+                <span>Temel Mantık — Nasıl Çalışır?</span>
+              </div>
+              <p className="text-sm text-slate-100 leading-relaxed">{plan.logicOverview}</p>
+            </div>
+
+            {plan.concepts.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {plan.concepts.slice(0, 5).map((c) => (
+                  <span
+                    key={c}
+                    className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-xs font-medium text-slate-300"
                   >
-                    <span
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
+                    {c}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {plan.hardwarePins && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs sm:text-sm text-amber-100">
+                <strong className="text-amber-300">Pin Bağlantıları: </strong>
+                {plan.hardwarePins}
+              </div>
+            )}
+
+            {/* Checkable Steps */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between text-xs text-slate-400">
+                <span className="font-semibold uppercase tracking-wider">Uygulama Adımları</span>
+                <span>
+                  {completedStepsCount}/{plan.steps.length} tamamlandı
+                </span>
+              </div>
+              <div className="space-y-2">
+                {plan.steps.map((step, i) => {
+                  const done = Boolean(checkedSteps[i]);
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => toggleStep(i)}
+                      className={`w-full text-left flex items-start gap-3 rounded-xl border px-4 py-3 transition cursor-pointer ${
                         done
-                          ? 'bg-emerald-500 border-emerald-400 text-slate-950'
-                          : 'border-slate-600 text-slate-400 text-[11px]'
+                          ? 'bg-emerald-950/30 border-emerald-500/40 text-slate-300'
+                          : 'bg-[#0B1220] border-slate-800 text-slate-200 hover:border-slate-700'
                       }`}
                     >
-                      {done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : i + 1}
-                    </span>
-                    <span className={`text-xs sm:text-sm leading-snug ${done ? 'line-through opacity-75' : ''}`}>
-                      {step}
-                    </span>
-                  </button>
-                );
-              })}
+                      <span
+                        className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 mt-0.5 ${
+                          done
+                            ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                            : 'border-slate-600 text-slate-400 text-[11px]'
+                        }`}
+                      >
+                        {done ? <Check className="w-3.5 h-3.5 stroke-[3]" /> : i + 1}
+                      </span>
+                      <span className={`text-xs sm:text-sm leading-relaxed ${done ? 'line-through opacity-75' : ''}`}>
+                        {step}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          </div>
 
-          {/* Starter Code */}
-          {plan.starterCode && (
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] overflow-hidden">
-              <div className="px-3.5 py-2 border-b border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-300">Başlangıç İskeleti</span>
+            {/* Starter Code */}
+            {plan.starterCode && (
+              <div className="rounded-xl border border-slate-800 bg-[#0B1220] overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-300">Başlangıç Kodu</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(plan.starterCode).catch(() => {});
+                      sound.click();
+                      setCopiedCode(true);
+                      window.setTimeout(() => setCopiedCode(false), 1600);
+                    }}
+                    className="inline-flex items-center gap-1.5 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedCode ? 'Kopyalandı' : 'Kopyala'}</span>
+                  </button>
+                </div>
+                <pre className="p-4 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
+                  {plan.starterCode}
+                </pre>
+              </div>
+            )}
+
+            {plan.bonus && (
+              <div className="rounded-xl border border-slate-800 bg-[#0B1220] px-4 py-3 text-xs sm:text-sm text-slate-300">
+                <strong className="text-white">Ekstra Meydan Okuma: </strong>
+                {plan.bonus}
+              </div>
+            )}
+          </section>
+
+          {/* STEP 3: Apply in Studio */}
+          <section className="rounded-2xl border border-emerald-500/35 bg-[#131C2E] p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="w-6 h-6 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                3
+              </span>
+              <div>
+                <h2 className="text-sm sm:text-base font-bold text-white">Stüdyoda Uygula</h2>
+                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
+                  Başlangıç kodunu kopyala ve doğrudan ilgili stüdyoda çalıştırmaya başla.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 shrink-0">
+              {track === 'arduino' && (
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard?.writeText(plan.starterCode).catch(() => {});
                     sound.click();
-                    setCopiedCode(true);
-                    window.setTimeout(() => setCopiedCode(false), 1600);
+                    onNavigate('arduino');
                   }}
-                  className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
                 >
-                  {copiedCode ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedCode ? 'Kopyalandı' : 'Kopyala'}</span>
+                  <Cpu className="w-4 h-4" />
+                  <span>Arduino Lab&apos;da Uygula →</span>
                 </button>
-              </div>
-              <pre className="p-3.5 text-xs font-mono text-slate-200 overflow-x-auto leading-relaxed">
-                {plan.starterCode}
-              </pre>
-            </div>
-          )}
-
-          {plan.bonus && (
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-300">
-              <strong className="text-white">Ekstra Meydan Okuma: </strong>
-              {plan.bonus}
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-2 pt-1">
-            {track === 'arduino' && (
+              )}
+              {track === 'csharp-winforms' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.click();
+                    onNavigate('winforms');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+                >
+                  <AppWindow className="w-4 h-4" />
+                  <span>C# Formlar&apos;da Tasarla →</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
-                  onNavigate('arduino');
+                  onNavigate('sandbox');
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                  track === 'arduino' || track === 'csharp-winforms'
+                    ? 'bg-[#0B1220] hover:bg-slate-800 text-slate-100 border border-slate-700'
+                    : 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
+                }`}
               >
-                <Cpu className="w-3.5 h-3.5" />
-                <span>Arduino Lab&apos;da Uygula →</span>
+                <Terminal className="w-4 h-4" />
+                <span>Çalışma Odası&apos;nda Kodla →</span>
               </button>
-            )}
-            {track === 'csharp-winforms' && (
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  onNavigate('winforms');
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition cursor-pointer"
-              >
-                <AppWindow className="w-3.5 h-3.5" />
-                <span>C# Formlar&apos;da Tasarla →</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
-                onNavigate('sandbox');
-              }}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-100 border border-slate-700 transition cursor-pointer"
-            >
-              <Terminal className="w-3.5 h-3.5" />
-              <span>Atölye&apos;de Kodla →</span>
-            </button>
-          </div>
-        </section>
+            </div>
+          </section>
+        </div>
       )}
     </div>
   );

@@ -172,7 +172,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
   const topAnnouncement = clubConfig.announcements[0];
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 pb-28 overflow-x-clip">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 pb-28 overflow-x-clip">
       <PwaInstallBanner />
 
       {/* Live Club Announcement Banner (Managed by Baş Admin) */}
@@ -202,7 +202,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           <div className="flex items-start sm:items-center gap-2.5 text-xs sm:text-sm text-amber-100 min-w-0 flex-1">
             <AlertTriangle className="w-4 h-4 text-amber-300 shrink-0 mt-0.5 sm:mt-0" />
             <span>
-              <strong>Kendi AI anahtarın henüz girilmemiş.</strong> OpenRouter, Gemini, Claude veya OpenAI/Codex hesabını bağlarsan Kod Hoca, GitHub analizi ve ödevler tam güçle çalışır.
+              <strong>AI anahtarın henüz bağlı değil.</strong> Gemini, Claude, OpenAI veya OpenRouter anahtarını ekleyince Kod Hoca ve ödev inceleme tam güçle çalışır.
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -234,19 +234,13 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-8 shadow-lg">
         <div className="grid lg:grid-cols-12 gap-6 sm:gap-8 items-center">
           <div className="lg:col-span-6 space-y-5 min-w-0">
-            <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1 rounded-full bg-[#0B1220] border border-slate-800 text-emerald-300 text-xs font-medium max-w-full">
-              <span>6 Dil</span>
-              <span className="text-slate-600">·</span>
-              <span>Canlı Sıralama</span>
-              <span className="text-slate-600">·</span>
-              <span>Claude / Codex / Gemini</span>
-              {(clubConfig.xpMultiplier || 1) > 1 && (
-                <>
-                  <span className="text-slate-600">·</span>
-                  <span className="text-amber-300 font-bold">
-                    ⚡ {clubConfig.xpMultiplier}x XP Etkinliği!
-                  </span>
-                </>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#0B1220] border border-slate-800 text-xs font-medium text-emerald-300">
+              {(clubConfig.xpMultiplier || 1) > 1 ? (
+                <span className="text-amber-300 font-bold">
+                  ⚡ {clubConfig.xpMultiplier}x XP Etkinliği Aktif!
+                </span>
+              ) : (
+                <span>6 Dil · Canlı Kulüp &amp; AI Kod Hoca</span>
               )}
             </div>
 
@@ -256,26 +250,28 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             </h1>
 
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              {clubConfig.motd || (
-                <>
-                  Sıfırdan <strong className="text-white">Akademi</strong>,{' '}
-                  <strong className="text-white">C# Formlar</strong>,{' '}
-                  <strong className="text-white">Arduino Lab</strong>,{' '}
-                  <strong className="text-white">GitHub Repo Anlatıcı</strong> ve mantık öğreten{' '}
-                  <strong className="text-white">Ödev Önerici</strong> tek yerde.
-                </>
-              )}
+              {clubConfig.motd ||
+                'Akademi dersleri, C# Formlar, Arduino Lab, GitHub analiz ve haftalık ödevlerle kulüpte adım adım ustalaş.'}
             </p>
 
             <div className="flex flex-wrap gap-2.5 pt-1">
               <button
                 type="button"
                 onClick={() => go('academy')}
-                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition cursor-pointer"
               >
                 <BookOpen className="w-4 h-4" />
                 <span>Akademiye Başla</span>
                 <ArrowRight className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => go('community')}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 transition cursor-pointer"
+              >
+                <MessageSquare className="w-4 h-4 text-indigo-300" />
+                <span>Kulüp Sohbet</span>
               </button>
 
               <button
@@ -294,59 +290,14 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                   className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-slate-950 bg-amber-400 hover:bg-amber-300 transition cursor-pointer"
                 >
                   <Crown className="w-4 h-4" />
-                  <span>Baş Admin Paneli</span>
+                  <span>Admin Paneli</span>
                 </button>
               )}
-
-              {onOpenInvite && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    onOpenInvite();
-                  }}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 transition cursor-pointer"
-                >
-                  <UserPlus className="w-4 h-4 text-sky-300" />
-                  <span>Arkadaş Davet Et</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  setActiveQuest(null);
-                  setSubmitModalOpen(true);
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-emerald-200 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/35 transition cursor-pointer"
-              >
-                <Send className="w-4 h-4 text-emerald-300" />
-                <span>Ödev Teslim Et (AI)</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => go('community')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-indigo-200 bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-500/35 transition cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4 text-indigo-300" />
-                <span>Kulüp Sohbet</span>
-              </button>
-
-              <a
-                href="/downloads/KODARENA.apk"
-                download="KODARENA.apk"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-200 bg-[#0B1220] hover:bg-slate-800 border border-slate-700 transition"
-              >
-                <Smartphone className="w-4 h-4 text-emerald-400" />
-                <span>Android APK İndir</span>
-              </a>
             </div>
           </div>
 
           {/* Center: Mascot Stage */}
-          <div className="lg:col-span-3 flex flex-col items-center justify-end pt-14 sm:pt-16">
+          <div className="lg:col-span-3 flex flex-col items-center justify-end pt-12 sm:pt-14">
             <MascotAnimator
               characterSrc={`/mascot/${currentHero.id}.png`}
               state="talking"
@@ -450,30 +401,59 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       </section>
 
-      {/* Active Weekly Quests Added by Admin */}
-      {clubConfig.quests.length > 0 && (
-        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+      {/* Clear Weekly Homework & Quests Section */}
+      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
             <div className="flex items-center gap-2">
-              <Target className="w-4 h-4 text-emerald-400" />
-              <h2 className="text-base font-bold text-white">Haftanın Kulüp Görevleri</h2>
+              <Target className="w-5 h-5 text-emerald-400 shrink-0" />
+              <h2 className="text-base sm:text-lg font-bold text-white">Haftalık Ödev &amp; Görevler</h2>
+              {clubConfig.quests.length > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
+                  {clubConfig.quests.length} aktif
+                </span>
+              )}
             </div>
-            <span className="text-[11px] text-slate-400">{clubConfig.quests.length} aktif görev</span>
+            <p className="text-xs sm:text-sm text-slate-300">
+              Ödevini yaz, <strong className="text-white">Ödev Teslim Et (AI)</strong> ile gönder; Kod Hoca kodunu inceleyip puanını anında eklesin.
+            </p>
           </div>
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => go('advisor')}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-[#0B1220] hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
+            >
+              <ClipboardList className="w-3.5 h-3.5 text-sky-300" />
+              <span>Ödev Önerici</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setActiveQuest(null);
+                setSubmitModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Ödev Teslim Et (AI)</span>
+            </button>
+          </div>
+        </div>
+
+        {clubConfig.quests.length > 0 ? (
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {clubConfig.quests.slice(0, 6).map((q) => (
               <div
                 key={q.id}
-                className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-2.5 flex flex-col justify-between"
+                className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-3 flex flex-col justify-between"
               >
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] font-semibold">
-                      {q.language}
-                    </span>
-                    <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-bold">
-                      +{q.rewardPoints} Puan
-                    </span>
+                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                    <span className="font-semibold text-sky-300">{q.language}</span>
+                    <span className="font-bold text-amber-300">+{q.rewardPoints} Puan</span>
                   </div>
                   <div className="text-sm font-bold text-white">{q.title}</div>
                   <p className="text-xs text-slate-300 leading-relaxed">{q.description}</p>
@@ -486,15 +466,36 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                     setActiveQuest(q);
                     setSubmitModalOpen(true);
                   }}
-                  className="w-full py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
+                  className="w-full py-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500 hover:text-slate-950 border border-emerald-500/35 text-emerald-300 text-xs font-bold transition cursor-pointer"
                 >
-                  Tamamladım / Kodu AI İncelesin
+                  Kodu Gönder &amp; Puan Al
                 </button>
               </div>
             ))}
           </div>
-        </section>
-      )}
+        ) : (
+          <div className="grid sm:grid-cols-3 gap-3">
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-1">
+              <div className="text-xs font-bold text-emerald-300">1. Konu &amp; Ödev Seç</div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Henüz kulüp görevi eklenmemişse Ödev Önerici’den seviyene uygun bir proje seç.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-1">
+              <div className="text-xs font-bold text-sky-300">2. Stüdyoda Kodla</div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Çalışma Odası, C# Formlar veya Arduino Lab’da çözümünü çalıştırıp test et.
+              </p>
+            </div>
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-1">
+              <div className="text-xs font-bold text-amber-300">3. AI’a Teslim Et</div>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Yukarıdaki &ldquo;Ödev Teslim Et (AI)&rdquo; butonuyla kodunu gönder, geri bildirim ve XP kazan.
+              </p>
+            </div>
+          </div>
+        )}
+      </section>
 
       <QuestSubmitModal
         open={submitModalOpen}
@@ -516,105 +517,6 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         onRewardXp={(pts) => onUpdateProfile((p) => ({ ...p, xp: p.xp + pts, dailyXp: p.dailyXp + pts }))}
       />
 
-      {/* Featured Cards */}
-      <section className="grid sm:grid-cols-2 gap-4">
-        <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-300 shrink-0">
-              <Github className="w-5 h-5" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-base font-bold text-white">GitHub Derinlemesine Kod Anlatıcı</h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                800+ satırlık dosyalarda bile bölüm bölüm mimari, veri akışı ve fonksiyon açıklaması al.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => go('github')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition cursor-pointer"
-            >
-              <span>GitHub Stüdyosunu Aç</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
-              <ClipboardList className="w-5 h-5" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-base font-bold text-white">Önce Mantık Öğreten Ödev Önerici</h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Adımlara geçmeden önce olayın temel mantığını sade dille öğren, sonra adım adım uygula.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => go('advisor')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-bold text-xs sm:text-sm text-slate-950 bg-emerald-500 hover:bg-emerald-400 transition cursor-pointer"
-            >
-              <span>Ödev Önerisi Al</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-300 shrink-0">
-              <AppWindow className="w-5 h-5" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-base font-bold text-white">C# OOP &amp; Görsel Form Stüdyosu</h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Boş formdan başla veya E-Okul / Hesap Makinesi aç; butonlara çift tıkla, Properties düzenle.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => go('winforms')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-100 bg-[#0B1220] hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
-            >
-              <span>C# Formları Aç</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 flex flex-col justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-300 shrink-0">
-              <Cpu className="w-5 h-5" />
-            </div>
-            <div className="space-y-1 min-w-0">
-              <h2 className="text-base font-bold text-white">Arduino &amp; Elektronik Lab</h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Uno, Nano ve Mega kartları üzerinde LED, Buton, Servo, HC-SR04 ve LCD ile kablo bağla.
-              </p>
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => go('arduino')}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg font-semibold text-xs sm:text-sm text-slate-100 bg-[#0B1220] hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
-            >
-              <span>Arduino Lab&apos;ı Aç</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-      </section>
-
       {/* Level + Language Selector */}
       <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 space-y-6">
         <div className="space-y-3">
@@ -622,7 +524,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             <div>
               <h2 className="text-base font-bold text-white">1. Seviyeni Seç</h2>
               <p className="text-xs text-slate-400">
-                Akademi, alıştırma soruları, puanlama ve AI açıklamaları seviyene göre uyarlanır.
+                Dersler, pratik görevleri ve AI anlatımları seviyene göre ayarlanır.
               </p>
             </div>
             <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-700 text-emerald-300">
@@ -663,7 +565,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             <div>
               <h2 className="text-base font-bold text-white">2. Programlama Dilini Seç</h2>
               <p className="text-xs text-slate-400">
-                Seçtiğin dil tüm platforma otomatik olarak uygulanır.
+                Seçtiğin dil Akademi ve Pratik ekranlarına otomatik uygulanır.
               </p>
             </div>
             <span className="text-xs font-medium px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-700 text-sky-300">
@@ -671,7 +573,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             </span>
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {ALL_CODE_LANGUAGES.map((lid) => {
               const m = LANGUAGES[lid];
               const active = profile.preferredLanguage === lid;
@@ -680,25 +582,20 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                   key={lid}
                   type="button"
                   onClick={() => selectLanguage(lid)}
-                  className={`text-left rounded-xl border p-3.5 transition cursor-pointer min-w-0 ${
+                  className={`text-left rounded-xl border p-3.5 transition cursor-pointer min-w-0 flex items-center justify-between gap-2 ${
                     active
                       ? 'bg-emerald-500/15 border-emerald-500'
                       : 'bg-[#0B1220] border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-lg shrink-0">{m.icon}</span>
-                      <div className="min-w-0">
-                        <div className="font-semibold text-white text-sm truncate">{m.name}</div>
-                        <div className="text-[11px] text-slate-400 truncate">{m.tagline}</div>
-                      </div>
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-xl shrink-0">{m.icon}</span>
+                    <div className="min-w-0">
+                      <div className="font-semibold text-white text-sm truncate">{m.name}</div>
+                      <div className="text-[11px] text-slate-400 truncate">{m.tagline}</div>
                     </div>
-                    {active && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
                   </div>
-                  <pre className="mt-2.5 px-2.5 py-1.5 rounded-lg bg-[#131C2E] border border-slate-800 text-[11px] font-mono text-slate-200 overflow-x-auto">
-                    {m.helloExample}
-                  </pre>
+                  {active && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
                 </button>
               );
             })}
@@ -706,83 +603,97 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       </section>
 
-      {/* Main Modules Grid */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-        <button
-          type="button"
-          onClick={() => go('academy')}
-          className="text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 hover:border-emerald-500/50 transition cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center mb-2.5">
-            <BookOpen className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-white">Akademi (33 Ders)</h3>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            C# Konsol &amp; OOP dahil sade dersler ve canlı RAM izleyici.
-          </p>
-        </button>
+      {/* Unified Workspaces & Studios */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-bold text-white">Stüdyolar &amp; Çalışma Alanları</h2>
+          <span className="text-xs text-slate-400">Tek tıkla aç</span>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => go('practice')}
-          className="text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 hover:border-sky-500/50 transition cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-sky-500/15 border border-sky-500/30 text-sky-300 flex items-center justify-center mb-2.5">
-            <Target className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-white">Kendini Dene</h3>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            40 algoritma görevi, AI soru üretici ve seviye tespit sınavı.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => go('games')}
-          className="text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 hover:border-amber-500/50 transition cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 flex items-center justify-center mb-2.5">
-            <Gamepad2 className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-white">5 Seçkin Oyun</h3>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            Skor ve yıldızların doğrudan kulüp sıralamasına yansır.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => go('multiplayer')}
-          className="text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 hover:border-rose-500/50 transition cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 flex items-center justify-center mb-2.5">
-            <Swords className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-white">Çok Oyunculu Arena</h3>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            Arkadaşını davet et, canlı odada veya botlara karşı yarış.
-          </p>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => go('sandbox')}
-          className="text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 hover:border-indigo-500/50 transition cursor-pointer"
-        >
-          <div className="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 text-indigo-300 flex items-center justify-center mb-2.5">
-            <Terminal className="w-4 h-4" />
-          </div>
-          <h3 className="text-sm font-bold text-white">Çalışma Odası</h3>
-          <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-            6 dilde serbest kod yaz, değişkenleri izle ve hata doktorunu kullan.
-          </p>
-        </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {[
+            {
+              route: 'academy' as AppRoute,
+              title: 'Akademi',
+              desc: `${TOTAL_ACADEMY_LESSONS} etkileşimli ders ve canlı RAM izleyici`,
+              icon: <BookOpen className="w-4 h-4 text-emerald-300" />,
+              hover: 'hover:border-emerald-500/50',
+            },
+            {
+              route: 'practice' as AppRoute,
+              title: 'Kendini Dene',
+              desc: '40 algoritma görevi ve seviye tespit sınavı',
+              icon: <Target className="w-4 h-4 text-sky-300" />,
+              hover: 'hover:border-sky-500/50',
+            },
+            {
+              route: 'winforms' as AppRoute,
+              title: 'C# Formlar',
+              desc: 'Sürükle-bırak WinForms tasarımı ve OOP olayları',
+              icon: <AppWindow className="w-4 h-4 text-amber-300" />,
+              hover: 'hover:border-amber-500/50',
+            },
+            {
+              route: 'arduino' as AppRoute,
+              title: 'Arduino Lab',
+              desc: 'Uno, Nano, Mega kartları ve 21 sensör/modül',
+              icon: <Cpu className="w-4 h-4 text-teal-300" />,
+              hover: 'hover:border-teal-500/50',
+            },
+            {
+              route: 'github' as AppRoute,
+              title: 'GitHub Anlatıcı',
+              desc: 'Repo bağla, mimari ve fonksiyon analizi al',
+              icon: <Github className="w-4 h-4 text-sky-300" />,
+              hover: 'hover:border-sky-500/50',
+            },
+            {
+              route: 'advisor' as AppRoute,
+              title: 'Ödev Önerici',
+              desc: 'Önce mantığı kavra, sonra 3 adımda kodla',
+              icon: <ClipboardList className="w-4 h-4 text-emerald-300" />,
+              hover: 'hover:border-emerald-500/50',
+            },
+            {
+              route: 'multiplayer' as AppRoute,
+              title: 'Çok Oyunculu Arena',
+              desc: 'Canlı odalarda arkadaşlarınla veya botlarla yarış',
+              icon: <Swords className="w-4 h-4 text-rose-300" />,
+              hover: 'hover:border-rose-500/50',
+            },
+            {
+              route: 'sandbox' as AppRoute,
+              title: 'Çalışma Odası',
+              desc: '6 dilde serbest kod editörü ve hata doktoru',
+              icon: <Terminal className="w-4 h-4 text-indigo-300" />,
+              hover: 'hover:border-indigo-500/50',
+            },
+          ].map((mod) => (
+            <button
+              key={mod.route}
+              type="button"
+              onClick={() => go(mod.route)}
+              className={`text-left rounded-xl border border-slate-800 bg-[#131C2E] p-4 ${mod.hover} transition cursor-pointer flex items-start gap-3 min-w-0`}
+            >
+              <div className="w-9 h-9 rounded-lg bg-[#0B1220] border border-slate-800 flex items-center justify-center shrink-0">
+                {mod.icon}
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-bold text-white truncate">{mod.title}</h3>
+                <p className="text-xs text-slate-400 mt-0.5 leading-relaxed">{mod.desc}</p>
+              </div>
+            </button>
+          ))}
+        </div>
       </section>
 
       {/* Curated 5 Playable Games Strip */}
       <section className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white">Oyunlar (5 Oyun)</h2>
+          <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+            <Gamepad2 className="w-4 h-4 text-amber-300" />
+            <span>Mini Oyunlar</span>
+          </h2>
           <button
             type="button"
             onClick={() => go('games')}
@@ -809,6 +720,36 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               </div>
             </button>
           ))}
+        </div>
+      </section>
+
+      {/* Clean Footer Actions (Invite & APK) */}
+      <section className="rounded-2xl border border-slate-800 bg-[#131C2E] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="text-xs sm:text-sm text-slate-300">
+          Arkadaşlarını kulübe çağır veya Android uygulamasını indir.
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenInvite && (
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                onOpenInvite();
+              }}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-xs text-sky-200 bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 transition cursor-pointer"
+            >
+              <UserPlus className="w-3.5 h-3.5 text-sky-300" />
+              <span>Arkadaş Davet Et</span>
+            </button>
+          )}
+          <a
+            href="/downloads/KODARENA.apk"
+            download="KODARENA.apk"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl font-semibold text-xs text-slate-200 bg-[#0B1220] hover:bg-slate-800 border border-slate-700 transition"
+          >
+            <Smartphone className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Android APK İndir</span>
+          </a>
         </div>
       </section>
     </div>
