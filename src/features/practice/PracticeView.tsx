@@ -5,10 +5,10 @@ import {
   LANGUAGES,
   PlayerProfile,
 } from '../../types';
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor, TraceTimeline } from '../../components/CodeEditor';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { AnimatedMascot } from '../../components/AnimatedMascot';
-import { normalizeOutput, runCode } from '../../engine/codeRunner';
+import { normalizeOutput, runCode, TraceStep } from '../../engine/codeRunner';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { awardXp, BADGE_CATALOG } from '../../utils/storage';
 import { sound } from '../../utils/sound';
@@ -67,6 +67,7 @@ interface TestCaseOutcome {
   actualOutput: string;
   error?: string;
   errorLine?: number;
+  trace?: TraceStep[];
   durationMs: number;
 }
 
@@ -118,6 +119,92 @@ function getCodeForLang(
     return map.javascript;
   }
   return map.python ?? map.csharp ?? map.javascript ?? '';
+}
+
+function generateRandomChallengeInput(ch: PracticeChallenge): string {
+  const randInt = (min: number, max: number) =>
+    Math.floor(Math.random() * (max - min + 1)) + min;
+
+  if (ch.id === 'usta-matris-kosegen') {
+    const n = randInt(2, 4);
+    const rows = Array.from({ length: n }, () =>
+      Array.from({ length: n }, () => randInt(1, 9)).join(' ')
+    );
+    return `${n}\n${rows.join('\n')}`;
+  }
+  if (ch.id === 'l2-twosum') {
+    const nums = [randInt(1, 6), randInt(2, 8), randInt(3, 10), randInt(5, 14)];
+    const i = randInt(0, 1);
+    const j = randInt(2, 3);
+    return `${nums.join(' ')}\n${nums[i] + nums[j]}`;
+  }
+  if (ch.id === 'algoleague-prefix-sum') {
+    const nums = Array.from({ length: 5 }, () => randInt(-3, 9));
+    const l = randInt(0, 2);
+    const r = randInt(l, 4);
+    return `${nums.join(' ')}\n${l} ${r}`;
+  }
+  if (ch.id === 'algoleague-binary-search') {
+    const sorted = [2, 5, 8, 12, 16, 23, 38].filter(() => Math.random() > 0.2);
+    const arr = sorted.length >= 3 ? sorted : [2, 7, 11, 15, 23];
+    const target = Math.random() > 0.35 ? arr[randInt(0, arr.length - 1)] : randInt(1, 40);
+    return `${arr.join(' ')}\n${target}`;
+  }
+  if (ch.id === 'algoleague-merge-sorted') {
+    const mkSorted = () =>
+      Array.from({ length: 4 }, () => randInt(1, 20)).sort((a, b) => a - b).join(' ');
+    return `${mkSorted()}\n${mkSorted()}`;
+  }
+  if (ch.id === 'l3-parantez') {
+    const samples = ['({[]})', '((()))', '([)]', '{[()]}', '()[]{}'];
+    return samples[randInt(0, samples.length - 1)];
+  }
+  if (ch.id === 'h2-palindrom') {
+    const samples = ['Kavak', 'Radar', 'KodArena', 'Level', 'Python', 'Ada'];
+    return samples[randInt(0, samples.length - 1)];
+  }
+  if (ch.id === 'l1-anagram') {
+    const pairs = ['listen\nsilent', 'earth\nheart', 'hello\nworld', 'kalem\nelmak'];
+    return pairs[randInt(0, pairs.length - 1)];
+  }
+  if (ch.id === 'l4-rle') {
+    const samples = ['aaabbc', 'wwwwaaadexx', 'abbccc', 'kodarena'];
+    return samples[randInt(0, samples.length - 1)];
+  }
+  if (ch.id === 'algoleague-longest-unique') {
+    const samples = ['abcabcbb', 'pwwkew', 'kodarena', 'bbbbb', 'abcdef'];
+    return samples[randInt(0, samples.length - 1)];
+  }
+
+  const lines = ch.exampleInput.replace(/\r\n/g, '\n').split('\n');
+  return lines
+    .map((line) => {
+      const trimmed = line.trim();
+      if (/^-?\d+$/.test(trimmed)) {
+        if (ch.id.includes('faktoriyel')) return String(randInt(0, 8));
+        if (ch.id.includes('fibonacci')) return String(randInt(1, 12));
+        if (ch.id === 'm6-basamak' || ch.id === 'l5-dijitalkok') return String(randInt(12, 9999));
+        if (ch.id === 'comez-isaret' || ch.id === 'c5-buyuk' || ch.id === 'comez-enbuyuk-uc') {
+          return String(randInt(-20, 40));
+        }
+        return String(randInt(2, 25));
+      }
+      if (/^-?\d+(?:\s+-?\d+)+$/.test(trimmed)) {
+        const count = trimmed.split(/\s+/).length;
+        const allowNeg = ch.id === 'algoleague-kadane' || ch.id === 'm5-enbuyuk' || ch.id === 'h6-ikinci';
+        return Array.from({ length: count }, () =>
+          randInt(allowNeg ? -10 : 1, 15)
+        ).join(' ');
+      }
+      if (/^[a-zA-ZçğıöşüÇĞİÖŞÜ\s]+$/.test(trimmed)) {
+        const words = ['Kerem', 'Zeynep', 'Deniz', 'Elif', 'KodArena', 'Python', 'Mert'];
+        return trimmed.includes(' ')
+          ? `${words[randInt(0, words.length - 1)]}  ${words[randInt(0, words.length - 1)]}`
+          : words[randInt(0, words.length - 1)];
+      }
+      return trimmed;
+    })
+    .join('\n');
 }
 
 function getTodayDateKey(): string {
@@ -232,10 +319,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
   const [codeDrafts, setCodeDrafts] = useState<Record<string, string>>({});
   const [testResults, setTestResults] = useState<TestCaseOutcome[] | null>(null);
   const [customStdin, setCustomStdin] = useState<string>('');
+  const [showTrace, setShowTrace] = useState<boolean>(false);
+  const [lastRunSource, setLastRunSource] = useState<'tests' | 'custom' | null>(null);
   const [customRunOutput, setCustomRunOutput] = useState<{
     ok: boolean;
     output: string;
     error?: string;
+    errorLine?: number;
+    trace?: TraceStep[];
     durationMs: number;
   } | null>(null);
   const [revealedHints, setRevealedHints] = useState(0);
@@ -479,6 +570,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     setTestResults(null);
     setCustomStdin(challenge.exampleInput);
     setCustomRunOutput(null);
+    setLastRunSource(null);
     setRevealedHints(0);
     setShowSolution(false);
     setConfirmSolutionOpen(false);
@@ -508,17 +600,44 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       [draftKey]: getCodeForLang(activeChallenge.starterCode, activeLang),
     }));
     setTestResults(null);
+    setCustomRunOutput(null);
+    setLastRunSource(null);
     setSolveCelebration(null);
   };
 
-  const handleRunTests = () => {
+  const runCustomTrial = (overrideStdin?: string, forceTrace?: boolean) => {
+    if (!activeChallenge) return;
+    const targetStdin = overrideStdin !== undefined ? overrideStdin : customStdin;
+    const lines = targetStdin.length > 0 ? targetStdin.replace(/\r\n/g, '\n').split('\n') : [];
+    const res = runCode({
+      language: activeLang,
+      code: currentCode,
+      inputs: lines,
+      collectTrace: forceTrace ?? showTrace,
+    });
+    setCustomRunOutput({
+      ok: res.success,
+      output: res.output,
+      error: res.error,
+      errorLine: res.errorLine,
+      trace: res.trace,
+      durationMs: res.durationMs,
+    });
+    setLastRunSource('custom');
+    if (res.success) sound.correct();
+    else sound.wrong();
+  };
+
+  const handleRunTests = (forceTrace?: boolean) => {
     if (!activeChallenge) return;
 
+    const wantTrace = typeof forceTrace === 'boolean' ? forceTrace : showTrace;
     const outcomes: TestCaseOutcome[] = activeChallenge.tests.map((tc) => {
       const res = runCode({
         language: activeLang,
         code: currentCode,
         inputs: tc.inputs,
+        collectTrace: wantTrace,
       });
       const actual = normalizeOutput(res.output);
       const expected = normalizeOutput(tc.expectedOutput);
@@ -529,11 +648,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         actualOutput: res.output,
         error: res.error,
         errorLine: res.errorLine,
+        trace: res.trace,
         durationMs: res.durationMs,
       };
     });
 
     setTestResults(outcomes);
+    setLastRunSource('tests');
     const passedCount = outcomes.filter((o) => o.passed).length;
     const allPassed = passedCount === outcomes.length;
     const firstError = outcomes.find((o) => o.error)?.error;
@@ -651,7 +772,29 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     ? PRACTICE_CHALLENGES.findIndex((c) => c.id === activeChallenge.id)
     : -1;
 
-  const firstErrorLine = testResults?.find((r) => !r.passed && r.errorLine)?.errorLine ?? null;
+  const firstFailedWithError = testResults?.find((r) => !r.passed && (r.error || r.errorLine));
+  const firstFailedTest = testResults?.find((r) => !r.passed) ?? null;
+  const activeEditorError = useMemo(() => {
+    if (lastRunSource === 'custom' && customRunOutput && !customRunOutput.ok) {
+      return {
+        line: customRunOutput.errorLine ?? null,
+        message: customRunOutput.error ?? null,
+      };
+    }
+    if (firstFailedWithError) {
+      return {
+        line: firstFailedWithError.errorLine ?? null,
+        message: firstFailedWithError.error ?? null,
+      };
+    }
+    if (customRunOutput && !customRunOutput.ok) {
+      return {
+        line: customRunOutput.errorLine ?? null,
+        message: customRunOutput.error ?? null,
+      };
+    }
+    return { line: null, message: null };
+  }, [lastRunSource, customRunOutput, firstFailedWithError]);
   const totalRunMs = testResults
     ? Math.round(testResults.reduce((acc, r) => acc + r.durationMs, 0) * 100) / 100
     : 0;
@@ -982,10 +1125,10 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     sound.click();
                     setSelectedTier((prev) => (prev === tierId ? 'all' : tierId));
                   }}
-                  className={`group text-left rounded-2xl p-4 border bg-gradient-to-br ${meta.cardBg} transition-all cursor-pointer ${
+                  className={`group text-left rounded-xl p-4 border bg-[#111827] transition cursor-pointer ${
                     isSelected
-                      ? 'ring-2 ring-indigo-400 border-indigo-400/80 scale-[1.01] shadow-xl'
-                      : meta.cardBorder
+                      ? 'border-indigo-500 bg-indigo-950/20'
+                      : 'border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -1020,7 +1163,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           </div>
 
           {/* 🎲 GÜNÜN MEYDAN OKUMASI (2x XP) FEATURED BANNER */}
-          <div className="relative overflow-hidden rounded-2xl border border-amber-500/35 bg-slate-900/90 p-5 shadow-md">
+          <div className="rounded-xl border border-amber-500/35 bg-[#111827] p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1274,12 +1417,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         openChallenge(ch);
                       }
                     }}
-                    className={`group relative flex flex-col justify-between rounded-2xl border p-4 bg-slate-900/80 transition-all hover:-translate-y-0.5 hover:shadow-xl cursor-pointer ${
+                    className={`group relative flex flex-col justify-between rounded-xl border p-4 bg-[#111827] transition cursor-pointer ${
                       isSolved
                         ? 'border-emerald-500/40 hover:border-emerald-400/70'
                         : isDaily
                         ? 'border-amber-500/50 hover:border-amber-400'
-                        : 'border-slate-800 hover:border-indigo-400/60'
+                        : 'border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     <div className="space-y-2.5">
@@ -1645,72 +1788,117 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               </div>
             </div>
 
-            {/* RIGHT PANE: CodeEditor + Celebration + Test Results */}
+            {/* RIGHT PANE: CodeEditor + Highlighted Stdin Input + Trace + Celebration + Test Results */}
             <div className="xl:col-span-7 space-y-4">
               <CodeEditor
                 value={currentCode}
                 onChange={handleCodeChange}
                 language={activeLang}
                 onLanguageChange={handleLanguageChange}
-                onRun={handleRunTests}
+                onRun={() => handleRunTests()}
                 onReset={handleResetCode}
                 runLabel="Çalıştır & Tüm Testleri Dene"
-                errorLine={firstErrorLine}
+                errorLine={activeEditorError.line}
+                errorMessage={activeEditorError.message}
                 minHeight="300px"
-                accentClass={DIFFICULTY_META[activeChallenge.tier].gradient}
               />
 
-              {/* Özel Terminal Girdisi (stdin) ile Hızlı Deneme Kutusu */}
-              <div className="rounded-2xl border border-slate-800 bg-slate-900/85 p-3.5 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="text-xs font-bold text-slate-200 flex items-center gap-2">
-                    <span>⌨️ Özel Terminal Girdisi (stdin) ile Dene</span>
-                    <span className="text-[11px] font-normal text-slate-400">
-                      (Kendi test verini yaz ve anında çıktısını gör)
-                    </span>
+              {/* Highlighted Girdi Kutusu (stdin) + Anlık Dene + Değer Akışı */}
+              <div className="rounded-xl border border-cyan-500/40 bg-[#111827] p-4 space-y-3">
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-cyan-300">
+                    📥 Girdi Kutusu (input / ReadLine / cin) — Otomatik testlerde rastgele değerler buradan gönderilir. Anlık deneme için kendi test değerlerini satır satır buraya yazabilirsin!
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sound.click();
-                      const lines = customStdin.length > 0 ? customStdin.replace(/\r\n/g, '\n').split('\n') : [];
-                      const res = runCode({
-                        language: activeLang,
-                        code: currentCode,
-                        inputs: lines,
-                      });
-                      setCustomRunOutput({
-                        ok: res.success,
-                        output: res.output,
-                        error: res.error,
-                        durationMs: res.durationMs,
-                      });
-                      if (res.success) sound.correct();
-                      else sound.wrong();
-                    }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-cyan-600/25 hover:bg-cyan-600/35 border border-cyan-500/40 text-cyan-200 text-xs font-bold cursor-pointer"
-                  >
-                    <Play className="w-3 h-3 fill-current" />
-                    <span>Özel Girdiyle Çalıştır</span>
-                  </button>
                 </div>
+
                 <textarea
                   value={customStdin}
                   onChange={(e) => setCustomStdin(e.target.value)}
                   rows={2}
                   placeholder="Her satır bir input() / Console.ReadLine() / cin değeri..."
-                  className="code-font w-full rounded-xl border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
+                  className="code-font w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
                 />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setCustomStdin(activeChallenge.exampleInput);
+                        runCustomTrial(activeChallenge.exampleInput);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer"
+                    >
+                      Örnek 1&apos;i Doldur
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        const rand = generateRandomChallengeInput(activeChallenge);
+                        setCustomStdin(rand);
+                        runCustomTrial(rand);
+                      }}
+                      className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-cyan-300 text-xs font-medium transition cursor-pointer"
+                    >
+                      🎲 Rastgele Değer Dene
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      runCustomTrial();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Anlık Dene</span>
+                  </button>
+                </div>
+
+                {/* Live Value-Flow Toggle */}
+                <div className="pt-1 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      const next = !showTrace;
+                      setShowTrace(next);
+                      if (next) {
+                        if (lastRunSource === 'custom' && customRunOutput) {
+                          runCustomTrial(customStdin, true);
+                        } else if (lastRunSource === 'tests' && testResults) {
+                          handleRunTests(true);
+                        }
+                      }
+                    }}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
+                      showTrace
+                        ? 'bg-indigo-600 text-white border-indigo-500'
+                        : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                    }`}
+                  >
+                    <span>🔍 Koddan Değer Akışını Göster (Adım Adım Değişken Takibi)</span>
+                  </button>
+                </div>
+
                 {customRunOutput && (
                   <div
-                    className={`rounded-xl border px-3 py-2 font-mono text-xs ${
+                    className={`rounded-lg border px-3 py-2.5 font-mono text-xs space-y-2 ${
                       customRunOutput.ok
-                        ? 'border-emerald-500/35 bg-slate-950 text-emerald-300'
+                        ? 'border-emerald-500/35 bg-[#0B0F17] text-emerald-300'
                         : 'border-rose-500/40 bg-rose-950/40 text-rose-200'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] text-slate-400 mb-1">
-                      <span>{customRunOutput.ok ? 'Çıktı:' : 'Hata:'}</span>
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>
+                        {customRunOutput.ok
+                          ? 'Anlık Deneme Çıktısı:'
+                          : `Hata${customRunOutput.errorLine ? ` (Satır ${customRunOutput.errorLine})` : ''}:`}
+                      </span>
                       <span>{customRunOutput.durationMs.toFixed(1)} ms</span>
                     </div>
                     <pre className="whitespace-pre-wrap">
@@ -1733,18 +1921,41 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                             aiMode: 'review',
                           });
                         }}
-                        className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 font-sans text-[11px] font-semibold text-rose-100 transition cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 font-sans text-[11px] font-semibold text-rose-100 transition cursor-pointer"
                       >
                         <span>🩺 AI ile Hatayı Açıkla</span>
                       </button>
                     )}
                   </div>
                 )}
+
+                {showTrace && customRunOutput && lastRunSource === 'custom' && (
+                  <TraceTimeline
+                    trace={customRunOutput.trace}
+                    ok={customRunOutput.ok}
+                    errorLine={customRunOutput.errorLine}
+                    errorMessage={customRunOutput.error}
+                  />
+                )}
+
+                {showTrace && lastRunSource === 'tests' && firstFailedTest && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-semibold text-rose-300">
+                      Başarısız Test Akışı ({firstFailedTest.test.hidden ? 'Gizli Test' : firstFailedTest.test.label}):
+                    </div>
+                    <TraceTimeline
+                      trace={firstFailedTest.trace}
+                      ok={false}
+                      errorLine={firstFailedTest.errorLine}
+                      errorMessage={firstFailedTest.error}
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Celebratory Banner on 100% Pass */}
               {solveCelebration && (
-                <div className="rounded-2xl border border-emerald-400/50 bg-gradient-to-r from-emerald-500/20 via-teal-500/15 to-cyan-500/15 p-5 space-y-3 shadow-xl animate-pop">
+                <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/25 p-5 space-y-3 animate-pop">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
                       <div className="w-11 h-11 rounded-2xl bg-emerald-500/25 border border-emerald-400/50 flex items-center justify-center text-2xl">
@@ -1830,14 +2041,14 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         {totalRunMs.toFixed(2)} ms
                       </span>
                     )}
-                    <button
-                      type="button"
-                      onClick={handleRunTests}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 transition cursor-pointer"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-current" />
-                      <span>Testleri Çalıştır</span>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRunTests()}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white transition cursor-pointer"
+                      >
+                        <Play className="w-3.5 h-3.5 fill-current" />
+                        <span>Testleri Çalıştır</span>
+                      </button>
                   </div>
                 </div>
 
@@ -1980,13 +2191,13 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         <div className="animate-pop">
           {/* INTRO SCREEN */}
           {examPhase === 'intro' && (
-            <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-lg space-y-6">
+            <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 space-y-6">
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="relative shrink-0">
                   <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-zinc-900 border border-zinc-800 p-2 flex items-center justify-center">
                     <AnimatedMascot outfit="teacher" mood="wave" size="lg" />
                   </div>
-                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-black shadow-lg whitespace-nowrap">
+                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-bold whitespace-nowrap">
                     Kod Hoca · Sınav Gözetmeni
                   </span>
                 </div>
@@ -2132,7 +2343,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   {/* Progress Bar */}
                   <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-violet-500 to-cyan-400 transition-all duration-300"
+                      className="h-full rounded-full bg-indigo-500 transition-all duration-300"
                       style={{ width: `${progressPct}%` }}
                     />
                   </div>
@@ -2149,7 +2360,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 </div>
 
                 {/* Question Card */}
-                <div className="rounded-3xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6 space-y-5 shadow-xl">
+                <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-lg sm:text-xl font-black text-white leading-snug">
                       {q.prompt}
@@ -2277,7 +2488,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                       <button
                         type="button"
                         onClick={() => finishPlacementExam(examAnswers, secondsLeft)}
-                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-slate-950 transition shadow-lg cursor-pointer"
+                        className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition cursor-pointer"
                       >
                         <Award className="w-4 h-4" />
                         <span>Sınavı Bitir ({answeredExamCount}/10)</span>
@@ -2301,7 +2512,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <div className="max-w-4xl mx-auto space-y-6">
                 {/* Official Report Card */}
                 <div
-                  className={`relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br ${rankMeta.cardBg} p-6 sm:p-8 shadow-2xl ${rankMeta.cardBorder}`}
+                  className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8"
                 >
                   <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
@@ -2495,7 +2706,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* =================================================================== */}
       {activeTab === 'wheel' && (
         <div className="max-w-4xl mx-auto space-y-6 animate-pop">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-6 sm:p-8 shadow-lg space-y-6">
+          <div className="rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 space-y-6">
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-extrabold">
                 <Dices className="w-3.5 h-3.5" />
@@ -2573,12 +2784,12 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
 
             {/* Slot / Wheel Visual Box */}
             <div
-              className={`relative rounded-2xl border-2 p-6 text-center transition-all ${
+              className={`relative rounded-2xl border p-6 text-center transition-all ${
                 isSpinning
-                  ? 'border-amber-400 bg-amber-500/10 animate-pulse-glow'
+                  ? 'border-amber-500/60 bg-amber-950/20'
                   : wheelPickedChallenge
-                  ? 'border-emerald-400/70 bg-emerald-500/10'
-                  : 'border-slate-800 bg-slate-950/80'
+                  ? 'border-emerald-500/50 bg-emerald-950/20'
+                  : 'border-slate-800 bg-[#0B0F17]'
               }`}
             >
               {wheelDisplayChallenge ? (
@@ -2657,7 +2868,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 <button
                   type="button"
                   onClick={() => openChallenge(wheelPickedChallenge)}
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-2xl text-sm font-black text-white bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 active:scale-95 transition shadow-xl shadow-emerald-500/25 cursor-pointer animate-pop"
+                  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition cursor-pointer animate-pop"
                 >
                   <Play className="w-4 h-4 fill-current" />
                   <span>Bu Görevi Çözmeye Başla</span>

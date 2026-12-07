@@ -3,6 +3,18 @@ import { transpileCSharp, transpileCpp, transpileJava, transpileTypeScript } fro
 
 const MAX_STEPS = 50000;
 const MAX_OUTPUT_LINES = 500;
+const MAX_TRACE_STEPS = 50;
+
+export interface TraceStep {
+  step: number;
+  line: number;
+  vars: Record<string, string>;
+  output?: string;
+}
+
+export type ExecutionResultWithTrace = ExecutionResult & {
+  trace?: TraceStep[];
+};
 
 export interface RunCodeOptions {
   language: CodeLanguage;
@@ -12,6 +24,7 @@ export interface RunCodeOptions {
   extraGlobals?: Record<string, unknown>;
   enableTurtle?: boolean;
   maxSteps?: number;
+  collectTrace?: boolean;
 }
 
 // ============================================================================
@@ -1001,7 +1014,10 @@ function findTopLevelAssign(line: string): { lhs: string; op: string; rhs: strin
   return null;
 }
 
-export function transpilePython(code: string): { jsCode: string; topLevelVars: string[] } {
+export function transpilePython(
+  code: string,
+  collectTrace = false
+): { jsCode: string; topLevelVars: string[] } {
   const rawLines = code.replace(/\r\n/g, '\n').split('\n');
   const out: string[] = [];
   const indentStack: number[] = [0];
@@ -1010,7 +1026,11 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
   const topLevelVars = scopeVarsStack[0];
   const blockKindStack: ('none' | 'def' | 'class')[] = ['none'];
   const classNameStack: string[] = [];
-  const functionVarInserts: { outIndex: number; vars: Set<string> }[] = [];
+  const functionVarInserts: {
+    outIndex: number;
+    vars: Set<string>;
+    params: string[];
+  }[] = [];
 
   const logicalLines: { text: string; lineNo: number; indent: number }[] = [];
   let acc = '';
@@ -1148,6 +1168,7 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
             })
           : [];
         const filteredParams = insideClass && paramList[0] === 'self' ? paramList.slice(1) : paramList;
+        const paramNames = filteredParams.map((p) => p.split('=')[0].trim()).filter(Boolean);
         if (insideClass) {
           const methodHeader = fnName === '__init__' ? 'constructor' : fnName;
           out.push(`${methodHeader}(${filteredParams.join(', ')}) { __step(${lineNo});`);
@@ -1158,7 +1179,7 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         const fnScope = new Set<string>();
         const insertIdx = out.length;
         out.push(''); // placeholder for local var decls
-        functionVarInserts.push({ outIndex: insertIdx, vars: fnScope });
+        functionVarInserts.push({ outIndex: insertIdx, vars: fnScope, params: paramNames });
         scopeVarsStack.push(fnScope);
         blockKindStack.push('def');
         expectingIndent = true;
@@ -1171,26 +1192,26 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         const args = superInitMatch[1].trim()
           ? splitTopLevel(superInitMatch[1], ',').map((a) => expr(a.trim())).join(', ')
           : '';
-        out.push(`__line(${lineNo}); super(${args});`);
+        out.push(`__line(${lineNo}); super(${args});${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         return;
       }
 
       if (/^if\b/.test(s) && s.endsWith(':')) {
         const cond = expr(s.slice(2, -1).trim());
-        out.push(`__line(${lineNo}); if (__pyBool(${cond})) {`);
+        out.push(`__line(${lineNo}); if (__pyBool(${cond})) {${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         blockKindStack.push('none');
         expectingIndent = true;
         return;
       }
       if (/^elif\b/.test(s) && s.endsWith(':')) {
         const cond = expr(s.slice(4, -1).trim());
-        out.push(`else if (__pyBool(${cond})) {`);
+        out.push(`else if (__pyBool(${cond})) {${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         blockKindStack.push('none');
         expectingIndent = true;
         return;
       }
       if (/^else\s*:$/.test(s)) {
-        out.push(`else {`);
+        out.push(`else {${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         blockKindStack.push('none');
         expectingIndent = true;
         return;
@@ -1198,7 +1219,7 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
 
       if (/^while\b/.test(s) && s.endsWith(':')) {
         const cond = expr(s.slice(5, -1).trim());
-        out.push(`while (__pyBool(${cond})) { __step(${lineNo});`);
+        out.push(`while (__pyBool(${cond})) { __step(${lineNo});${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         blockKindStack.push('none');
         expectingIndent = true;
         return;
@@ -1211,7 +1232,7 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         const targetNames = rawTargets.split(',').map((x) => x.trim());
         targetNames.forEach(declareVar);
         const lhs = targetNames.length > 1 ? `[${targetNames.join(', ')}]` : targetNames[0];
-        out.push(`for (${lhs} of __pyIter(${iterExpr})) { __step(${lineNo});`);
+        out.push(`for (${lhs} of __pyIter(${iterExpr})) { __step(${lineNo});${collectTrace ? ` __trace(${lineNo}, __getVars);` : ''}`);
         blockKindStack.push('none');
         expectingIndent = true;
         return;
@@ -1232,14 +1253,25 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         throw new Error(`Satır sonuna iki nokta ':' koymayı unuttun sanki!`);
       }
 
-      if (s === 'return') { out.push(`__line(${lineNo}); return null;`); return; }
+      if (s === 'return') {
+        out.push(
+          collectTrace
+            ? `__line(${lineNo}); __trace(${lineNo}, __getVars); return null;`
+            : `__line(${lineNo}); return null;`
+        );
+        return;
+      }
       if (s.startsWith('return ')) {
         const exprs = splitTopLevel(s.slice(7).trim(), ',');
-        if (exprs.length > 1) {
-          out.push(`__line(${lineNo}); return [${exprs.map((e) => expr(e.trim())).join(', ')}];`);
-        } else {
-          out.push(`__line(${lineNo}); return ${expr(s.slice(7).trim())};`);
-        }
+        const retVal =
+          exprs.length > 1
+            ? `[${exprs.map((e) => expr(e.trim())).join(', ')}]`
+            : expr(s.slice(7).trim());
+        out.push(
+          collectTrace
+            ? `__line(${lineNo}); { const __ret = ${retVal}; __trace(${lineNo}, __getVars); return __ret; }`
+            : `__line(${lineNo}); return ${retVal};`
+        );
         return;
       }
       if (s === 'break') { out.push('break;'); return; }
@@ -1254,6 +1286,7 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         return;
       }
 
+      const traceTail = collectTrace ? ` __trace(${lineNo}, __getVars);` : '';
       const assign = findTopLevelAssign(s);
       if (assign) {
         const { lhs, op, rhs } = assign;
@@ -1277,11 +1310,11 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
                 return `${targetName} = __tup[${idx}];`;
               })
               .join(' ');
-            out.push(`__line(${lineNo}); { const __tup = ${parsedRhs}; ${assignOps} }`);
+            out.push(`__line(${lineNo}); { const __tup = ${parsedRhs}; ${assignOps} }${traceTail}`);
             return;
           }
           lhsParts.forEach(declareVar);
-          out.push(`__line(${lineNo}); [${lhsParts.join(', ')}] = ${parsedRhs};`);
+          out.push(`__line(${lineNo}); [${lhsParts.join(', ')}] = ${parsedRhs};${traceTail}`);
           return;
         }
 
@@ -1289,33 +1322,33 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
         if (idxMatch && op === '=') {
           const objExpr = expr(idxMatch[1].trim());
           const idxExpr = expr(idxMatch[2].trim());
-          out.push(`__line(${lineNo}); __pySet(${objExpr}, ${idxExpr}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); __pySet(${objExpr}, ${idxExpr}, ${parsedRhs});${traceTail}`);
           return;
         }
 
         const jsLhs = insideClass ? lhs.replace(/^self\./, 'this.') : lhs;
         if (op === '=') {
           declareVar(lhs);
-          out.push(`__line(${lineNo}); ${jsLhs} = ${parsedRhs};`);
+          out.push(`__line(${lineNo}); ${jsLhs} = ${parsedRhs};${traceTail}`);
         } else if (op === '+=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pyAdd(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pyAdd(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '-=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pySub(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pySub(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '*=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pyMul(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pyMul(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '/=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pyDiv(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pyDiv(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '//=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pyFloorDiv(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pyFloorDiv(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '%=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = __pyMod(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = __pyMod(${jsLhs}, ${parsedRhs});${traceTail}`);
         } else if (op === '**=') {
-          out.push(`__line(${lineNo}); ${jsLhs} = Math.pow(${jsLhs}, ${parsedRhs});`);
+          out.push(`__line(${lineNo}); ${jsLhs} = Math.pow(${jsLhs}, ${parsedRhs});${traceTail}`);
         }
         return;
       }
 
-      out.push(`__line(${lineNo}); ${expr(s)};`);
+      out.push(`__line(${lineNo}); ${expr(s)};${traceTail}`);
     };
 
     try {
@@ -1345,12 +1378,32 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
   }
 
   for (const ins of functionVarInserts) {
+    const parts: string[] = [];
     if (ins.vars.size > 0) {
-      out[ins.outIndex] = Array.from(ins.vars).map((v) => `var ${v};`).join(' ');
+      parts.push(Array.from(ins.vars).map((v) => `var ${v};`).join(' '));
     }
+    if (collectTrace) {
+      const fnAll = Array.from(new Set([...ins.params, ...Array.from(ins.vars)]));
+      const readers = fnAll
+        .map(
+          (v) =>
+            `try { if (typeof ${v} !== 'function' && typeof ${v} !== 'undefined') __v[${JSON.stringify(v)}] = __pyFormatValue(${v}, true); } catch {}`
+        )
+        .join(' ');
+      parts.push(`const __getVars = () => { const __v = __readTopVars(); ${readers} return __v; };`);
+    }
+    out[ins.outIndex] = parts.join(' ');
   }
 
   const varDecls = Array.from(topLevelVars).map((v) => `var ${v};`).join('\n');
+  const topReaderCode = collectTrace
+    ? `const __readTopVars = () => { const __v = {}; ${Array.from(topLevelVars)
+        .map(
+          (v) =>
+            `try { if (typeof ${v} !== 'function' && typeof ${v} !== 'undefined') __v[${JSON.stringify(v)}] = __pyFormatValue(${v}, true); } catch {}`
+        )
+        .join(' ')} return __v; }; const __getVars = __readTopVars;`
+    : '';
   const snapshotCode = `
     const __vars = {};
     ${Array.from(topLevelVars)
@@ -1360,14 +1413,249 @@ export function transpilePython(code: string): { jsCode: string; topLevelVars: s
   `;
 
   return {
-    jsCode: `${varDecls}\n${out.join('\n')}\n${snapshotCode}`,
+    jsCode: `${varDecls}\n${topReaderCode}\n${out.join('\n')}\n${snapshotCode}`,
     topLevelVars: Array.from(topLevelVars),
   };
 }
 
 // ============================================================================
-// JS LOOP GUARD INSTRUMENTATION
+// JS & C-LIKE LINE / TRACE INSTRUMENTATION
 // ============================================================================
+
+function collectJsDeclaredVars(code: string): string[] {
+  const vars = new Set<string>();
+  const cleaned = code
+    .replace(/\/\/.*$/gm, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(["'`])(?:\\.|(?!\1)[\s\S])*\1/g, '""');
+  const rx = /\b(?:let|const|var)\s+([A-Za-z_çğıöşüÇĞİÖŞÜ][A-Za-z0-9_çğıöşüÇĞİÖŞÜ]*)/g;
+  let m: RegExpExecArray | null;
+  while ((m = rx.exec(cleaned)) !== null) {
+    vars.add(m[1]);
+  }
+  return Array.from(vars);
+}
+
+function instrumentCLikeStatements(code: string, collectTrace: boolean): string {
+  const n = code.length;
+  let i = 0;
+  let line = 1;
+  let out = '';
+  let parenDepth = 0;
+  let bracketDepth = 0;
+  const braceStack: Array<'class' | 'block' | 'init'> = [];
+  let prevBoundary: 'start' | ';' | '{' | '}' | ')' | 'else' | 'other' = 'start';
+  let stmtBuf = '';
+  let stmtStartLine = 1;
+  let stmtHasContent = false;
+
+  const peekNextWord = (pos: number): string => {
+    let j = pos;
+    while (j < n && /\s/.test(code[j])) j++;
+    const m = code.slice(j).match(/^[A-Za-z_]\w*/);
+    return m ? m[0] : '';
+  };
+
+  const isInExecContext = () =>
+    braceStack.length === 0 || braceStack[braceStack.length - 1] === 'block';
+
+  const isSafeStatementStart = (stmt: string): boolean => {
+    if (!stmt) return false;
+    if (/^(?:#|using\b|import\b|package\b|namespace\b|class\b|struct\b|interface\b|enum\b|public\b|private\b|protected\b|internal\b|virtual\b|override\b|static\b|abstract\b|sealed\b|export\b|type\b|case\b|default\s*:|while\b|else\b)/.test(stmt)) {
+      return false;
+    }
+    if (/^(?:return|throw|break|continue)\b/.test(stmt)) return false;
+    return true;
+  };
+
+  while (i < n) {
+    const ch = code[i];
+
+    // Line comment
+    if (ch === '/' && code[i + 1] === '/') {
+      while (i < n && code[i] !== '\n') {
+        out += code[i++];
+      }
+      continue;
+    }
+
+    // Block comment
+    if (ch === '/' && code[i + 1] === '*') {
+      out += '/*';
+      i += 2;
+      while (i < n && !(code[i] === '*' && code[i + 1] === '/')) {
+        if (code[i] === '\n') line++;
+        out += code[i++];
+      }
+      if (i < n) {
+        out += '*/';
+        i += 2;
+      }
+      continue;
+    }
+
+    // Strings / chars / template literals
+    if (ch === '"' || ch === "'" || ch === '`') {
+      if (!stmtHasContent) {
+        stmtHasContent = true;
+        stmtStartLine = line;
+      }
+      const quote = ch;
+      out += ch;
+      stmtBuf += ch;
+      i++;
+      while (i < n && code[i] !== quote) {
+        if (code[i] === '\\' && i + 1 < n) {
+          if (code[i + 1] === '\n') line++;
+          out += code[i] + code[i + 1];
+          stmtBuf += code[i] + code[i + 1];
+          i += 2;
+        } else {
+          if (code[i] === '\n') line++;
+          out += code[i];
+          stmtBuf += code[i];
+          i++;
+        }
+      }
+      if (i < n) {
+        out += code[i];
+        stmtBuf += code[i];
+        i++;
+      }
+      continue;
+    }
+
+    if (ch === '\n') {
+      line++;
+      out += ch;
+      i++;
+      continue;
+    }
+
+    if (!stmtHasContent && !/\s/.test(ch) && ch !== '{' && ch !== '}' && ch !== ';') {
+      stmtHasContent = true;
+      stmtStartLine = line;
+    }
+
+    if (ch === '(') parenDepth++;
+    else if (ch === ')') parenDepth = Math.max(0, parenDepth - 1);
+    else if (ch === '[') bracketDepth++;
+    else if (ch === ']') bracketDepth = Math.max(0, bracketDepth - 1);
+
+    if (parenDepth === 0 && bracketDepth === 0) {
+      if (ch === '{') {
+        const hdr = stmtBuf.trim();
+        const isClassLike = /\b(?:class|struct|interface|enum|namespace)\b/.test(hdr);
+        const isInitializer = /=\s*$/.test(hdr) || /\bnew\s+[A-Za-z_<>[\]\s]+$/.test(hdr) || /\breturn\s*$/.test(hdr);
+        const isControlBlock = /^(?:if|else\s+if|else|for|foreach|while|do|try|catch|finally)\b/.test(hdr);
+        if (isClassLike) {
+          braceStack.push('class');
+        } else if (isInitializer) {
+          braceStack.push('init');
+        } else {
+          braceStack.push('block');
+        }
+        out += ch;
+        if (isControlBlock) {
+          out += ` __line(${stmtStartLine});${collectTrace ? ` __trace(${stmtStartLine}, __getVars);` : ''}`;
+        }
+        stmtBuf = '';
+        stmtHasContent = false;
+        prevBoundary = '{';
+        i++;
+        continue;
+      }
+
+      if (ch === '}') {
+        braceStack.pop();
+        out += ch;
+        stmtBuf = '';
+        stmtHasContent = false;
+        prevBoundary = '}';
+        i++;
+        continue;
+      }
+
+      if (ch === ';') {
+        const trimmedStmt = stmtBuf.trim();
+        const nextWord = peekNextWord(i + 1);
+        const canWrap =
+          isInExecContext() &&
+          (prevBoundary === 'start' || prevBoundary === ';' || prevBoundary === '{' || prevBoundary === '}') &&
+          nextWord !== 'else' &&
+          nextWord !== 'catch' &&
+          nextWord !== 'finally';
+
+        if (canWrap && isSafeStatementStart(trimmedStmt)) {
+          const stmtIdx = out.length - stmtBuf.length;
+          const wsMatch = stmtBuf.match(/^\s*/);
+          const leadingWs = wsMatch ? wsMatch[0] : '';
+          const bodyPart = stmtBuf.slice(leadingWs.length);
+          const tracePart = collectTrace ? ` __trace(${stmtStartLine}, __getVars);` : '';
+          out = `${out.slice(0, stmtIdx)}${leadingWs}__line(${stmtStartLine}); ${bodyPart};${tracePart}`;
+        } else if (canWrap && /^(?:return|throw)\b/.test(trimmedStmt)) {
+          const stmtIdx = out.length - stmtBuf.length;
+          const wsMatch = stmtBuf.match(/^\s*/);
+          const leadingWs = wsMatch ? wsMatch[0] : '';
+          const bodyPart = stmtBuf.slice(leadingWs.length);
+          out = `${out.slice(0, stmtIdx)}${leadingWs}__line(${stmtStartLine}); ${bodyPart};`;
+        } else {
+          out += ch;
+        }
+        stmtBuf = '';
+        stmtHasContent = false;
+        prevBoundary = ';';
+        i++;
+        continue;
+      }
+    }
+
+    out += ch;
+    stmtBuf += ch;
+    if (parenDepth === 0 && bracketDepth === 0 && ch === ')') {
+      const hdr = stmtBuf.trim();
+      if (/^(?:if|else\s+if|for|foreach|while)\b/.test(hdr)) {
+        prevBoundary = ')';
+      }
+    } else if (parenDepth === 0 && bracketDepth === 0 && /\belse$/.test(stmtBuf.trim())) {
+      prevBoundary = 'else';
+    }
+    i++;
+  }
+
+  return out;
+}
+
+function findSyntaxErrorLine(code: string): number | undefined {
+  const lines = code.replace(/\r\n/g, '\n').split('\n');
+  const stack: Array<{ ch: string; line: number }> = [];
+  for (let ln = 0; ln < lines.length; ln++) {
+    const s = lines[ln];
+    let inStr: string | null = null;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (inStr) {
+        if (c === '\\') i++;
+        else if (c === inStr) inStr = null;
+        continue;
+      }
+      if (c === '/' && s[i + 1] === '/') break;
+      if (c === '"' || c === "'") {
+        inStr = c;
+        continue;
+      }
+      if ('([{'.includes(c)) stack.push({ ch: c, line: ln + 1 });
+      else if (')]}'.includes(c)) {
+        const top = stack.pop();
+        const match = (c === ')' && top?.ch === '(') || (c === ']' && top?.ch === '[') || (c === '}' && top?.ch === '{');
+        if (!match) return ln + 1;
+      }
+    }
+    if (inStr) return ln + 1;
+  }
+  if (stack.length > 0) return stack[stack.length - 1].line;
+  return undefined;
+}
 
 function instrumentJavaScript(code: string): string {
   // Inject __step() into while / for / do loops safely
@@ -1402,7 +1690,7 @@ function friendlyErrorMessage(err: unknown): { message: string; line?: number } 
 // MAIN EXECUTION ENTRYPOINT
 // ============================================================================
 
-export function runCode(options: RunCodeOptions): ExecutionResult {
+export function runCode(options: RunCodeOptions): ExecutionResultWithTrace {
   const start = performance.now();
   const outputLines: string[] = [];
   let lineBuffer = '';
@@ -1412,6 +1700,11 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
   const maxSteps = options.maxSteps ?? MAX_STEPS;
   let inputIdx = 0;
   const inputs = options.inputs ?? [];
+  const collectTrace = Boolean(options.collectTrace);
+  const trace: TraceStep[] = [];
+  let lastTraceOutIdx = 0;
+  let lastVarsSnapshot: Record<string, string> = {};
+  const loopVars: Record<string, string> = {};
 
   const __step = (ln?: number) => {
     if (ln) currentLine = ln;
@@ -1425,6 +1718,32 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
 
   const __line = (ln: number) => {
     currentLine = ln;
+  };
+
+  const __loopVar = (name: string, val: unknown) => {
+    if (!collectTrace) return;
+    if (val === null || val === undefined) loopVars[name] = 'null';
+    else if (typeof val === 'string') loopVars[name] = JSON.stringify(val);
+    else if (typeof val === 'object') {
+      try { loopVars[name] = JSON.stringify(val); } catch { loopVars[name] = String(val); }
+    } else loopVars[name] = String(val);
+  };
+
+  const __trace = (ln: number, getVars?: () => Record<string, string>) => {
+    currentLine = ln;
+    if (!collectTrace || trace.length >= MAX_TRACE_STEPS) return;
+    const rawVars = getVars ? getVars() : {};
+    const mergedVars: Record<string, string> = { ...rawVars, ...loopVars };
+    lastVarsSnapshot = mergedVars;
+    const newLines = outputLines.slice(lastTraceOutIdx);
+    lastTraceOutIdx = outputLines.length;
+    const stepOut = newLines.length > 0 ? newLines.join('\n') : lineBuffer ? lineBuffer : undefined;
+    trace.push({
+      step: trace.length + 1,
+      line: ln,
+      vars: mergedVars,
+      ...(stepOut !== undefined ? { output: stepOut } : {}),
+    });
   };
 
   const flushPrint = (text: string, end = '\n') => {
@@ -1716,6 +2035,8 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
     const scope: Record<string, unknown> = {
       __step,
       __line,
+      __trace,
+      __loopVar,
       __kw,
       __formatAny,
       __csWriteLine,
@@ -1728,26 +2049,75 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
       __csJoin,
       __cppCout,
       __cppCin,
-      __pyBool: pyBool,
-      __pyIter: pyIter,
-      __pyAdd: pyAdd,
-      __pySub: pySub,
-      __pyMul: pyMul,
-      __pyDiv: pyDiv,
-      __pyFloorDiv: pyFloorDiv,
-      __pyMod: pyMod,
-      __pyEq: pyEq,
-      __pyIn: pyIn,
-      __pyGet: pyGet,
-      __pySet: pySet,
-      __pySlice: pySlice,
-      __pyCallMethod: pyCallMethod,
-      __pyFormatValue: pyFormatValue,
-      ...pyBuiltins,
+      input,
+      ...(options.language === 'python'
+        ? {
+            __pyBool: pyBool,
+            __pyIter: pyIter,
+            __pyAdd: pyAdd,
+            __pySub: pySub,
+            __pyMul: pyMul,
+            __pyDiv: pyDiv,
+            __pyFloorDiv: pyFloorDiv,
+            __pyMod: pyMod,
+            __pyEq: pyEq,
+            __pyIn: pyIn,
+            __pyGet: pyGet,
+            __pySet: pySet,
+            __pySlice: pySlice,
+            __pyCallMethod: pyCallMethod,
+            __pyFormatValue: pyFormatValue,
+            ...pyBuiltins,
+          }
+        : {}),
       ...turtleFns,
       ...(options.presetVars ?? {}),
       ...(options.extraGlobals ?? {}),
     };
+
+    if (options.language === 'java') {
+      let currentLineTokens: string[] | null = null;
+      class JavaScanner {
+        nextLine() {
+          if (currentLineTokens !== null) {
+            const rest = currentLineTokens.join(' ');
+            currentLineTokens = null;
+            return rest;
+          }
+          return input();
+        }
+        next() {
+          while (!currentLineTokens || currentLineTokens.length === 0) {
+            if (inputIdx >= inputs.length) return '';
+            const line = input();
+            currentLineTokens = line.trim().split(/\s+/).filter(Boolean);
+            if (currentLineTokens.length === 0 && inputIdx >= inputs.length) return '';
+          }
+          return currentLineTokens.shift() ?? '';
+        }
+        nextInt() {
+          const t = this.next();
+          const n = parseInt(t, 10);
+          if (Number.isNaN(n)) throw new Error(`'${t}' tam sayıya (int) dönüştürülemedi!`);
+          return n;
+        }
+        nextLong() {
+          return this.nextInt();
+        }
+        nextDouble() {
+          const t = this.next();
+          const n = parseFloat(t.replace(',', '.'));
+          if (Number.isNaN(n)) throw new Error(`'${t}' ondalıklı sayıya (double) dönüştürülemedi!`);
+          return n;
+        }
+        hasNext() {
+          return (currentLineTokens !== null && currentLineTokens.length > 0) || inputIdx < inputs.length;
+        }
+        close() {}
+      }
+      scope.Scanner = JavaScanner;
+      scope.System = { in: '__STDIN__' };
+    }
 
     if (options.language === 'javascript' || options.language === 'typescript') {
       scope.console = {
@@ -1763,24 +2133,59 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
     const keys = Object.keys(scope);
     const values = keys.map((k) => scope[k]);
 
+    const wrapCLikeTrace = (jsBody: string, varsList: string[]) => {
+      const reader = `const __getVars = () => { const __v = {}; ${varsList
+        .map(
+          (v) =>
+            `try { if (typeof ${v} !== 'function' && typeof ${v} !== 'undefined') __v[${JSON.stringify(v)}] = __formatAny(${v}); } catch {}`
+        )
+        .join(' ')} return __v; };`;
+      const withLoopVars = collectTrace
+        ? jsBody.replace(
+            /\bfor\s*\(\s*(?:let|var)\s+([A-Za-z_]\w*)\b([^)]*)\)\s*\{\s*__step\(\);/g,
+            (_, v, rest) => `for (let ${v}${rest}) { __step(); __loopVar(${JSON.stringify(v)}, ${v});`
+          )
+        : jsBody;
+      return `${reader}\n${withLoopVars}`;
+    };
+
     let executableBody = '';
     if (options.language === 'python') {
-      const transpiled = transpilePython(options.code);
+      const transpiled = transpilePython(options.code, collectTrace);
       executableBody = transpiled.jsCode;
     } else if (options.language === 'csharp') {
-      const transpiled = transpileCSharp(options.code);
-      executableBody = transpiled.jsCode;
+      const prepped = instrumentCLikeStatements(options.code, collectTrace);
+      const transpiled = transpileCSharp(prepped);
+      executableBody = wrapCLikeTrace(transpiled.jsCode, transpiled.topLevelVars);
     } else if (options.language === 'cpp') {
-      const transpiled = transpileCpp(options.code);
-      executableBody = transpiled.jsCode;
+      const prepped = instrumentCLikeStatements(options.code, collectTrace);
+      const transpiled = transpileCpp(prepped);
+      executableBody = wrapCLikeTrace(transpiled.jsCode, transpiled.topLevelVars);
     } else if (options.language === 'java') {
-      const transpiled = transpileJava(options.code);
-      executableBody = transpiled.jsCode;
+      const javaCode = options.code
+        .replace(/\.split\(\s*"\\\\s\+"\s*\)/g, '.split(/\\s+/)')
+        .replace(/\bScanner\s+([A-Za-z_]\w*)\s*=/g, 'let $1 =');
+      const prepped = instrumentCLikeStatements(javaCode, collectTrace);
+      const transpiled = transpileJava(prepped);
+      executableBody = wrapCLikeTrace(transpiled.jsCode, transpiled.topLevelVars);
     } else if (options.language === 'typescript') {
-      const transpiled = transpileTypeScript(options.code);
-      executableBody = transpiled.jsCode;
+      const prepped = instrumentCLikeStatements(options.code, collectTrace);
+      const transpiled = transpileTypeScript(prepped);
+      executableBody = wrapCLikeTrace(transpiled.jsCode, transpiled.topLevelVars);
     } else {
-      executableBody = `${instrumentJavaScript(options.code)}\nreturn {};`;
+      const jsVars = collectJsDeclaredVars(options.code);
+      const prepped = instrumentCLikeStatements(options.code, collectTrace);
+      const snapshot = `
+        const __vars = {};
+        ${jsVars
+          .map(
+            (v) =>
+              `try { if (typeof ${v} !== 'function' && typeof ${v} !== 'undefined') __vars[${JSON.stringify(v)}] = __formatAny(${v}); } catch {}`
+          )
+          .join('\n')}
+        return __vars;
+      `;
+      executableBody = wrapCLikeTrace(`${instrumentJavaScript(prepped)}\n${snapshot}`, jsVars);
     }
 
     // Shadow dangerous globals inside the Function scope
@@ -1810,19 +2215,33 @@ export function runCode(options: RunCodeOptions): ExecutionResult {
       variables: vars,
       durationMs: Math.round((performance.now() - start) * 100) / 100,
       turtleCommands,
+      ...(collectTrace ? { trace } : {}),
     };
   } catch (err) {
     if (lineBuffer.length > 0) outputLines.push(lineBuffer);
     const parsed = friendlyErrorMessage(err);
+    const syntaxLine = parsed.line ?? (steps === 0 && currentLine === 1 ? findSyntaxErrorLine(options.code) : undefined);
+    const finalErrorLine = parsed.line ?? syntaxLine ?? currentLine;
+    if (collectTrace && trace.length < MAX_TRACE_STEPS) {
+      const newLines = outputLines.slice(lastTraceOutIdx);
+      const stepOut = newLines.length > 0 ? newLines.join('\n') : undefined;
+      trace.push({
+        step: trace.length + 1,
+        line: finalErrorLine,
+        vars: { ...lastVarsSnapshot, ...loopVars },
+        ...(stepOut !== undefined ? { output: stepOut } : {}),
+      });
+    }
     return {
       success: false,
       output: outputLines.join('\n'),
       lines: outputLines,
       error: parsed.message,
-      errorLine: parsed.line ?? currentLine,
-      variables: {},
+      errorLine: finalErrorLine,
+      variables: lastVarsSnapshot,
       durationMs: Math.round((performance.now() - start) * 100) / 100,
       turtleCommands,
+      ...(collectTrace ? { trace } : {}),
     };
   }
 }

@@ -8,9 +8,9 @@ import {
   SavedSnippet,
 } from '../../types';
 import { postClubChat } from '../../utils/authClient';
-import { runCode } from '../../engine/codeRunner';
+import { ExecutionResultWithTrace, runCode } from '../../engine/codeRunner';
 import { runRealCode } from '../../engine/realCodeRunner';
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor, TraceTimeline } from '../../components/CodeEditor';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { emitMascotEvent } from '../../engine/mentorBrain';
 import { sound } from '../../utils/sound';
@@ -538,7 +538,8 @@ export const SandboxView: React.FC<{
   const [inputText, setInputText] = useState<string>(initialTemplate.sampleInputs ?? '');
 
   // Execution result
-  const [result, setResult] = useState<ExecutionResult | null>(null);
+  const [result, setResult] = useState<ExecutionResultWithTrace | null>(null);
+  const [showTrace, setShowTrace] = useState<boolean>(false);
   const [engineMode, setEngineMode] = useState<'fast' | 'real'>('fast');
   const [realRunning, setRealRunning] = useState<boolean>(false);
   const [copiedOutput, setCopiedOutput] = useState<boolean>(false);
@@ -575,14 +576,15 @@ export const SandboxView: React.FC<{
       overrideCode?: string,
       overrideLang?: CodeLanguage,
       _overrideMode?: WorkspaceMode,
-      overrideInputText?: string
+      overrideInputText?: string,
+      forceTrace?: boolean
     ) => {
       const targetCode = overrideCode ?? code;
       const targetLang = overrideLang ?? language;
       const rawInput = overrideInputText ?? inputText;
       const inputs = rawInput.length > 0 ? rawInput.replace(/\r\n/g, '\n').split('\n') : [];
 
-      let res: ExecutionResult;
+      let res: ExecutionResultWithTrace;
       if (engineMode === 'real') {
         setRealRunning(true);
         res = await runRealCode(targetLang, targetCode, inputs);
@@ -593,6 +595,7 @@ export const SandboxView: React.FC<{
           code: targetCode,
           inputs,
           enableTurtle: false,
+          collectTrace: forceTrace ?? showTrace,
         });
       }
 
@@ -603,7 +606,7 @@ export const SandboxView: React.FC<{
         sound.wrong();
       }
     },
-    [code, language, inputText, engineMode]
+    [code, language, inputText, engineMode, showTrace]
   );
 
   // Sync preferredLanguage changes from top Navbar
@@ -835,7 +838,7 @@ export const SandboxView: React.FC<{
       )}
 
       {/* Project Title + Save / Download / Club Share Action Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3 shadow-lg">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] p-3">
         <div className="flex items-center gap-2 flex-1 min-w-[220px]">
           <FileCode2 className="w-4 h-4 text-cyan-400 shrink-0 ml-1" />
           <input
@@ -905,61 +908,71 @@ export const SandboxView: React.FC<{
       <section className="grid lg:grid-cols-12 gap-5 items-start">
         {/* LEFT: Code Editor + Input Drawer + Quick Command Bar */}
         <div className="lg:col-span-6 space-y-3">
-          {/* Terminal Girdisi (stdin) — Konsol girdilerini buradan ver */}
-          <div className="rounded-2xl border border-cyan-500/30 bg-slate-900/90 overflow-hidden">
+          {/* Terminal Girdisi (stdin) — Highlighted Input Box */}
+          <div className="rounded-xl border border-cyan-500/40 bg-[#111827] overflow-hidden">
             <button
               type="button"
               onClick={() => {
                 sound.click();
                 setInputOpen((v) => !v);
               }}
-              className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-800/60 transition cursor-pointer"
+              className="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-cyan-200 hover:bg-slate-800/60 transition cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2 flex-wrap">
-                <span>⌨️ Terminal Girdisi (stdin)</span>
-                <code className="px-1.5 py-0.5 rounded bg-slate-950 text-cyan-300 font-mono text-[11px]">
-                  {language === 'csharp'
-                    ? 'Console.ReadLine()'
-                    : language === 'cpp'
-                    ? 'cin >>'
-                    : language === 'java'
-                    ? 'Scanner / input()'
-                    : 'input()'}
-                </code>
-                {inputLineCount > 0 ? (
+              <span className="inline-flex items-center gap-2 flex-wrap text-left">
+                <span>📥 Girdi Kutusu (input / ReadLine / cin)</span>
+                {inputLineCount > 0 && (
                   <span className="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-[10px]">
                     {inputLineCount} satır hazır
                   </span>
-                ) : (
-                  <span className="text-slate-400 font-normal">buraya değer yaz</span>
                 )}
               </span>
               {inputOpen ? (
-                <ChevronUp className="w-4 h-4 text-slate-400" />
+                <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" />
               ) : (
-                <ChevronDown className="w-4 h-4 text-slate-400" />
+                <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
               )}
             </button>
 
             {inputOpen && (
-              <div className="px-4 pb-3 pt-1.5 border-t border-slate-800/80 space-y-2">
+              <div className="px-4 pb-3 pt-2 border-t border-slate-800 space-y-2.5">
+                <p className="text-[11px] text-cyan-100/90 leading-relaxed">
+                  📥 Girdi Kutusu (input / ReadLine / cin) — Otomatik testlerde rastgele değerler buradan gönderilir. Anlık deneme için kendi test değerlerini satır satır buraya yazabilirsin!
+                </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-[11px] text-slate-400">
-                    Kodun kullanıcıdan değer isterse her satıra 1 girdi yaz; çalıştırınca sırayla okunur.
-                  </p>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setInputText('Deniz\n42')}
-                      className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold cursor-pointer"
+                      onClick={() => {
+                        sound.click();
+                        const tpl = SANDBOX_TEMPLATES.find((t) => t.id === activeTemplateId);
+                        const sample = tpl?.sampleInputs || 'Deniz\n42';
+                        setInputText(sample);
+                        void executeCode(undefined, undefined, 'console', sample);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-200 font-medium cursor-pointer"
                     >
-                      Örnek Doldur
+                      Örnek 1&apos;i Doldur
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        const names = ['Kerem', 'Zeynep', 'Elif', 'Deniz', 'Mert', 'Ada'];
+                        const pick = names[Math.floor(Math.random() * names.length)];
+                        const num = Math.floor(Math.random() * 90) + 10;
+                        const randVal = `${pick}\n${num}`;
+                        setInputText(randVal);
+                        void executeCode(undefined, undefined, 'console', randVal);
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-cyan-300 font-medium cursor-pointer"
+                    >
+                      🎲 Rastgele Değer Dene
                     </button>
                     {inputText && (
                       <button
                         type="button"
                         onClick={() => setInputText('')}
-                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-400 cursor-pointer"
+                        className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-400 cursor-pointer"
                       >
                         Temizle
                       </button>
@@ -971,7 +984,7 @@ export const SandboxView: React.FC<{
                   onChange={(e) => setInputText(e.target.value)}
                   rows={2}
                   placeholder={'Her satır 1 girdi değeri:\nZeynep\n42'}
-                  className="code-font w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
+                  className="code-font w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
                 />
               </div>
             )}
@@ -1031,12 +1044,32 @@ export const SandboxView: React.FC<{
             onReset={handleReset}
             runLabel={realRunning ? 'Derleniyor...' : 'Çalıştır'}
             errorLine={result && !result.success ? result.errorLine ?? null : null}
+            errorMessage={result && !result.success ? result.error ?? null : null}
             minHeight="340px"
-            accentClass="from-indigo-600 to-indigo-500"
             placeholder="# Kodunu buraya yaz..."
           />
 
-          <div className="flex flex-wrap justify-end gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                const next = !showTrace;
+                setShowTrace(next);
+                if (next && result && engineMode === 'fast') {
+                  void executeCode(undefined, undefined, 'console', undefined, true);
+                }
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
+                showTrace
+                  ? 'bg-indigo-600 border-indigo-500 text-white'
+                  : 'bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-700'
+              }`}
+            >
+              <span>🔍 Koddan Değer Akışını Göster (Adım Adım Değişken Takibi)</span>
+            </button>
+
+            <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => {
@@ -1074,6 +1107,7 @@ export const SandboxView: React.FC<{
             >
               <span>🤖 Kod Hoca AI ile Kodu İncele</span>
             </button>
+            </div>
           </div>
 
           {/* Quick Command Reference Pill Bar */}
@@ -1104,7 +1138,7 @@ export const SandboxView: React.FC<{
         <div className="lg:col-span-6 space-y-4">
           <>
               {/* Terminal Output Pane */}
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-950 shadow-xl overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-slate-800">
                   <div className="flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-cyan-400" />
@@ -1223,7 +1257,15 @@ export const SandboxView: React.FC<{
                     <div className="text-xs font-sans text-slate-400 italic">
                       Kod hatasız tamamlandı ancak ekrana hiç çıktı yazdırılmadı. Çıktı görmek için{' '}
                       <code className="text-cyan-300 font-mono">
-                        {language === 'python' ? 'print(...)' : 'console.log(...)'}
+                        {language === 'python'
+                          ? 'print(...)'
+                          : language === 'csharp'
+                          ? 'Console.WriteLine(...)'
+                          : language === 'cpp'
+                          ? 'cout << ...'
+                          : language === 'java'
+                          ? 'System.out.println(...)'
+                          : 'console.log(...)'}
                       </code>{' '}
                       kullanabilirsin.
                     </div>
@@ -1231,8 +1273,24 @@ export const SandboxView: React.FC<{
                 </div>
               </div>
 
+              {/* Optional Step-by-Step Value Flow Panel */}
+              {showTrace && result && (
+                engineMode === 'real' ? (
+                  <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 text-xs text-slate-400">
+                    🔍 Adım adım değişken takibi yalnızca <strong>Hızlı Dahili Simülatör</strong> modunda çalışır.
+                  </div>
+                ) : (
+                  <TraceTimeline
+                    trace={result.trace}
+                    ok={result.success}
+                    errorLine={result.errorLine}
+                    errorMessage={result.error}
+                  />
+                )
+              )}
+
               {/* Live Variable Inspector Table */}
-              <div className="rounded-2xl border border-slate-700/80 bg-slate-900/85 shadow-xl overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
                   <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-violet-400" />
@@ -1284,12 +1342,9 @@ export const SandboxView: React.FC<{
                         Kodunu çalıştırdığında tüm üst düzey değişkenlerin son değerleri ve veri
                         tipleri burada anlık tablo olarak listelenir.
                       </span>
-                    ) : language === 'javascript' ? (
+                    ) : engineMode === 'real' ? (
                       <span>
-                        Canlı değişken tablosu <strong>Python</strong> modunda tüm değişkenleri
-                        otomatik yakalar. JavaScript modunda değişkenleri incelemek için{' '}
-                        <code className="text-amber-300 font-mono">console.log(...)</code>{' '}
-                        kullanabilirsin.
+                        Canlı değişken tablosu <strong>Hızlı Dahili Simülatör</strong> modunda değişkenleri otomatik yakalar.
                       </span>
                     ) : (
                       <span>Bu çalıştırmada yakalanan üst düzey değişken yok.</span>
@@ -1301,8 +1356,8 @@ export const SandboxView: React.FC<{
         </div>
       </section>
 
-      {/* BOTTOM LIBRARY HUB: Starter Templates | Personal Snippet Locker | Shared Club Board */}
-      <section className="rounded-3xl border border-slate-800 bg-slate-900/75 p-4 sm:p-5 space-y-4 shadow-xl">
+      {/* BOTTOM LIBRARY HUB: Starter Templates | Personal Snippet Locker */}
+      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           {/* Library Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1370,10 +1425,10 @@ export const SandboxView: React.FC<{
                   key={tpl.id}
                   type="button"
                   onClick={() => handleLoadTemplate(tpl)}
-                    className={`group text-left rounded-2xl border p-4 flex flex-col justify-between gap-3 transition hover:-translate-y-0.5 cursor-pointer ${
+                    className={`group text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition cursor-pointer ${
                       isSelected
                         ? 'bg-sky-950/35 border-sky-400/60'
-                        : 'bg-slate-950/80 border-slate-800 hover:border-slate-600'
+                        : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
                     }`}
                   >
                     <div className="space-y-2">
@@ -1421,9 +1476,9 @@ export const SandboxView: React.FC<{
                 {profile.savedSnippets.map((snip) => (
                   <div
                     key={snip.id}
-                    className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 bg-slate-950/85 ${
+                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 bg-[#0B0F17] ${
                       activeSnippetId === snip.id
-                        ? 'border-emerald-400/60 shadow-lg shadow-emerald-500/10'
+                        ? 'border-emerald-500/60'
                         : 'border-slate-800'
                     }`}
                   >
@@ -1432,7 +1487,7 @@ export const SandboxView: React.FC<{
                         <h3 className="font-extrabold text-sm text-white truncate">{snip.title}</h3>
                         <div className="flex items-center gap-1 shrink-0">
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-300">
-                            {snip.language === 'python' ? '🐍 PY' : '⚡ JS'}
+                            {LANGUAGES[snip.language]?.icon} {LANGUAGES[snip.language]?.short}
                           </span>
                           <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-500/20 text-sky-300">
                             📟

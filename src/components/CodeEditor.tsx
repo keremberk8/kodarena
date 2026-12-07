@@ -1,6 +1,7 @@
 import React, { useRef } from 'react';
 import { CodeLanguage, LANGUAGES } from '../types';
-import { Play, RotateCcw, Sparkles } from 'lucide-react';
+import { TraceStep } from '../engine/codeRunner';
+import { AlertTriangle, Play, RotateCcw, Sparkles } from 'lucide-react';
 
 interface CodeEditorProps {
   value: string;
@@ -13,6 +14,7 @@ interface CodeEditorProps {
   runLabel?: string;
   activeLine?: number | null;
   errorLine?: number | null;
+  errorMessage?: string | null;
   placeholder?: string;
   minHeight?: string;
   readOnly?: boolean;
@@ -34,11 +36,12 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   runLabel = 'Çalıştır',
   activeLine = null,
   errorLine = null,
+  errorMessage = null,
   placeholder,
   minHeight = '180px',
   readOnly = false,
   compact = false,
-  accentClass = 'from-indigo-500 to-cyan-500',
+  accentClass: _accentClass = 'bg-indigo-600',
   hideHeader = false,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -110,9 +113,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-2xl border border-slate-700/80 bg-slate-950/95 shadow-xl overflow-hidden">
+    <div className="flex flex-col rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
       {!hideHeader && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-slate-900/90 border-b border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#111827] border-b border-slate-800">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 mr-1">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
@@ -164,7 +167,7 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
               <button
                 type="button"
                 onClick={onRun}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-white bg-gradient-to-r ${accentClass} hover:brightness-110 active:scale-95 transition shadow-lg cursor-pointer`}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition cursor-pointer"
               >
                 <Play className="w-3.5 h-3.5 fill-current" />
                 <span>{runLabel}</span>
@@ -216,6 +219,150 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
           className="code-font flex-1 w-full resize-none bg-transparent py-3 px-3.5 text-slate-100 placeholder:text-slate-600 focus:outline-none leading-6 whitespace-pre overflow-x-auto"
           style={{ minHeight }}
         />
+      </div>
+
+      {(errorMessage || errorLine) && (
+        <div className="flex items-start gap-2 px-3.5 py-2.5 bg-rose-950/60 border-t border-rose-500/40 text-xs text-rose-200">
+          <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+          <div className="leading-relaxed break-words">
+            {errorLine ? (
+              <span className="font-mono font-semibold text-rose-100 mr-1.5">
+                Satır {errorLine}:
+              </span>
+            ) : null}
+            <span>
+              {errorMessage
+                ? errorLine
+                  ? errorMessage.replace(new RegExp(`^Satır\\s+${errorLine}:\\s*`), '')
+                  : errorMessage
+                : 'Bu satırda bir hata tespit edildi.'}
+            </span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+export interface TraceTimelineProps {
+  trace?: TraceStep[];
+  ok: boolean;
+  errorLine?: number | null;
+  errorMessage?: string | null;
+  emptyNote?: string;
+}
+
+export const TraceTimeline: React.FC<TraceTimelineProps> = ({
+  trace,
+  ok,
+  errorLine = null,
+  errorMessage = null,
+  emptyNote = 'Bu çalıştırmada izlenen adım yok.',
+}) => {
+  if (!trace || trace.length === 0) {
+    return (
+      <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3 text-xs text-slate-400">
+        {emptyNote}
+      </div>
+    );
+  }
+
+  const lastIdx = trace.length - 1;
+  const lastStep = trace[lastIdx];
+  const needsSeparateErrorRow = !ok && errorLine != null && lastStep.line !== errorLine;
+
+  return (
+    <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-[#111827] border-b border-slate-800 text-xs">
+        <span className="font-semibold text-slate-200">
+          🔍 Adım Adım Değer Akışı ({trace.length} adım)
+        </span>
+        {trace.length >= 50 && (
+          <span className="text-[11px] text-slate-400">İlk 50 adım</span>
+        )}
+      </div>
+
+      <div className="max-h-64 overflow-auto">
+        <table className="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr className="bg-slate-900/70 border-b border-slate-800 text-[11px] text-slate-400">
+              <th className="py-1.5 px-3 font-medium">Adım #</th>
+              <th className="py-1.5 px-2.5 font-medium">Satır</th>
+              <th className="py-1.5 px-3 font-medium">Değişken Değerleri</th>
+              <th className="py-1.5 px-3 font-medium">Çıktı</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-800/70 font-mono">
+            {trace.map((item, idx) => {
+              const isErrorStep = !ok && idx === lastIdx && !needsSeparateErrorRow;
+              const varEntries = Object.entries(item.vars);
+              return (
+                <tr
+                  key={`${item.step}-${idx}`}
+                  className={
+                    isErrorStep
+                      ? 'bg-rose-950/50 text-rose-200'
+                      : 'hover:bg-slate-900/50 text-slate-200'
+                  }
+                >
+                  <td className="py-1.5 px-3 whitespace-nowrap font-semibold">
+                    #{item.step}
+                  </td>
+                  <td className="py-1.5 px-2.5 whitespace-nowrap">
+                    <span
+                      className={`px-1.5 py-0.5 rounded text-[11px] ${
+                        isErrorStep
+                          ? 'bg-rose-500/30 text-rose-200 font-bold'
+                          : 'bg-slate-800 text-slate-300'
+                      }`}
+                    >
+                      Satır {item.line}
+                    </span>
+                  </td>
+                  <td className="py-1.5 px-3">
+                    {varEntries.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {varEntries.map(([k, v]) => (
+                          <span
+                            key={k}
+                            className="inline-flex items-center px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-[11px]"
+                          >
+                            <span className="text-sky-300">{k}</span>
+                            <span className="text-slate-500 mx-0.5">=</span>
+                            <span className="text-slate-100 break-all">{v}</span>
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-slate-500 font-sans">—</span>
+                    )}
+                    {isErrorStep && errorMessage && (
+                      <div className="mt-1 font-sans text-[11px] text-rose-300">
+                        ⚠️ {errorMessage}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-1.5 px-3 text-emerald-300 whitespace-pre-wrap">
+                    {item.output ? item.output : <span className="text-slate-600">—</span>}
+                  </td>
+                </tr>
+              );
+            })}
+            {needsSeparateErrorRow && (
+              <tr className="bg-rose-950/50 text-rose-200">
+                <td className="py-1.5 px-3 whitespace-nowrap font-semibold">Hata</td>
+                <td className="py-1.5 px-2.5 whitespace-nowrap">
+                  <span className="px-1.5 py-0.5 rounded text-[11px] bg-rose-500/30 text-rose-200 font-bold">
+                    Satır {errorLine}
+                  </span>
+                </td>
+                <td colSpan={2} className="py-1.5 px-3 font-sans text-[11px] text-rose-300">
+                  ⚠️ {errorMessage || 'Çalıştırma bu satırda durdu.'}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
