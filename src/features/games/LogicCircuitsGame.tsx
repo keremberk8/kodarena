@@ -20,6 +20,7 @@ import { PlayerProfile, SkillLevel } from '../../types';
 import { runCode } from '../../engine/codeRunner';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { LevelTierFilterBar } from '../../components/LevelTierFilterBar';
+import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { getLevelRangeForIndex } from '../../utils/langHelpers';
 import { sound } from '../../utils/sound';
 import { awardXp } from '../../utils/storage';
@@ -1144,6 +1145,17 @@ export const LogicCircuitsGame: React.FC<{
           </div>
         )}
 
+        {/* 3-Step Quick Guide */}
+        <GameHowToPlayBar
+          title="Kapılar & Devreler — Nasıl Oynanır?"
+          steps={[
+            'Devredeki boş kapı yuvalarına (KAPI 1, KAPI 2) dokunarak uygun mantık kapısını seç.',
+            'Giriş anahtarlarına (A, B, C) dokunup Çıkış LED\'inin canlı tepkisini test et.',
+            '"Tüm Doğruluk Tablosunu Test Et"e bas; tüm satırlar eşleşince yıldız kazan!',
+          ]}
+          defaultOpen={false}
+        />
+
         {/* 3-Tier Difficulty Filter */}
         <LevelTierFilterBar
           value={levelFilter}
@@ -1152,8 +1164,10 @@ export const LogicCircuitsGame: React.FC<{
           currentIndex={levelIdx}
           accent="emerald"
           onJumpToTier={(tier) => {
-            const first = LEVELS.findIndex((_, i) => getLevelRangeForIndex(i, LEVELS.length) === tier);
-            if (first >= 0) setLevelIdx(first);
+            const firstUnlocked = LEVELS.findIndex(
+              (_, i) => getLevelRangeForIndex(i, LEVELS.length) === tier && isLevelUnlocked(i)
+            );
+            if (firstUnlocked >= 0) setLevelIdx(firstUnlocked);
           }}
         />
 
@@ -1279,10 +1293,10 @@ export const LogicCircuitsGame: React.FC<{
                 </div>
 
                 {/* Interactive SVG Blueprint */}
-                <div className="w-full overflow-x-auto">
+                <div className="w-full">
                   <svg
                     viewBox="0 0 680 310"
-                    className="w-full h-auto min-w-[520px] select-none"
+                    className="w-full h-auto select-none"
                     role="img"
                     aria-label="Mantık Devresi Şeması"
                   >
@@ -1497,6 +1511,61 @@ export const LogicCircuitsGame: React.FC<{
                   </svg>
                 </div>
 
+                {/* Touch Controls Bar for Inputs & Gate Slots (Mobile-Friendly) */}
+                <div className="mt-3 pt-3 border-t border-emerald-500/20 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-mono font-bold text-emerald-300/80 mr-1">
+                      Girişler:
+                    </span>
+                    {level.inputs.map((inp) => {
+                      const on = inputs[inp] === 1;
+                      return (
+                        <button
+                          key={`touch-in-${inp}`}
+                          type="button"
+                          disabled={isTesting}
+                          onClick={() => toggleInput(inp)}
+                          className={`px-3 py-1.5 rounded-lg font-mono text-xs font-black border transition cursor-pointer active:scale-95 ${
+                            on
+                              ? 'bg-emerald-500/30 border-emerald-400 text-emerald-100'
+                              : 'bg-slate-950 border-slate-700 text-slate-400 hover:text-white'
+                          }`}
+                        >
+                          {inp}: {inputs[inp]}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-mono font-bold text-amber-300/80 mr-1">
+                      Yuva Seç:
+                    </span>
+                    {level.slots.map((s) => {
+                      const active = selectedSlotId === s.id;
+                      const gateVal = placedGates[s.id];
+                      return (
+                        <button
+                          key={`touch-slot-${s.id}`}
+                          type="button"
+                          disabled={isTesting}
+                          onClick={() => {
+                            sound.click();
+                            setSelectedSlotId(s.id);
+                          }}
+                          className={`px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold border transition cursor-pointer ${
+                            active
+                              ? 'bg-amber-500/25 border-amber-400 text-amber-200'
+                              : 'bg-slate-950 border-slate-700 text-slate-300 hover:border-emerald-500/50'
+                          }`}
+                        >
+                          {s.label}: {gateVal ?? '?'}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {/* Gate Picker Dock for Selected Slot */}
                 {selectedSlot && (
                   <div className="mt-3 pt-3 border-t border-emerald-500/25">
@@ -1597,6 +1666,7 @@ export const LogicCircuitsGame: React.FC<{
                     { label: '==', insert: ' == ' },
                     { label: '(A != B)', insert: '(A != B)' },
                     { label: '(not C)', insert: '(not C)' },
+                    { label: '(A and B)', insert: '(A and B)' },
                   ]}
                   onInsert={(snippet) => setBoolCode((prev) => prev + snippet)}
                 />

@@ -453,12 +453,89 @@ function getFactoryStarter(shift: FactoryShift, lang: CodeLanguage): string {
   const csStarter = shift.starterJs
     .replace(/\blet\s+cikti\s*=\s*\[\s*\];?/g, 'var cikti = new List<object>();')
     .replace(/\blet\s+cikti\s*=\s*0;?/g, 'int cikti = 0;')
-    .replace(/\blet\s+cikti\s*=\s*"";?/g, 'string cikti = "";');
+    .replace(/\blet\s+cikti\s*=\s*"";?/g, 'string cikti = "";')
+    .replace(/\blet\s+cikti\s*=\s*girdi\[0\];?/g, 'var cikti = girdi[0];')
+    .replace(/\bfor\s*\(\s*const\s+(\w+)\s+of\s+girdi\s*\)/g, 'foreach (var $1 in girdi)');
+  const javaStarter = shift.starterJs
+    .replace(/\blet\s+cikti\s*=\s*\[\s*\];?/g, 'var cikti = new ArrayList<>();')
+    .replace(/\blet\s+cikti\s*=\s*0;?/g, 'int cikti = 0;')
+    .replace(/\blet\s+cikti\s*=\s*"";?/g, 'String cikti = "";')
+    .replace(/\blet\s+cikti\s*=\s*girdi\[0\];?/g, 'var cikti = girdi[0];')
+    .replace(/\bfor\s*\(\s*const\s+(\w+)\s+of\s+girdi\s*\)/g, 'for (var $1 : girdi)');
   const cppStarter = shift.starterJs
     .replace(/\blet\s+cikti\s*=\s*\[\s*\];?/g, 'vector<int> cikti = {};')
     .replace(/\blet\s+cikti\s*=\s*0;?/g, 'int cikti = 0;')
-    .replace(/\blet\s+cikti\s*=\s*"";?/g, 'string cikti = "";');
+    .replace(/\blet\s+cikti\s*=\s*"";?/g, 'string cikti = "";')
+    .replace(/\blet\s+cikti\s*=\s*girdi\[0\];?/g, 'auto cikti = girdi[0];')
+    .replace(/\bfor\s*\(\s*const\s+(\w+)\s+of\s+girdi\s*\)/g, 'for (auto $1 : girdi)');
+  if (lang === 'java') return javaStarter;
   return adaptStarterForAllLangs(shift.starterPy, shift.starterJs, lang, csStarter, cppStarter);
+}
+
+function getFactoryHint(shift: FactoryShift, lang: CodeLanguage): string {
+  if (lang === 'python') return shift.hintPy;
+  if (lang === 'javascript' || lang === 'typescript') return shift.hintJs;
+  const starter = getFactoryStarter(shift, lang);
+  const addMethod = lang === 'csharp' ? 'Add' : lang === 'java' ? 'add' : 'push_back';
+  switch (shift.id) {
+    case 1:
+      return `${starter.split('\n')[0]}\n${lang === 'csharp' ? 'var cikti = new List<object>();\nforeach (var x in girdi) {\n    if (x % 2 == 0) cikti.Add(x);\n}' : lang === 'java' ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) {\n    if (x % 2 == 0) cikti.add(x);\n}' : 'vector<int> cikti = {};\nfor (auto x : girdi) {\n    if (x % 2 == 0) cikti.push_back(x);\n}'}`;
+    case 2:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var x in girdi) cikti.Add(x * 2);'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) cikti.add(x * 2);'
+        : 'vector<int> cikti = {};\nfor (auto x : girdi) cikti.push_back(x * 2);';
+    case 3:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var x in girdi) if (x > 10) cikti.Add(x);'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) if (x > 10) cikti.add(x);'
+        : 'vector<int> cikti = {};\nfor (auto x : girdi) if (x > 10) cikti.push_back(x);';
+    case 4:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var etiket in girdi) cikti.Add(etiket.ToUpper());'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var etiket : girdi) cikti.add(etiket.toUpperCase());'
+        : 'vector<string> cikti = {};\nfor (auto etiket : girdi) cikti.push_back(etiket.toUpperCase());';
+    case 5:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var x in girdi) cikti.Add(x < 0 ? 0 : x);'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) cikti.add(x < 0 ? 0 : x);'
+        : 'vector<int> cikti = {};\nfor (auto x : girdi) cikti.push_back(x < 0 ? 0 : x);';
+    case 6:
+      return lang === 'csharp'
+        ? 'int cikti = 0;\nforeach (var x in girdi) if (x % 2 == 0) cikti += x;'
+        : lang === 'java'
+        ? 'int cikti = 0;\nfor (var x : girdi) if (x % 2 == 0) cikti += x;'
+        : 'int cikti = 0;\nfor (auto x : girdi) if (x % 2 == 0) cikti += x;';
+    case 7:
+      return lang === 'csharp'
+        ? 'var cikti = girdi[0];\nforeach (var x in girdi) if (x > cikti) cikti = x;'
+        : lang === 'java'
+        ? 'var cikti = girdi[0];\nfor (var x : girdi) if (x > cikti) cikti = x;'
+        : 'auto cikti = girdi[0];\nfor (auto x : girdi) if (x > cikti) cikti = x;';
+    case 8:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var x in girdi) if (!cikti.Contains(x)) cikti.Add(x);'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) if (!cikti.contains(x)) cikti.add(x);'
+        : 'vector<int> cikti = {};\nfor (auto x : girdi) if (!cikti.includes(x)) cikti.push_back(x);';
+    case 9:
+      return lang === 'csharp'
+        ? 'var cikti = new List<object>();\nforeach (var k in girdi) if (k.Length > 4) cikti.Add(k);'
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var k : girdi) if (k.length() > 4) cikti.add(k);'
+        : 'vector<string> cikti = {};\nfor (auto k : girdi) if (k.size() > 4) cikti.push_back(k);';
+    case 10:
+    default:
+      return lang === 'csharp'
+        ? `var cikti = new List<object>();\nforeach (var x in girdi) cikti.${addMethod}(x);\ncikti.Sort();`
+        : lang === 'java'
+        ? 'var cikti = new ArrayList<>();\nfor (var x : girdi) cikti.add(x);\nCollections.sort(cikti);'
+        : 'vector<int> cikti = {};\nfor (auto x : girdi) cikti.push_back(x);\nsort(cikti.begin(), cikti.end());';
+  }
 }
 
 function buildInitialCodeMap(shift: FactoryShift): Record<CodeLanguage, string> {
@@ -475,17 +552,34 @@ function buildInitialCodeMap(shift: FactoryShift): Record<CodeLanguage, string> 
 function getFactoryChips(shift: FactoryShift, lang: CodeLanguage) {
   if (lang === 'python') return shift.chipsPy;
   if (lang === 'javascript' || lang === 'typescript') return shift.chipsJs;
-  return shift.chipsJs.map((c) => ({
-    label: c.label
-      .replace(/\.push\(/g, lang === 'csharp' ? '.Add(' : lang === 'java' ? '.add(' : '.push_back(')
-      .replace(/\.filter\(/g, lang === 'csharp' ? '.Where(' : '.filter('),
-    insert:
-      lang === 'csharp'
-        ? c.insert.replace(/\.push\(/g, '.Add(').replace(/\blet\s+/g, 'var ')
-        : lang === 'java'
-        ? c.insert.replace(/\.push\(/g, '.add(').replace(/\blet\s+/g, 'var ')
-        : c.insert.replace(/\.push\(/g, '.push_back(').replace(/\blet\s+/g, 'auto '),
-  }));
+  const addCall = lang === 'csharp' ? 'cikti.Add(' : lang === 'java' ? 'cikti.add(' : 'cikti.push_back(';
+  return shift.chipsJs
+    .filter((c) => !c.label.includes('.filter(') && !c.label.includes('.map(') && !c.label.includes('Math.max(...'))
+    .map((c) => ({
+      label: c.label
+        .replace(/cikti\.push\(/g, addCall)
+        .replace(/\.push\(/g, lang === 'csharp' ? '.Add(' : lang === 'java' ? '.add(' : '.push_back(')
+        .replace(/=== 0/g, '== 0')
+        .replace(/\.includes\(/g, lang === 'csharp' ? '.Contains(' : lang === 'java' ? '.contains(' : '.includes(')
+        .replace(/\.toUpperCase\(\)/g, lang === 'csharp' ? '.ToUpper()' : '.toUpperCase()')
+        .replace(/\.length/g, lang === 'csharp' ? '.Length' : lang === 'java' ? '.length()' : '.size()')
+        .replace(/\[\.\.\.girdi\]\.sort\(\(a,b\)=>a-b\)/g, lang === 'csharp' ? 'cikti.Sort()' : lang === 'java' ? 'Collections.sort(cikti)' : 'sort(cikti.begin(), cikti.end())'),
+      insert: c.insert
+        .replace(/cikti\.push\(/g, addCall)
+        .replace(/\.push\(/g, lang === 'csharp' ? '.Add(' : lang === 'java' ? '.add(' : '.push_back(')
+        .replace(/=== 0/g, '== 0')
+        .replace(/\.includes\(/g, lang === 'csharp' ? '.Contains(' : lang === 'java' ? '.contains(' : '.includes(')
+        .replace(/\.toUpperCase\(\)/g, lang === 'csharp' ? '.ToUpper()' : '.toUpperCase()')
+        .replace(/\.length/g, lang === 'csharp' ? '.Length' : lang === 'java' ? '.length()' : '.size()')
+        .replace(
+          /cikti = \[\.\.\.girdi\]\.sort\(\(a, b\) => a - b\);/g,
+          lang === 'csharp'
+            ? 'foreach (var x in girdi) cikti.Add(x);\ncikti.Sort();'
+            : lang === 'java'
+            ? 'for (var x : girdi) cikti.add(x);\nCollections.sort(cikti);'
+            : 'for (auto x : girdi) cikti.push_back(x);\nsort(cikti.begin(), cikti.end());'
+        ),
+    }));
 }
 
 export const DataFactoryGame: React.FC<{
@@ -683,15 +777,22 @@ export const DataFactoryGame: React.FC<{
             'Editörde `for` ve `if` kullanarak istenen elemanları `cikti`ya ekle.',
             '"Bandı Çalıştır"a bas; gizli sevkiyat testini de geçince yıldız kazan!',
           ]}
-          exampleCode={language === 'python' ? 'for x in girdi: ...' : 'for (const x of girdi) { ... }'}
+          exampleCode={
+            language === 'python'
+              ? 'for x in girdi: ...'
+              : language === 'csharp'
+              ? 'foreach (var x in girdi) { ... }'
+              : language === 'java'
+              ? 'for (var x : girdi) { ... }'
+              : language === 'cpp'
+              ? 'for (auto x : girdi) { ... }'
+              : 'for (const x of girdi) { ... }'
+          }
           exampleLabel="Örnek İpucu Kodunu Doldur"
           onInsertExample={() =>
             setCodeByLang((prev) => ({
               ...prev,
-              [language]:
-                language === 'python'
-                  ? shift.hintPy
-                  : adaptStarterForAllLangs(shift.hintPy, shift.hintJs, language),
+              [language]: getFactoryHint(shift, language),
             }))
           }
         />
@@ -723,7 +824,7 @@ export const DataFactoryGame: React.FC<{
                     sound.click();
                     setLevelFilter(lvl);
                     const firstMatch = SHIFTS.findIndex(
-                      (_, idx) => getLevelRangeForIndex(idx, SHIFTS.length) === lvl
+                      (_, idx) => getLevelRangeForIndex(idx, SHIFTS.length) === lvl && isShiftUnlocked(idx)
                     );
                     if (firstMatch >= 0 && getLevelRangeForIndex(shiftIdx, SHIFTS.length) !== lvl) {
                       setShiftIdx(firstMatch);
@@ -831,7 +932,7 @@ export const DataFactoryGame: React.FC<{
 
             {showHint && (
               <div className="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-400/35 text-xs text-amber-200 font-mono whitespace-pre-wrap animate-pop">
-                💡 {language === 'python' ? shift.hintPy : shift.hintJs}
+                💡 {getFactoryHint(shift, language)}
               </div>
             )}
 
@@ -988,12 +1089,22 @@ export const DataFactoryGame: React.FC<{
               </div>
               <CodeSnippetBar
                 chips={getFactoryChips(shift, language)}
-                onInsert={(snippet) =>
-                  setCodeByLang((prev) => ({
-                    ...prev,
-                    [language]: prev[language] + '\n    ' + snippet,
-                  }))
-                }
+                onInsert={(snippet) => {
+                  sound.click();
+                  setCodeByLang((prev) => {
+                    const cur = prev[language] || '';
+                    if (language === 'python' && /\n\s*pass\s*$/.test(cur)) {
+                      return {
+                        ...prev,
+                        [language]: cur.replace(/\n(\s*)pass\s*$/, `\n$1${snippet}`),
+                      };
+                    }
+                    return {
+                      ...prev,
+                      [language]: cur.trimEnd() + '\n    ' + snippet,
+                    };
+                  });
+                }}
               />
             </div>
 
@@ -1016,7 +1127,7 @@ export const DataFactoryGame: React.FC<{
                 sound.click();
                 setCodeByLang((prev) => ({
                   ...prev,
-                  [language]: language === 'python' ? shift.starterPy : shift.starterJs,
+                  [language]: getFactoryStarter(shift, language),
                 }));
                 setBeltState('idle');
                 setVisibleResult(null);

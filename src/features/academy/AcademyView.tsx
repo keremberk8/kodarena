@@ -808,9 +808,9 @@ const MemoryTraceVisualizer: React.FC<{
 
 const ZIGZAG_OFFSETS = [
   'translate-x-0',
-  'translate-x-8 sm:translate-x-16',
+  'sm:translate-x-14',
   'translate-x-0',
-  '-translate-x-8 sm:-translate-x-16',
+  'sm:-translate-x-14',
 ];
 
 export const AcademyView: React.FC<AcademyViewProps> = ({
@@ -907,6 +907,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   const [feedback, setFeedback] = useState<FeedbackState | null>(null);
   const [showHint, setShowHint] = useState(false);
   const [showCheatPeek, setShowCheatPeek] = useState(false);
+  const [showUnit9Guide, setShowUnit9Guide] = useState(true);
+  const [showMapExtras, setShowMapExtras] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
 
   // Session stats
@@ -987,9 +989,11 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
   };
 
   const initializeLesson = (item: FlatLessonItem) => {
+    const isUnit9 = item.unit.id === 'unit-9';
     setActiveLessonItem(item);
-    setRunnerPhase('intro');
-    setHasStartedPractice(false);
+    setRunnerPhase(isUnit9 ? 'active' : 'intro');
+    setHasStartedPractice(isUnit9);
+    setShowUnit9Guide(true);
     setLectureTab('slides');
     setSlideIdx(0);
     setSlideCodeLang(activeLang);
@@ -1012,7 +1016,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       mood: 'wave',
       outfit: 'present',
       contextTopic: item.lesson.title,
-      message: `Tahtaya geçtik! "${item.lesson.title}" dersini birlikte tereyağından kıl çeker gibi halledelim!`,
+      message: isUnit9
+        ? `C# Form Tasarımcısına hoş geldin! Üstteki rehberden mantığı oku, Araç Kutusundan nesne ekleyip olay kodunu hemen dene!`
+        : `Tahtaya geçtik! "${item.lesson.title}" dersini birlikte tereyağından kıl çeker gibi halledelim!`,
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -2377,6 +2383,89 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           </div>
         )}
 
+        {/* Collapsible Unit 9 Guided Concept & Kod Hoca Card */}
+        {unit.id === 'unit-9' && (
+          <div className="rounded-2xl border border-violet-500/40 bg-gradient-to-br from-slate-900/95 via-violet-950/20 to-slate-950 overflow-hidden shadow-lg">
+            <button
+              type="button"
+              onClick={() => {
+                sound.click();
+                setShowUnit9Guide((v) => !v);
+              }}
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-violet-500/10 transition cursor-pointer"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src="/mascot/present.png"
+                  alt="Kod Hoca"
+                  className="w-7 h-7 object-contain shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs sm:text-sm font-extrabold text-violet-200 truncate">
+                    📖 Konu Mantığı &amp; Kod Hoca Rehberi
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {lesson.title} — Tasarla, sürükle ve C# olay kodunu yaz
+                  </div>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-violet-200 shrink-0">
+                <span>{showUnit9Guide ? 'Gizle' : 'Göster'}</span>
+                <ChevronDown
+                  className={`w-3.5 h-3.5 transition-transform ${showUnit9Guide ? 'rotate-180' : ''}`}
+                />
+              </span>
+            </button>
+
+            {showUnit9Guide && (
+              <div className="px-4 pb-4 pt-2 border-t border-violet-500/20 space-y-3 animate-pop">
+                <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                  {lesson.conceptSummary}
+                </p>
+
+                {slides[0] && (
+                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3 space-y-1">
+                      <div className="font-bold text-violet-300 flex items-center gap-1.5">
+                        <span>{slides[0].emoji}</span>
+                        <span>{slides[0].title}</span>
+                      </div>
+                      <p className="text-slate-300 leading-relaxed">{slides[0].story}</p>
+                      {slides[0].analogy && (
+                        <p className="text-emerald-300/90 pt-1">💡 {slides[0].analogy}</p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-sky-300">🪟 Örnek C# WinForms Kodu</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            askKodHoca(
+                              `"${lesson.title}" C# WinForms konusunda mantığı sıfırdan anlatır mısın?`,
+                              lesson.title,
+                              undefined,
+                              lesson.cheatCode
+                            )
+                          }
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/40 text-[11px] font-bold text-indigo-200 cursor-pointer"
+                        >
+                          <MessageCircleQuestion className="w-3 h-3" />
+                          <span>AI&apos;a Sor</span>
+                        </button>
+                      </div>
+                      <pre className="font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre leading-5">
+                        {lesson.cheatCode}
+                      </pre>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Main Exercise Card */}
         <div
           key={currentExercise.id}
@@ -2976,8 +3065,8 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       )}
 
       {/* Top Back + Active Language & Skill Level Bar */}
-      <div className="rounded-xl border border-slate-800 bg-[#111827] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-3 flex flex-col gap-2.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {onBack && (
             <button
               type="button"
@@ -2985,13 +3074,13 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 sound.click();
                 onBack();
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer mr-1"
+              className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-900 hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer mr-1"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>Geri</span>
             </button>
           )}
-          <span className="text-xs font-semibold text-slate-400 mr-1">Dil:</span>
+          <span className="shrink-0 text-[11px] font-semibold text-slate-400 mr-0.5">Dil:</span>
           {LANG_ORDER.map((lId) => {
             const m = LANGUAGES[lId];
             const active = activeLang === lId;
@@ -3000,7 +3089,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 key={lId}
                 type="button"
                 onClick={() => handleSelectLanguage(lId)}
-                className={`px-2.5 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer border ${
+                className={`shrink-0 px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-extrabold transition cursor-pointer border ${
                   active
                     ? `${m.badgeClass} shadow-md`
                     : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
@@ -3013,11 +3102,11 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs font-extrabold text-slate-400 mr-1">Seviye:</span>
+          <span className="text-[11px] font-extrabold text-slate-400 mr-0.5">Seviye:</span>
           <button
             type="button"
             onClick={() => { sound.click(); setLevelFilter('all'); }}
-            className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+            className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer ${
               levelFilter === 'all'
                 ? 'bg-indigo-500/20 border-indigo-400 text-indigo-200'
                 : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white'
@@ -3033,7 +3122,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 key={lv}
                 type="button"
                 onClick={() => { sound.click(); setLevelFilter(lv); }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                className={`px-2.5 py-1 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer ${
                   active ? m.badgeClass : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white'
                 }`}
               >
@@ -3045,9 +3134,9 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       </div>
 
       {/* Calm Academy Header Banner */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 text-center sm:text-left">
+      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-6">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 text-center sm:text-left">
             <div className="shrink-0">
               <AnimatedMascot
                 outfit={completedCount >= totalLessonsCount ? 'yaz' : 'present'}
@@ -3058,7 +3147,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             </div>
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
-                <h1 className="text-2xl font-bold tracking-tight text-white">
+                <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
                   KODARENA Akademi
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-md bg-slate-800 border border-slate-700 text-slate-300 text-xs font-medium">
@@ -3066,7 +3155,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 </span>
                 {profile.unlockAllMode && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-medium">
-                    <Unlock className="w-3 h-3" /> Kaptan Modu Açık
+                    <Unlock className="w-3 h-3" /> Kaptan Modu
                   </span>
                 )}
               </div>
@@ -3076,12 +3165,12 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap sm:flex-col items-center sm:items-end justify-center gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex sm:flex-col items-stretch sm:items-end gap-2 shrink-0">
             {nextLessonItem && (
               <button
                 type="button"
                 onClick={() => startLesson(nextLessonItem)}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
+                className="col-span-2 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
               >
                 <Play className="w-4 h-4 fill-current" />
                 <span>{completedCount === 0 ? 'İlk Derse Başla' : 'Kaldığın Yerden Devam Et'}</span>
@@ -3096,10 +3185,10 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   document.getElementById('unit-9')?.scrollIntoView({ behavior: 'smooth' });
                 }, 60);
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-violet-600/20 hover:bg-violet-600/35 border border-violet-400/45 text-violet-200 transition cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold bg-violet-600/20 hover:bg-violet-600/35 border border-violet-400/45 text-violet-200 transition cursor-pointer"
             >
-              <AppWindow className="w-3.5 h-3.5 text-violet-300" />
-              <span>🪟 C# Görsel Formlar (Sürükle-Bırak)</span>
+              <AppWindow className="w-3.5 h-3.5 text-violet-300 shrink-0" />
+              <span className="truncate">C# Formlar</span>
             </button>
             <button
               type="button"
@@ -3116,23 +3205,23 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   );
                 }
               }}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+              className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-bold border transition cursor-pointer ${
                 activeCertStatus.unlocked || anyCertUnlocked
                   ? 'bg-gradient-to-r from-amber-500 to-orange-500 border-amber-400 text-slate-950 shadow-lg shadow-amber-500/20 hover:brightness-110'
                   : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-amber-500/40'
               }`}
             >
               <Award
-                className={`w-3.5 h-3.5 ${
+                className={`w-3.5 h-3.5 shrink-0 ${
                   activeCertStatus.unlocked || anyCertUnlocked ? 'text-slate-950' : 'text-amber-400'
                 }`}
               />
-              <span>
+              <span className="truncate">
                 {activeCertStatus.unlocked
-                  ? `🎓 ${LANGUAGES[activeLang].name} Sertifikası`
+                  ? `${LANGUAGES[activeLang].short} Sertifikası`
                   : anyCertUnlocked
-                  ? '🎓 Sertifikalarım'
-                  : `🎓 ${LANGUAGES[activeLang].name} Sertifika (${activeCertStatus.done}/${activeCertStatus.total})`}
+                  ? 'Sertifikalarım'
+                  : `Sertifika (${activeCertStatus.done}/${activeCertStatus.total})`}
               </span>
             </button>
             <button
@@ -3143,7 +3232,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                   'KODARENA Akademi'
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition cursor-pointer"
+              className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 transition cursor-pointer"
             >
               <MessageCircleQuestion className="w-3.5 h-3.5 text-indigo-400" />
               <span>Kod Hoca AI&apos;a Sor</span>
@@ -3152,7 +3241,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         </div>
 
         {/* Academy Progress Strip */}
-        <div className="mt-5 pt-4 border-t border-slate-800 space-y-1.5">
+        <div className="mt-4 pt-3.5 border-t border-slate-800 space-y-1.5">
           <div className="flex justify-between text-xs font-semibold">
             <span className="text-slate-400">Akademi İlerlemesi</span>
             <span className="text-emerald-400">
@@ -3167,66 +3256,83 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           </div>
         </div>
 
-        {/* Quick Unit Jump Pills */}
-        <div className="relative mt-4 flex flex-wrap gap-1.5">
-          {ACADEMY_UNITS.map((u) => {
-            const doneInUnit = u.lessons.filter((l) =>
-              profile.completedLessons.includes(l.id)
-            ).length;
-            const full = doneInUnit === u.lessons.length;
-            return (
-              <a
-                key={u.id}
-                href={`#${u.id}`}
-                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
-                  full
-                    ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
-                    : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
-                }`}
-              >
-                B{u.order}: {u.title.replace(/^Bölüm \d+:\s*/, '')} ({doneInUnit}/{u.lessons.length})
-              </a>
-            );
-          })}
+        {/* Mobile toggle for quick jump pills & certificate strip */}
+        <div className="mt-3 pt-3 border-t border-slate-800/80 sm:hidden">
+          <button
+            type="button"
+            onClick={() => {
+              sound.click();
+              setShowMapExtras((v) => !v);
+            }}
+            className="w-full flex items-center justify-between text-xs font-bold text-slate-300 py-1 cursor-pointer"
+          >
+            <span>📚 Bölümlere Hızlı Geçiş &amp; Sertifikalar</span>
+            <ChevronDown className={`w-4 h-4 transition-transform ${showMapExtras ? 'rotate-180' : ''}`} />
+          </button>
         </div>
 
-        {/* 6-Language Graduation Certificate Progress Strip */}
-        <div className="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
-          <span className="text-[11px] font-bold text-slate-400 mr-1">🎓 Dil Sertifikaları:</span>
-          {(['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript'] as CodeLanguage[]).map((lId) => {
-            const st = certStatuses[lId];
-            const meta = LANGUAGES[lId];
-            return (
-              <button
-                key={lId}
-                type="button"
-                onClick={() => {
-                  if (st.unlocked || anyCertUnlocked) {
-                    sound.click();
-                    setCertInitialLang(lId);
-                    setShowCertModal(true);
-                  } else {
-                    sound.wrong();
-                    const trackLabel = lId === 'csharp' ? 'Bölüm 8–9' : 'Bölüm 1–7';
-                    setLockedToast(
-                      `🎓 ${meta.name} Sertifikası için ${trackLabel} derslerini tamamla (${st.done}/${st.total}).`
-                    );
-                  }
-                }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
-                  st.unlocked
-                    ? 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
-                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <span>{meta.icon}</span>
-                <span>{meta.name}</span>
-                <span className="text-[10px] opacity-80">
-                  {st.unlocked ? '✓ Hazır' : `${st.done}/${st.total}`}
-                </span>
-              </button>
-            );
-          })}
+        <div className={`${showMapExtras ? 'block' : 'hidden'} sm:block`}>
+          {/* Quick Unit Jump Pills */}
+          <div className="relative mt-3 flex flex-wrap gap-1.5">
+            {ACADEMY_UNITS.map((u) => {
+              const doneInUnit = u.lessons.filter((l) =>
+                profile.completedLessons.includes(l.id)
+              ).length;
+              const full = doneInUnit === u.lessons.length;
+              return (
+                <a
+                  key={u.id}
+                  href={`#${u.id}`}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    full
+                      ? 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200'
+                      : 'bg-slate-950/70 border-slate-800 text-slate-400 hover:text-white hover:border-slate-600'
+                  }`}
+                >
+                  B{u.order}: {u.title.replace(/^Bölüm \d+:\s*/, '')} ({doneInUnit}/{u.lessons.length})
+                </a>
+              );
+            })}
+          </div>
+
+          {/* 6-Language Graduation Certificate Progress Strip */}
+          <div className="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-bold text-slate-400 mr-1">🎓 Dil Sertifikaları:</span>
+            {(['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript'] as CodeLanguage[]).map((lId) => {
+              const st = certStatuses[lId];
+              const meta = LANGUAGES[lId];
+              return (
+                <button
+                  key={lId}
+                  type="button"
+                  onClick={() => {
+                    if (st.unlocked || anyCertUnlocked) {
+                      sound.click();
+                      setCertInitialLang(lId);
+                      setShowCertModal(true);
+                    } else {
+                      sound.wrong();
+                      const trackLabel = lId === 'csharp' ? 'Bölüm 8–9' : 'Bölüm 1–7';
+                      setLockedToast(
+                        `🎓 ${meta.name} Sertifikası için ${trackLabel} derslerini tamamla (${st.done}/${st.total}).`
+                      );
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    st.unlocked
+                      ? 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  <span>{meta.icon}</span>
+                  <span>{meta.name}</span>
+                  <span className="text-[10px] opacity-80">
+                    {st.unlocked ? '✓ Hazır' : `${st.done}/${st.total}`}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </section>
 
@@ -3249,7 +3355,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               }}
               className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-indigo-300 font-semibold cursor-pointer"
             >
-              Tüm Dersleri Göster (8)
+              Tüm Bölümleri Göster ({ACADEMY_UNITS.length})
             </button>
           </div>
         )}
@@ -3378,7 +3484,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                           <button
                             type="button"
                             onClick={() => startLesson(flatItem)}
-                            className={`text-left w-64 sm:w-72 rounded-2xl border px-4 py-3 transition cursor-pointer ${
+                            className={`text-left w-[min(78vw,300px)] sm:w-72 rounded-2xl border px-3.5 sm:px-4 py-3 transition cursor-pointer ${
                               completed
                                 ? 'bg-slate-900/90 border-emerald-500/35 hover:border-emerald-400/70'
                                 : isCurrent
@@ -3411,9 +3517,11 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                               {lesson.subtitle}
                             </div>
                             <div className="flex items-center gap-2 mt-1.5 text-[10px] font-bold text-slate-500">
-                              <span>🎬 {lesson.lectureSlides?.length ?? 0} Konu</span>
-                              <span>·</span>
-                              <span>🧪 Canlı Lab</span>
+                              <span>
+                                {unit.id === 'unit-9'
+                                  ? '🪟 Canlı C# Form'
+                                  : `🎬 ${lesson.lectureSlides?.length ?? 0} Konu`}
+                              </span>
                               <span>·</span>
                               <span>🎯 {lesson.exercises.length} Pratik</span>
                             </div>

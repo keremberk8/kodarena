@@ -526,6 +526,14 @@ function getSnippetsForLang(lang: CodeLanguage): { label: string; insert: string
       { label: '|| / &&', insert: ' || ' },
     ];
   }
+  if (lang === 'java') {
+    return [
+      { label: 'if (tip.equals(...))', insert: 'if (tip == "zirhli") {\n    System.out.println("topcu");\n}' },
+      { label: 'else if (...)', insert: 'else if (tip == "ejderha") {\n    System.out.println("lazer");\n}' },
+      { label: 'System.out.println', insert: 'System.out.println("okcu");' },
+      { label: '|| / &&', insert: ' || ' },
+    ];
+  }
   if (lang === 'cpp') {
     return [
       { label: 'if (tip == ...)', insert: 'if (tip == "zirhli") {\n    cout << "topcu" << endl;\n}' },
@@ -1147,15 +1155,25 @@ export const TowerDefenseGame: React.FC<{
           title="Kod Kalesi — Nasıl Oynanır?"
           steps={[
             'Soldan kaleye yürüyen canavarların tipini, canını ve mesafesini kontrol et.',
-            'Editörde if/elif yazıp hedef = "okcu" | "topcu" | "buz" | "lazer" ata.',
+            'Editörde if/elif yazıp "okcu", "topcu", "buz" veya "lazer" yazdır (print / Console.WriteLine).',
             '"Dalga Başlat"a bas; doğru kule ateş etsin, kaleyi savun!',
           ]}
-          exampleCode={language === 'python' ? 'if tip == "zirhli": hedef = "topcu"' : 'if (tip == "zirhli") hedef = "topcu";'}
+          exampleCode={
+            language === 'python'
+              ? 'if tip == "zirhli": print("topcu")'
+              : language === 'csharp'
+              ? 'if (tip == "zirhli") Console.WriteLine("topcu");'
+              : language === 'java'
+              ? 'if (tip == "zirhli") System.out.println("topcu");'
+              : language === 'cpp'
+              ? 'if (tip == "zirhli") cout << "topcu" << endl;'
+              : 'if (tip === "zirhli") console.log("topcu");'
+          }
           exampleLabel="Dalga İpucunu Doldur"
           onInsertExample={() =>
             setCodeByLang((prev) => ({
               ...prev,
-              [language]: wave.hintByLang[language],
+              [language]: resolveLangCode(wave.hintByLang, language),
             }))
           }
         />
@@ -1167,7 +1185,9 @@ export const TowerDefenseGame: React.FC<{
           currentIndex={waveIdx}
           accent="violet"
           onJumpToTier={(tier) => {
-            const first = WAVES.findIndex((_, idx) => getLevelRangeForIndex(idx, WAVES.length) === tier);
+            const first = WAVES.findIndex(
+              (_, idx) => getLevelRangeForIndex(idx, WAVES.length) === tier && isWaveUnlocked(idx)
+            );
             if (first >= 0) setWaveIdx(first);
           }}
         />
@@ -1277,11 +1297,11 @@ export const TowerDefenseGame: React.FC<{
             />
 
             {/* Battlement Road Lanes */}
-            <div className="pointer-events-none absolute inset-y-4 left-3 right-28 sm:right-36 flex flex-col justify-between">
+            <div className="pointer-events-none absolute inset-y-4 left-2 sm:left-3 right-24 sm:right-36 flex flex-col justify-between">
               {[0, 1, 2].map((lane) => (
                 <div
                   key={lane}
-                  className="h-16 sm:h-20 rounded-2xl border border-amber-500/15 bg-slate-950/45 relative overflow-hidden"
+                  className="h-14 sm:h-20 rounded-2xl border border-amber-500/15 bg-slate-950/45 relative overflow-hidden"
                 >
                   <div className="absolute inset-y-0 left-0 w-1 bg-indigo-500/40" />
                   <div className="absolute inset-0 border-b border-dashed border-amber-400/10 top-1/2" />
@@ -1363,7 +1383,7 @@ export const TowerDefenseGame: React.FC<{
                   </div>
                   {/* Sprite Orb */}
                   <div
-                    className={`w-11 h-11 rounded-2xl border-2 flex items-center justify-center text-2xl shadow-lg ${
+                    className={`w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl border-2 flex items-center justify-center text-xl sm:text-2xl shadow-lg ${
                       es.frozen
                         ? 'bg-sky-900/90 border-sky-300 shadow-sky-400/50'
                         : 'bg-slate-950/90 border-white/25'
@@ -1371,7 +1391,7 @@ export const TowerDefenseGame: React.FC<{
                   >
                     <span>{es.frozen ? '🧊' : vis.emoji}</span>
                   </div>
-                  <span className="mt-0.5 px-1.5 py-0.2 rounded bg-slate-950/85 text-[10px] font-mono font-bold text-slate-200 border border-white/10 whitespace-nowrap">
+                  <span className="mt-0.5 px-1.5 py-0.2 rounded bg-slate-950/85 text-[9px] sm:text-[10px] font-mono font-bold text-slate-200 border border-white/10 whitespace-nowrap">
                     {es.enemy.tip} · ❤️{es.enemy.can}
                   </span>
                 </div>
@@ -1380,8 +1400,8 @@ export const TowerDefenseGame: React.FC<{
 
             {/* Idle Prep Preview of Incoming Enemies */}
             {battlePhase === 'prep' && (
-              <div className="absolute inset-y-4 left-4 right-32 sm:right-40 flex flex-col justify-center items-center text-center pointer-events-none z-10">
-                <div className="rounded-2xl bg-slate-950/80 border border-amber-400/30 backdrop-blur px-5 py-3.5 max-w-md space-y-1.5 shadow-2xl">
+              <div className="absolute inset-y-4 left-3 right-24 sm:right-40 flex flex-col justify-center items-center text-center pointer-events-none z-10">
+                <div className="rounded-2xl bg-slate-950/80 border border-amber-400/30 backdrop-blur px-3.5 sm:px-5 py-3 max-w-md space-y-1.5 shadow-2xl">
                   <div className="text-xs font-black uppercase tracking-wider text-amber-300">
                     ⚔️ Dalga {wave.id} Hazır ({wave.enemies.length} Düşman Yaklaşıyor)
                   </div>
@@ -1405,7 +1425,7 @@ export const TowerDefenseGame: React.FC<{
             ))}
 
             {/* Right-Side Castle Keep & 4 Elemental Turrets */}
-            <div className="absolute top-2 bottom-2 right-2 w-24 sm:w-32 rounded-2xl border-2 border-amber-500/45 bg-gradient-to-b from-slate-900/95 via-indigo-950/90 to-slate-950/95 flex flex-col justify-between p-2 shadow-[0_0_30px_rgba(245,158,11,0.18)] z-20">
+            <div className="absolute top-2 bottom-2 right-1.5 sm:right-2 w-20 sm:w-32 rounded-2xl border-2 border-amber-500/45 bg-gradient-to-b from-slate-900/95 via-indigo-950/90 to-slate-950/95 flex flex-col justify-between p-1.5 sm:p-2 shadow-[0_0_30px_rgba(245,158,11,0.18)] z-20">
               {TURRET_ORDER.map((tid) => {
                 const t = TURRETS[tid];
                 const isFiring = firingTurret === tid;
@@ -1579,7 +1599,7 @@ export const TowerDefenseGame: React.FC<{
                         sound.click();
                         setCodeByLang((prev) => ({
                           ...prev,
-                          [language]: wave.hintByLang[language],
+                          [language]: resolveLangCode(wave.hintByLang, language),
                         }));
                       }}
                       className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 text-amber-100 cursor-pointer"
@@ -1588,7 +1608,7 @@ export const TowerDefenseGame: React.FC<{
                     </button>
                   </div>
                   <pre className="text-xs font-mono text-amber-100 whitespace-pre-wrap overflow-x-auto">
-                    {wave.hintByLang[language]}
+                    {resolveLangCode(wave.hintByLang, language)}
                   </pre>
                 </div>
               )}
@@ -1662,21 +1682,48 @@ export const TowerDefenseGame: React.FC<{
               </div>
             </div>
 
-            {/* 4 Elemental Turrets Guide */}
+            {/* 4 Elemental Turrets Guide (Interactive Touch Quick-Insert) */}
             <div className="grid grid-cols-2 gap-2">
               {TURRET_ORDER.map((tid) => {
                 const t = TURRETS[tid];
+                const printCmd =
+                  language === 'python'
+                    ? `print("${t.id}")`
+                    : language === 'csharp'
+                    ? `Console.WriteLine("${t.id}");`
+                    : language === 'java'
+                    ? `System.out.println("${t.id}");`
+                    : language === 'cpp'
+                    ? `cout << "${t.id}" << endl;`
+                    : `console.log("${t.id}");`;
                 return (
-                  <div
+                  <button
                     key={tid}
-                    className={`rounded-xl border px-3 py-2 text-xs ${t.badgeClass}`}
+                    type="button"
+                    onClick={() => {
+                      sound.click();
+                      setCodeByLang((prev) => {
+                        const existing = resolveLangCode(prev, language);
+                        return {
+                          ...prev,
+                          [language]: existing
+                            ? `${existing}${existing.endsWith('\n') ? '' : '\n'}${printCmd}`
+                            : printCmd,
+                        };
+                      });
+                    }}
+                    title="Koda eklemek için dokun"
+                    className={`text-left rounded-xl border px-3 py-2 text-xs transition hover:brightness-110 active:scale-95 cursor-pointer ${t.badgeClass}`}
                   >
-                    <div className="font-black flex items-center gap-1.5">
-                      <span>{t.emoji}</span>
-                      <span>"{t.id}"</span>
+                    <div className="font-black flex items-center justify-between gap-1.5">
+                      <span className="flex items-center gap-1.5">
+                        <span>{t.emoji}</span>
+                        <span>&quot;{t.id}&quot;</span>
+                      </span>
+                      <span className="text-[9px] opacity-75 font-semibold">+ Ekle</span>
                     </div>
                     <div className="text-[11px] opacity-85 mt-0.5">{t.role}</div>
-                  </div>
+                  </button>
                 );
               })}
             </div>

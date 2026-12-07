@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { CodeLanguage, PlayerProfile, SKILL_LEVELS, SkillLevel } from '../../types';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
-import { CodeEditor } from '../../components/CodeEditor';
+import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { sound } from '../../utils/sound';
 import { awardXp } from '../../utils/storage';
@@ -398,7 +398,7 @@ function adaptBugStarter(pyStarter: string, lang: CodeLanguage): string {
         .replace(/\.upper\(\)/g, '.toUpperCase()');
     } else if (lang === 'cpp') {
       e = e
-        .replace(/len\(([^)]+)\)/g, '(int)$1.size()')
+        .replace(/len\(([^)]+)\)/g, '$1.size()')
         .replace(/str\(([^)]+)\)/g, 'to_string($1)')
         .replace(/\.upper\(\)/g, '.toUpperCase()');
     } else {
@@ -455,9 +455,30 @@ function adaptBugStarter(pyStarter: string, lang: CodeLanguage): string {
       continue;
     }
 
+    if (trimmed.startsWith('if ') && !trimmed.endsWith(':')) {
+      const cond = convExpr(trimmed.slice(3));
+      out.push(`${pad}if (${cond}) {`);
+      indentStack.push(indent + 4);
+      continue;
+    }
+
     if (trimmed.startsWith('while ') && trimmed.endsWith(':')) {
       const cond = convExpr(trimmed.slice(6, -1));
       out.push(`${pad}while (${cond}) {`);
+      indentStack.push(indent + 4);
+      continue;
+    }
+
+    const rangeMatch = trimmed.match(/^for\s+([a-zA-Z_]\w*)\s+in\s+range\(\s*([^,]+)\s*,\s*([^)]+)\s*\):$/);
+    if (rangeMatch) {
+      const [, v, startExpr, endExpr] = rangeMatch;
+      const s = convExpr(startExpr.trim());
+      const e = convExpr(endExpr.trim());
+      if (lang === 'javascript' || lang === 'typescript') {
+        out.push(`${pad}for (let ${v} = ${s}; ${v} < ${e}; ${v}++) {`);
+      } else {
+        out.push(`${pad}for (int ${v} = ${s}; ${v} < ${e}; ${v}++) {`);
+      }
       indentStack.push(indent + 4);
       continue;
     }
@@ -651,11 +672,14 @@ export const BugHunterGame: React.FC<{
 
       const normActual = normalizeOutput(res.output);
       const normExpected = normalizeOutput(tc.expectedOutput);
+      const boolMatch =
+        (normExpected === 'True' || normExpected === 'False') &&
+        normActual.toLowerCase() === normExpected.toLowerCase();
       return {
         label: tc.label,
         expected: normExpected,
         actual: normActual,
-        passed: normActual === normExpected,
+        passed: normActual === normExpected || boolMatch,
       };
     });
 
@@ -813,7 +837,7 @@ export const BugHunterGame: React.FC<{
                     sound.click();
                     setLevelFilter(lvl);
                     const firstMatch = BUG_CASES.findIndex(
-                      (_, idx) => getLevelRangeForIndex(idx, BUG_CASES.length) === lvl
+                      (_, idx) => getLevelRangeForIndex(idx, BUG_CASES.length) === lvl && isCaseUnlocked(idx)
                     );
                     if (firstMatch >= 0 && getLevelRangeForIndex(caseIdx, BUG_CASES.length) !== lvl) {
                       setCaseIdx(firstMatch);
@@ -1046,6 +1070,30 @@ export const BugHunterGame: React.FC<{
               accentClass="from-emerald-500 to-amber-500"
             />
 
+            <CodeSnippetBar
+              chips={
+                language === 'python'
+                  ? [
+                      { label: '==', insert: ' == ' },
+                      { label: 'and', insert: ' and ' },
+                      { label: 'i += 1', insert: '    i += 1' },
+                      { label: 'n + 1', insert: 'n + 1' },
+                      { label: 'len() - 1', insert: 'len() - 1' },
+                    ]
+                  : [
+                      { label: '==', insert: ' == ' },
+                      { label: '&&', insert: ' && ' },
+                      { label: 'i++;', insert: '    i++;' },
+                      { label: '<= n', insert: '<= n' },
+                      { label: '- 1', insert: ' - 1' },
+                    ]
+              }
+              onInsert={(snippet) => {
+                sound.click();
+                setCode((prev) => (prev.endsWith('\n') || !prev ? prev + snippet : prev + '\n' + snippet));
+              }}
+            />
+
             {/* Primary Controls */}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -1061,9 +1109,10 @@ export const BugHunterGame: React.FC<{
                   type="button"
                   onClick={() => {
                     sound.click();
-                    setCode(currentCase.starterCode);
+                    setCode(initialBrokenCode);
                     setResults(null);
                     setErrorLine(null);
+                    setCaseSolved(false);
                   }}
                   className="inline-flex items-center gap-1.5 px-3.5 py-3 rounded-xl font-mono font-bold text-xs text-slate-300 bg-slate-900 hover:bg-slate-800 border border-slate-700 transition cursor-pointer"
                 >
@@ -1134,7 +1183,7 @@ export const BugHunterGame: React.FC<{
                         )}
                       </div>
 
-                      <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                         <div className="bg-slate-950/90 rounded-lg p-2 border border-slate-800">
                           <div className="text-[10px] text-slate-500 mb-0.5">BEKLENEN ÇIKTI</div>
                           <pre className="text-emerald-300 whitespace-pre-wrap break-all">

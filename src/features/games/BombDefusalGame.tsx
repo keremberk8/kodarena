@@ -65,6 +65,11 @@ function getBombHint(bomb: BombTemplate, lang: CodeLanguage): string {
       return bomb.hintCs
         .replace(/Console\.WriteLine\s*\(/g, 'System.out.println(')
         .replace(/Console\.Write\s*\(/g, 'System.out.print(')
+        .replace(/\bforeach\s*\(\s*(?:int|char|var|string)\s+(\w+)\s+in\s+(\w+)\)/g, 'for (var $1 : $2)')
+        .replace(/\bMath\.Pow\s*\(/g, 'Math.pow(')
+        .replace(/\bnew\s+List<int>\s*\(\s*\)/g, 'new ArrayList<Integer>()')
+        .replace(/(\w+)\.Sort\s*\(\s*\)/g, 'Collections.sort($1)')
+        .replace(/\.Replace\s*\(/g, '.replace(')
         .replace(/\bstring\b/g, 'String')
         .replace(/\.ToUpper\(/g, '.toUpperCase(')
         .replace(/\.ToLower\(/g, '.toLowerCase(')
@@ -1106,7 +1111,10 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
   const pausedRef = useRef(false);
   const phaseRef = useRef<GamePhase>('menu');
   const modeRef = useRef<GameMode>('wave');
+  const skillLevelRef = useRef<SkillLevel>(skillLevel);
   const hasSavedRunRef = useRef(false);
+  const waveBannerTimerRef = useRef<number | null>(null);
+  const lastEmpDisplayRef = useRef<number>(0);
 
   // Mutable 60fps simulation engine state
   const simRef = useRef({
@@ -1145,6 +1153,18 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
   useEffect(() => {
     modeRef.current = mode;
   }, [mode]);
+
+  useEffect(() => {
+    skillLevelRef.current = skillLevel;
+  }, [skillLevel]);
+
+  useEffect(() => {
+    return () => {
+      if (waveBannerTimerRef.current !== null) {
+        window.clearTimeout(waveBannerTimerRef.current);
+      }
+    };
+  }, []);
 
   const syncLockedBombHud = useCallback(() => {
     const sim = simRef.current;
@@ -1205,7 +1225,10 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
     setWave(waveNum);
     setWaveRemaining(queue.length);
     setWaveBanner({ title: cfg.title, subtitle: cfg.subtitle });
-    setTimeout(() => {
+    if (waveBannerTimerRef.current !== null) {
+      window.clearTimeout(waveBannerTimerRef.current);
+    }
+    waveBannerTimerRef.current = window.setTimeout(() => {
       setWaveBanner((cur) => (cur?.title === cfg.title ? null : cur));
     }, 2600);
   }, []);
@@ -1572,7 +1595,14 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
 
         if (sim.empRemaining > 0) {
           sim.empRemaining = Math.max(0, sim.empRemaining - dt);
-          setEmpTimer(Math.ceil(sim.empRemaining * 10) / 10);
+          const nextEmp = Math.ceil(sim.empRemaining * 10) / 10;
+          if (nextEmp !== lastEmpDisplayRef.current) {
+            lastEmpDisplayRef.current = nextEmp;
+            setEmpTimer(nextEmp);
+          }
+        } else if (lastEmpDisplayRef.current !== 0) {
+          lastEmpDisplayRef.current = 0;
+          setEmpTimer(0);
         }
 
         const cfg = getWaveConfigForNumber(sim.wave);
@@ -1613,7 +1643,8 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
         }
 
         // Move bombs (unless EMP frozen) scaled by chosen skill level
-        const speedMult = skillLevel === 'baslangic' ? 0.65 : skillLevel === 'orta' ? 1.0 : 1.3;
+        const speedMult =
+          skillLevelRef.current === 'baslangic' ? 0.65 : skillLevelRef.current === 'orta' ? 1.0 : 1.3;
         const freezeFactor = sim.empRemaining > 0 ? 0.04 : 1;
         const impacted: ActiveBomb[] = [];
         for (const b of sim.bombs) {
@@ -2009,17 +2040,18 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
           ctx.stroke();
 
           // Shield nodes flanking turret
-          for (let s = 0; s < 3; s++) {
-            const sx = TURRET_X - 66 + s * 18;
-            const sxRight = TURRET_X + 30 + s * 18;
+          const maxShieldsCanvas = skillLevelRef.current === 'baslangic' ? 5 : 3;
+          for (let s = 0; s < maxShieldsCanvas; s++) {
+            const sx = TURRET_X - 78 + s * 15;
+            const sxRight = TURRET_X + 26 + s * 15;
             const active = s < sim.shields;
             ctx.fillStyle = active ? '#f43f5e' : 'rgba(71, 85, 105, 0.4)';
             ctx.beginPath();
-            ctx.arc(sx, TURRET_Y + 9, 4.5, 0, Math.PI * 2);
+            ctx.arc(sx, TURRET_Y + 9, 4, 0, Math.PI * 2);
             ctx.fill();
             ctx.fillStyle = active ? '#22d3ee' : 'rgba(71, 85, 105, 0.4)';
             ctx.beginPath();
-            ctx.arc(sxRight, TURRET_Y + 9, 4.5, 0, Math.PI * 2);
+            ctx.arc(sxRight, TURRET_Y + 9, 4, 0, Math.PI * 2);
             ctx.fill();
           }
 
@@ -2180,6 +2212,14 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
           { label: '.Length', insert: '.Length' },
           { label: '.ToUpper()', insert: '.ToUpper()' },
         ]
+      : language === 'java'
+      ? [
+          { label: 'System.out.println()', insert: 'System.out.println();' },
+          { label: 'for (int i=...)', insert: 'for (int i = 1; i <= 5; i++) System.out.println(i);' },
+          { label: 'for (int x : dizi)', insert: 'for (int x : dizi) System.out.println(x);' },
+          { label: '.length()', insert: '.length()' },
+          { label: '.toUpperCase()', insert: '.toUpperCase()' },
+        ]
       : language === 'cpp'
       ? [
           { label: 'cout << ...', insert: 'cout <<  << endl;' },
@@ -2233,13 +2273,13 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             {/* Shields */}
             <div
-              className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 border border-rose-500/30"
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-900 border border-rose-500/30"
               title="Sunucu Kalkanları"
             >
-              {[0, 1, 2].map((idx) => (
+              {Array.from({ length: Math.max(skillLevel === 'baslangic' ? 5 : 3, shields) }, (_, idx) => (
                 <Heart
                   key={idx}
-                  className={`w-4 h-4 transition-all ${
+                  className={`w-3.5 h-3.5 sm:w-4 sm:h-4 transition-all ${
                     idx < shields
                       ? 'fill-rose-500 text-rose-400 drop-shadow-[0_0_6px_rgba(244,63,94,0.8)]'
                       : 'text-slate-700'
@@ -2301,6 +2341,8 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
               ? 'print(12)'
               : language === 'csharp'
               ? 'Console.WriteLine(12);'
+              : language === 'java'
+              ? 'System.out.println(12);'
               : language === 'cpp'
               ? 'cout << 12 << endl;'
               : 'console.log(12)'
@@ -2317,11 +2359,17 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
           defaultOpen={phase === 'menu'}
         />
 
-        <div className="relative rounded-3xl border border-cyan-500/30 bg-slate-950 overflow-hidden shadow-[0_0_50px_rgba(6,182,212,0.12)]">
+        <div
+          className={`relative rounded-3xl border border-cyan-500/30 bg-slate-950 overflow-hidden shadow-[0_0_50px_rgba(6,182,212,0.12)] ${
+            phase !== 'playing' || paused ? 'min-h-[480px] sm:min-h-[440px]' : ''
+          }`}
+        >
           <canvas
             ref={canvasRef}
             onClick={handleCanvasClick}
-            className="block w-full h-auto cursor-crosshair select-none"
+            className={`block w-full h-auto cursor-crosshair select-none touch-manipulation ${
+              phase !== 'playing' ? 'opacity-25' : ''
+            }`}
             style={{ aspectRatio: `${CANVAS_W} / ${CANVAS_H}` }}
           />
 
@@ -2785,6 +2833,8 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                       ? 'Örn: print(6 * 7)   veya   for i in range(5): (Enter ile ateş et!)'
                       : language === 'csharp'
                       ? 'Örn: Console.WriteLine(6 * 7);   (Enter ile ateş et!)'
+                      : language === 'java'
+                      ? 'Örn: System.out.println(6 * 7);   (Enter ile ateş et!)'
                       : language === 'cpp'
                       ? 'Örn: cout << 6 * 7 << endl;   (Enter ile ateş et!)'
                       : 'Örn: console.log(6 * 7)   (Enter ile ateş et!)'

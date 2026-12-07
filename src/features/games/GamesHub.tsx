@@ -27,6 +27,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  Zap,
 } from 'lucide-react';
 
 interface GamesHubProps {
@@ -39,7 +40,7 @@ interface GamesHubProps {
 type GameCategory = 'all' | 'action' | 'algorithm' | 'logic';
 
 interface MinigamePortal {
-  id: 'tower' | 'bomb' | 'robo' | 'bugs' | 'factory';
+  id: 'tower' | 'bomb' | 'robo' | 'bugs' | 'factory' | 'circuits';
   route: AppRoute;
   title: string;
   subtitle: string;
@@ -56,7 +57,7 @@ interface MinigamePortal {
 
 const ARCADE_QUOTES = [
   'Kod Kalesi yenilendi: canavarlar artık gerçek zamanlı üstümüze yürüyor! Doğru kuleyi kodla, surları tut!',
-  'Seviyeni (Başlangıç / Orta / İleri) ve dilini seç, 5 oyun da hızına uyum sağlasın.',
+  'Seviyeni (Başlangıç / Orta / İleri) ve dilini seç, 6 oyun da hızına uyum sağlasın.',
   'C# Formlar ve Arduino Simülatörü hemen altta — laptopun yoksa bile buradan pratik yap!',
   'Takıldığın bölüm olursa Kod Hoca AI butonuna bas, çözümün mantığını birlikte kuralım.',
 ];
@@ -73,7 +74,7 @@ const MINIGAME_PORTALS: MinigamePortal[] = [
     description:
       'Soldan kaleye doğru yürüyen canavarlara karşı if/else hedefleme kodunu yaz! Zırhlıya topçu, hızlıya buz kulesi ateşlesin.',
     skills: ['if / else', 'Öncelik Sırası', 'Gerçek Zamanlı'],
-    badgeId: 'castle_defender',
+    badgeId: 'tower_commander',
     maxStars: 24,
     totalLevels: 8,
     icon: <Castle className="w-5 h-5 text-amber-400" />,
@@ -140,6 +141,22 @@ const MINIGAME_PORTALS: MinigamePortal[] = [
     totalLevels: 10,
     icon: <Factory className="w-5 h-5 text-amber-300" />,
   },
+  {
+    id: 'circuits',
+    route: 'game-circuits',
+    title: 'Kapılar & Devreler',
+    subtitle: 'Mantık Kapıları & Boolean Lab · 10 Seviye',
+    emoji: '⚡',
+    category: 'logic',
+    levelTag: '10 Devre',
+    description:
+      'AND, OR, NOT, XOR kapılarını devre kartına yerleştir, sinyalleri canlı takip et ve doğruluk tablosunu %100 çöz!',
+    skills: ['AND / OR / XOR', 'Doğruluk Tablosu', 'Boolean'],
+    badgeId: 'circuit_wizard',
+    maxStars: 30,
+    totalLevels: 10,
+    icon: <Zap className="w-5 h-5 text-emerald-400" />,
+  },
 ];
 
 export const GamesHub: React.FC<GamesHubProps> = ({
@@ -203,7 +220,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
       {onBack && (
         <PageHeaderBar
           title="Oyun Merkezi"
-          subtitle="5 seçkin kodlama oyunu · Seviyene ve diline göre hemen oyna"
+          subtitle="6 seçkin kodlama oyunu · Seviyene ve diline göre hemen oyna"
           onBack={onBack}
           aiQuestion="Oyunlar arasından başlangıç seviyesi için en uygun olan hangisi? Nasıl oynamalıyım?"
           aiTopic="KODARENA Oyun Merkezi"
@@ -239,7 +256,9 @@ export const GamesHub: React.FC<GamesHubProps> = ({
               <div className="inline-flex items-center gap-2 rounded-lg bg-slate-900 border border-slate-800 px-3 py-1.5 text-xs">
                 <Trophy className="w-4 h-4 text-indigo-400" />
                 <span className="text-slate-400">Rozet:</span>
-                <strong className="text-slate-100">{unlockedGameBadges}/5</strong>
+                <strong className="text-slate-100">
+                  {unlockedGameBadges}/{MINIGAME_PORTALS.length}
+                </strong>
               </div>
             </div>
           </div>
@@ -387,7 +406,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                     </div>
                   </div>
                   <div className="flex items-center gap-1.5 shrink-0">
-                    {((currentLevel === 'baslangic' && (game.id === 'bomb' || game.id === 'robo')) ||
+                    {((currentLevel === 'baslangic' && (game.id === 'bomb' || game.id === 'robo' || game.id === 'circuits')) ||
                       (currentLevel === 'orta' && (game.id === 'tower' || game.id === 'bugs')) ||
                       (currentLevel === 'ileri' && (game.id === 'factory' || game.id === 'tower'))) && (
                       <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
@@ -457,14 +476,14 @@ export const GamesHub: React.FC<GamesHubProps> = ({
 
       {/* Studio Shortcuts: C# Formlar & Arduino Lab */}
       <section className="grid md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex items-center justify-between gap-4">
+        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-indigo-400 shrink-0">
               <AppWindow className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">C# OOP &amp; Görsel Form Stüdyosu</h3>
-              <p className="text-xs text-slate-400 truncate">
+              <h3 className="text-sm font-bold text-white">C# OOP &amp; Görsel Form Stüdyosu</h3>
+              <p className="text-xs text-slate-400">
                 E-Okul, Kantin POS ve Hesap Makinesi projeleri
               </p>
             </div>
@@ -472,20 +491,20 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           <button
             type="button"
             onClick={() => handleLaunch('winforms')}
-            className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
+            className="shrink-0 self-end sm:self-center px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
           >
             Aç →
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex items-center justify-between gap-4">
+        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-emerald-400 shrink-0">
               <Cpu className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-bold text-white truncate">Arduino &amp; Elektronik Simülatörü</h3>
-              <p className="text-xs text-slate-400 truncate">
+              <h3 className="text-sm font-bold text-white">Arduino &amp; Elektronik Simülatörü</h3>
+              <p className="text-xs text-slate-400">
                 LED, Buton, Servo, Park Sensörü &amp; 16x2 LCD denemeleri
               </p>
             </div>
@@ -493,7 +512,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           <button
             type="button"
             onClick={() => handleLaunch('arduino')}
-            className="shrink-0 px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
+            className="shrink-0 self-end sm:self-center px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
           >
             Aç →
           </button>

@@ -1,11 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { CodeEditor } from '../../components/CodeEditor';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
 import { WinFormsControlKind, WinFormsTask } from '../../types';
 import { sound } from '../../utils/sound';
 import {
   AppWindow,
   BarChart2,
   Check,
+  CheckCircle2,
   CheckSquare,
   ChevronDown,
   CircleDot,
@@ -17,6 +18,7 @@ import {
   Plus,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Tag,
   Trash2,
   Type,
@@ -115,6 +117,58 @@ function normalizeCs(str: string): string {
   return str.replace(/\s+/g, '').toLowerCase();
 }
 
+function insertWinFormsSnippet(current: string, snippet: string): string {
+  const trimmedEnd = current.trimEnd();
+  if (!trimmedEnd) return snippet;
+  const lastBrace = trimmedEnd.lastIndexOf('}');
+  if (lastBrace !== -1 && trimmedEnd.includes('private void')) {
+    const before = trimmedEnd.slice(0, lastBrace).replace(/\n[ \t]*$/, '');
+    const indented = snippet
+      .split('\n')
+      .map((line) => `    ${line}`)
+      .join('\n');
+    return `${before}\n${indented}\n}`;
+  }
+  return `${trimmedEnd}\n${snippet}`;
+}
+
+function buildWinFormsChips(task: WinFormsTask): { label: string; insert: string }[] {
+  const normReq = task.mustIncludeCode.map((s) => normalizeCs(s));
+  const chips: { label: string; insert: string }[] = [];
+  const pushUnique = (label: string, insert: string) => {
+    if (!chips.some((c) => c.label === label)) chips.push({ label, insert });
+  };
+
+  if (normReq.some((s) => s.includes('convert.toint32')) || normReq.some((s) => s.includes('textbox2.text'))) {
+    pushUnique('int b = Convert.ToInt32(textBox2.Text);', 'int b = Convert.ToInt32(textBox2.Text);');
+    pushUnique('label1.Text = (a + b).ToString();', 'label1.Text = (a + b).ToString();');
+  } else if (normReq.some((s) => s.includes('checkbox1.checked'))) {
+    pushUnique('listBox1.Items.Add(textBox1.Text);', 'listBox1.Items.Add(textBox1.Text);');
+    pushUnique('if (checkBox1.Checked)', 'if (checkBox1.Checked) {\n    listBox1.Items.Add("⭐ " + textBox1.Text);\n}');
+  } else if (normReq.some((s) => s.includes('newogrenci'))) {
+    pushUnique('listBox1.Items.Add(ogr.Ad + " - " + ogr.Durum());', 'listBox1.Items.Add(ogr.Ad + " - " + ogr.Durum());');
+  } else if (normReq.some((s) => s.includes('combobox1.selecteditem'))) {
+    pushUnique('progressBar1.Value = 100;', 'progressBar1.Value = 100;');
+    pushUnique('label1.Text = "Seçilen: " + secim;', 'label1.Text = "Seçilen: " + secim;');
+  } else if (normReq.some((s) => s.includes('radiobutton1.checked'))) {
+    pushUnique(
+      'if (radioButton1.Checked) { label1.Text = "Puan: " + puan; }',
+      'if (radioButton1.Checked)\n{\n    label1.Text = "Puan: " + puan;\n}'
+    );
+  } else if (normReq.some((s) => s.includes('label1.text'))) {
+    pushUnique('label1.Text = "Hoş Geldin";', 'label1.Text = "Hoş Geldin";');
+  }
+
+  for (const req of task.mustIncludeCode) {
+    if (!chips.some((c) => normalizeCs(c.insert).includes(normalizeCs(req)))) {
+      pushUnique(req, req);
+    }
+  }
+
+  pushUnique('MessageBox.Show("Hazır!");', 'MessageBox.Show("Hazır!");');
+  return chips.slice(0, 5);
+}
+
 export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
   task,
   solved,
@@ -128,6 +182,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
   const [checkedMap, setCheckedMap] = useState<Record<string, boolean>>({});
   const [listItemsMap, setListItemsMap] = useState<Record<string, string[]>>({});
   const [dragOverCanvas, setDragOverCanvas] = useState(false);
+  const [hasMovedOrEdited, setHasMovedOrEdited] = useState(false);
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragMoveRef = useRef<{
@@ -145,7 +200,13 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
     setPreviewMsg(null);
     setCheckedMap({});
     setListItemsMap({});
+    setHasMovedOrEdited(false);
   }, [task]);
+
+  const getMaxCanvasX = () => {
+    const w = canvasRef.current?.clientWidth || 340;
+    return Math.max(120, w - 154);
+  };
 
   const addControl = (kind: WinFormsControlKind, dropPos?: { x: number; y: number }) => {
     if (solved) return;
@@ -153,26 +214,30 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
     const meta = TOOLBOX_ITEMS.find((t) => t.type === kind) || TOOLBOX_ITEMS[0];
     const countOfKind = controls.filter((c) => c.type === kind).length + 1;
     const idx = controls.length;
-    const defaultX = (idx % 3) * 168 + 14;
-    const defaultY = Math.floor(idx / 3) * 92 + 14;
+    const canvasW = canvasRef.current?.clientWidth || 360;
+    const cols = canvasW < 460 ? 2 : 3;
+    const colW = canvasW < 460 ? 152 : 168;
+    const defaultX = Math.min(getMaxCanvasX(), (idx % cols) * colW + 10);
+    const defaultY = Math.floor(idx / cols) * 86 + 10;
     const item: PlacedWinControl = {
       id: `${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       type: kind,
       name: `${meta.prefix}${countOfKind}`,
       text: meta.defaultText ? `${meta.defaultText}` : '',
-      x: dropPos ? Math.max(8, Math.min(390, Math.round(dropPos.x))) : defaultX,
-      y: dropPos ? Math.max(8, Math.min(230, Math.round(dropPos.y))) : defaultY,
+      x: dropPos ? Math.max(6, Math.min(getMaxCanvasX(), Math.round(dropPos.x))) : defaultX,
+      y: dropPos ? Math.max(6, Math.min(230, Math.round(dropPos.y))) : defaultY,
       numValue: kind === 'ProgressBar' ? 40 : kind === 'NumericUpDown' ? 1 : undefined,
     };
     setControls((prev) => [...prev, item]);
     setSelectedId(item.id);
-    setPreviewMsg(`${item.name} (${kind}) forma eklendi — sürükleyerek yerini değiştirebilirsin.`);
+    setPreviewMsg(`${item.name} (${kind}) forma eklendi — üst başlığından sürükleyip konumlandırabilirsin.`);
   };
 
   const selectedControl = controls.find((c) => c.id === selectedId) || null;
 
   const updateSelected = (patch: Partial<PlacedWinControl>) => {
     if (!selectedId || solved) return;
+    setHasMovedOrEdited(true);
     setControls((prev) => prev.map((c) => (c.id === selectedId ? { ...c, ...patch } : c)));
   };
 
@@ -191,6 +256,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
     setPreviewMsg(null);
     setCheckedMap({});
     setListItemsMap({});
+    setHasMovedOrEdited(false);
   };
 
   const simulateFormButtonClick = () => {
@@ -328,14 +394,193 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
     onPass();
   };
 
+  const step1Checks = useMemo(
+    () =>
+      task.requiredControls.map((req) => {
+        const matched = controls.filter((c) => c.type === req.type);
+        const need = req.minCount ?? 1;
+        return {
+          type: req.type,
+          count: matched.length,
+          need,
+          ok: matched.length >= need,
+          textContains: req.textContains,
+          nameContains: req.nameContains,
+        };
+      }),
+    [controls, task.requiredControls]
+  );
+
+  const step1Done = step1Checks.every((s) => s.ok);
+
+  const propChecksPass = useMemo(
+    () =>
+      task.requiredControls.every((req) => {
+        const matched = controls.filter((c) => c.type === req.type);
+        if (matched.length < (req.minCount ?? 1)) return false;
+        if (req.textContains) {
+          const needle = req.textContains.toLowerCase();
+          if (!matched.some((c) => c.text.toLowerCase().includes(needle))) return false;
+        }
+        if (req.nameContains) {
+          const needle = req.nameContains.toLowerCase();
+          if (!matched.some((c) => c.name.toLowerCase().includes(needle))) return false;
+        }
+        return true;
+      }),
+    [controls, task.requiredControls]
+  );
+
+  const step2Done = step1Done && propChecksPass;
+
+  const normCode = useMemo(() => normalizeCs(code), [code]);
+  const step3Checks = useMemo(
+    () =>
+      task.mustIncludeCode.map((snippet) => ({
+        snippet,
+        ok: normCode.includes(normalizeCs(snippet)),
+      })),
+    [normCode, task.mustIncludeCode]
+  );
+  const step3Done = step3Checks.every((s) => s.ok);
+  const csChips = useMemo(() => buildWinFormsChips(task), [task]);
+
+  const handleDragPointerMove = (clientX: number, clientY: number) => {
+    const d = dragMoveRef.current;
+    if (!d) return;
+    const dx = clientX - d.startX;
+    const dy = clientY - d.startY;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      setHasMovedOrEdited(true);
+    }
+    const maxX = getMaxCanvasX();
+    setControls((prev) =>
+      prev.map((c) =>
+        c.id === d.id
+          ? {
+              ...c,
+              x: Math.max(6, Math.min(maxX, Math.round(d.origX + dx))),
+              y: Math.max(6, Math.min(235, Math.round(d.origY + dy))),
+            }
+          : c
+      )
+    );
+  };
+
   return (
     <div className="space-y-4">
+      {/* Live 3-Step Form & Code Guide */}
+      <div className="rounded-2xl border border-violet-500/35 bg-slate-950/90 p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-extrabold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
+            <Sparkles className="w-3.5 h-3.5 text-amber-300" />
+            Canlı 3 Adımlı Form &amp; Kod Rehberi
+          </span>
+          <span className="text-[11px] font-bold text-slate-400">
+            {[step1Done, step2Done, step3Done].filter(Boolean).length}/3 Adım Hazır
+          </span>
+        </div>
+
+        <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+          {/* Step 1 */}
+          <div
+            className={`rounded-xl border p-2.5 space-y-1.5 transition ${
+              step1Done
+                ? 'bg-emerald-500/10 border-emerald-500/45 text-emerald-100'
+                : 'bg-slate-900/90 border-slate-800 text-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1 font-bold">
+              <span>1. Nesneleri Forma Ekle</span>
+              {step1Done ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Bekliyor</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {step1Checks.map((s, i) => (
+                <span
+                  key={i}
+                  className={`text-[10px] px-1.5 py-0.5 rounded border font-mono ${
+                    s.ok
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                      : 'bg-slate-950 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {s.ok ? '✓' : '○'} {s.type} ({Math.min(s.count, s.need)}/{s.need})
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Step 2 */}
+          <div
+            className={`rounded-xl border p-2.5 space-y-1 transition ${
+              step2Done
+                ? 'bg-emerald-500/10 border-emerald-500/45 text-emerald-100'
+                : 'bg-slate-900/90 border-slate-800 text-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1 font-bold">
+              <span>2. Name / Text &amp; Konum</span>
+              {step2Done ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Adım 1 sonrası</span>
+              )}
+            </div>
+            <p className="text-[11px] opacity-85 leading-snug">
+              {!step1Done
+                ? 'Önce gerekli nesneleri ekle, sonra sürükleyip Name/Text ayarlarını gör.'
+                : !propChecksPass
+                ? 'Seçili nesnenin Name veya Text kuralını Properties kutusundan tamamla.'
+                : hasMovedOrEdited
+                ? '✓ Nesneler konumlandırıldı ve özellikleri hazır!'
+                : '✓ Özellikler hazır! İstersen nesneleri parmağınla sürükleyip düzenle.'}
+            </p>
+          </div>
+
+          {/* Step 3 */}
+          <div
+            className={`rounded-xl border p-2.5 space-y-1.5 transition ${
+              step3Done
+                ? 'bg-emerald-500/10 border-emerald-500/45 text-emerald-100'
+                : 'bg-slate-900/90 border-slate-800 text-slate-300'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1 font-bold">
+              <span>3. C# Olay Kodu &amp; Test</span>
+              {step3Done ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              ) : (
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">Kod yaz</span>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {step3Checks.map((s, i) => (
+                <code
+                  key={i}
+                  className={`text-[10px] px-1.5 py-0.5 rounded border ${
+                    s.ok
+                      ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200'
+                      : 'bg-slate-950 border-slate-700 text-slate-400'
+                  }`}
+                >
+                  {s.ok ? '✓' : '○'} {s.snippet}
+                </code>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Toolbox */}
       <div className="rounded-2xl border border-slate-800 bg-slate-950/85 p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs font-extrabold uppercase tracking-wider text-violet-300 flex items-center gap-1.5">
             <Plus className="w-3.5 h-3.5" />
-            Araç Kutusu (Toolbox) — Tıkla veya Aşağıdaki Forma Sürükle-Bırak
+            Araç Kutusu (Toolbox) — Dokun ve Ekle / Forma Sürükle
           </span>
           <button
             type="button"
@@ -416,34 +661,18 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                 : undefined;
               addControl(kind, dropPos);
             }}
-            onPointerMove={(e) => {
-              const d = dragMoveRef.current;
-              if (!d) return;
-              const dx = e.clientX - d.startX;
-              const dy = e.clientY - d.startY;
-              setControls((prev) =>
-                prev.map((c) =>
-                  c.id === d.id
-                    ? {
-                        ...c,
-                        x: Math.max(6, Math.min(410, Math.round(d.origX + dx))),
-                        y: Math.max(6, Math.min(245, Math.round(d.origY + dy))),
-                      }
-                    : c
-                )
-              );
-            }}
+            onPointerMove={(e) => handleDragPointerMove(e.clientX, e.clientY)}
             onPointerUp={() => {
               dragMoveRef.current = null;
             }}
-            onPointerLeave={() => {
+            onPointerCancel={() => {
               dragMoveRef.current = null;
             }}
             style={{
               backgroundImage: 'radial-gradient(circle, rgba(148,163,184,0.16) 1px, transparent 1px)',
               backgroundSize: '14px 14px',
             }}
-            className={`relative min-h-[300px] overflow-x-auto bg-slate-950/85 p-3 transition ${
+            className={`relative min-h-[300px] overflow-hidden bg-slate-950/85 p-2.5 sm:p-3 transition ${
               dragOverCanvas ? 'ring-2 ring-inset ring-violet-400 bg-violet-950/20' : ''
             }`}
           >
@@ -451,11 +680,11 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
               <div className="h-[270px] rounded-xl border-2 border-dashed border-slate-800 flex flex-col items-center justify-center text-center px-4 text-xs text-slate-400 gap-1.5">
                 <span className="font-semibold text-slate-300">Form Tuvali Boş</span>
                 <span>
-                  Yukarıdaki Araç Kutusundan bir nesneyi bu alana <strong>sürükle-bırak</strong> veya üzerine <strong>tıkla</strong>!
+                  Yukarıdaki Araç Kutusundan bir nesneye <strong>dokun</strong> veya bu alana <strong>sürükle-bırak</strong>!
                 </span>
               </div>
             ) : (
-              <div className="relative min-w-[520px] min-h-[280px]">
+              <div className="relative w-full min-h-[280px]">
                 {controls.map((ctrl) => {
                   const isSel = ctrl.id === selectedId;
                   const ring = isSel
@@ -469,12 +698,17 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                         e.stopPropagation();
                         setSelectedId(ctrl.id);
                       }}
-                      className={`absolute rounded-xl border p-2 bg-slate-900/95 transition min-w-[140px] max-w-[195px] select-none ${ring}`}
+                      className={`absolute rounded-xl border p-2 bg-slate-900/95 transition-shadow w-[144px] sm:min-w-[146px] sm:max-w-[190px] select-none ${ring}`}
                     >
                       <div
                         onPointerDown={(e) => {
                           if (solved) return;
                           e.stopPropagation();
+                          try {
+                            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+                          } catch {
+                            // Ignore if synthetic event lacks pointer capture
+                          }
                           setSelectedId(ctrl.id);
                           dragMoveRef.current = {
                             id: ctrl.id,
@@ -484,11 +718,30 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
                             origY: ctrl.y,
                           };
                         }}
-                        className="flex items-center justify-between gap-2 mb-1.5 cursor-move"
+                        onPointerMove={(e) => {
+                          if (dragMoveRef.current?.id === ctrl.id) {
+                            e.stopPropagation();
+                            handleDragPointerMove(e.clientX, e.clientY);
+                          }
+                        }}
+                        onPointerUp={(e) => {
+                          try {
+                            if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) {
+                              (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+                            }
+                          } catch {
+                            // Ignore
+                          }
+                          dragMoveRef.current = null;
+                        }}
+                        onPointerCancel={() => {
+                          dragMoveRef.current = null;
+                        }}
+                        className="flex items-center justify-between gap-2 mb-1.5 py-0.5 cursor-grab active:cursor-grabbing touch-none select-none"
                         title="Konumlandırmak için sürükle"
                       >
                         <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold text-violet-300 truncate">
-                          <Move className="w-2.5 h-2.5 text-slate-500 shrink-0" />
+                          <Move className="w-3 h-3 text-slate-400 shrink-0" />
                           {ctrl.name}
                         </span>
                         <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 shrink-0">
@@ -740,11 +993,26 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
         </div>
       </div>
 
-      {/* C# Event Handler Editor */}
-      <div className="space-y-2">
-        <div className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
-          C# Olay Kodu (Event Handler — Form1.cs)
+      {/* C# Event Handler Editor + Quick-Insert Chips */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-xs font-extrabold uppercase tracking-wider text-sky-300">
+            C# Olay Kodu (Event Handler — Form1.cs)
+          </div>
+          <span className="text-[11px] text-slate-400">
+            Mobilde aşağıdaki kod parçalarına dokunarak hızlı ekleyebilirsin
+          </span>
         </div>
+
+        <CodeSnippetBar
+          chips={csChips}
+          onInsert={(snippet) => {
+            if (solved) return;
+            sound.click();
+            setCode((prev) => insertWinFormsSnippet(prev, snippet));
+          }}
+        />
+
         <CodeEditor
           value={code}
           onChange={setCode}
@@ -754,8 +1022,18 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
         />
       </div>
 
-      {!solved && (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-end gap-2.5">
+        <button
+          type="button"
+          disabled={controls.length === 0}
+          onClick={simulateFormButtonClick}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm text-sky-100 bg-sky-600/25 hover:bg-sky-600/40 border border-sky-400/45 disabled:opacity-40 transition cursor-pointer disabled:cursor-not-allowed"
+        >
+          <Play className="w-4 h-4 fill-current" />
+          <span>Formu Çalıştır (Canlı Test)</span>
+        </button>
+
+        {!solved && (
           <button
             type="button"
             onClick={handleVerify}
@@ -764,8 +1042,8 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
             <Check className="w-4 h-4" />
             <span>Formu &amp; Kodu Kontrol Et</span>
           </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 };

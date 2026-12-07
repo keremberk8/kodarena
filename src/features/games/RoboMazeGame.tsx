@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CodeLanguage, PlayerProfile, SkillLevel } from '../../types';
 import { runCode } from '../../engine/codeRunner';
 import { CodeEditor, CodeSnippetBar } from '../../components/CodeEditor';
-import { adaptStarterForAllLangs, ALL_CODE_LANGUAGES, getLevelRangeForIndex } from '../../utils/langHelpers';
+import { ALL_CODE_LANGUAGES, getLevelRangeForIndex } from '../../utils/langHelpers';
 import { LevelTierFilterBar } from '../../components/LevelTierFilterBar';
 import { GameHowToPlayBar } from '../../components/GameHowToPlayBar';
 import { awardXp } from '../../utils/storage';
@@ -351,10 +351,24 @@ function countLogicalLines(code: string, lang: CodeLanguage): number {
     .filter((l) => {
       if (!l) return false;
       if (lang === 'python' && l.startsWith('#')) return false;
-      if (lang === 'javascript' && l.startsWith('//')) return false;
-      if (lang === 'javascript' && (l === '}' || l === '{')) return false;
+      if (lang !== 'python' && l.startsWith('//')) return false;
+      if (lang !== 'python' && (l === '}' || l === '{')) return false;
       return true;
     }).length;
+}
+
+function adaptRoboCode(py: string, js: string, lang: CodeLanguage): string {
+  if (lang === 'python') return py;
+  if (lang === 'javascript' || lang === 'typescript') return js;
+  if (lang === 'csharp' || lang === 'java') {
+    return js
+      .replace(/\bfor\s*\(\s*let\s+(\w+)\s*=/g, 'for (int $1 =')
+      .replace(/\bfunction\s+(\w+)\s*\(/g, 'static void $1(');
+  }
+  // cpp
+  return js
+    .replace(/\bfor\s*\(\s*let\s+(\w+)\s*=/g, 'for (int $1 =')
+    .replace(/\bfunction\s+(\w+)\s*\(/g, 'void $1(');
 }
 
 const ROVER_HALT_PREFIX = '__ROVER_HALT__:';
@@ -614,17 +628,52 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
   onUpdateProfile,
   onBack,
 }) => {
+  const roboStars = profile.gameStars.robo || {};
+  const highestClearedIdx = useMemo(() => {
+    let highest = -1;
+    for (let i = 0; i < LEVELS.length; i++) {
+      if ((roboStars[i] || 0) > 0) highest = i;
+    }
+    return highest;
+  }, [roboStars]);
+
   const [levelFilter, setLevelFilter] = useState<'all' | SkillLevel>('all');
   const [levelIdx, setLevelIdx] = useState(() => {
     const tier = profile.skillLevel ?? 'baslangic';
-    if (tier === 'orta') return 4;
-    if (tier === 'ileri') return 7;
-    return 0;
+    const desired = tier === 'orta' ? 4 : tier === 'ileri' ? 7 : 0;
+    if (profile.unlockAllMode) return desired;
+    let maxUnlocked = 0;
+    for (let i = 0; i < LEVELS.length; i++) {
+      if (i === 0 || (roboStars[i - 1] || 0) > 0 || (roboStars[i] || 0) > 0) {
+        maxUnlocked = i;
+      } else {
+        break;
+      }
+    }
+    return Math.min(desired, maxUnlocked);
   });
   const [language, setLanguage] = useState<CodeLanguage>(profile.preferredLanguage || 'python');
-  const [code, setCode] = useState(() =>
-    adaptStarterForAllLangs(LEVELS[0].starterPy, LEVELS[0].starterJs, profile.preferredLanguage || 'python')
-  );
+  const [code, setCode] = useState(() => {
+    const tier = profile.skillLevel ?? 'baslangic';
+    const desired = tier === 'orta' ? 4 : tier === 'ileri' ? 7 : 0;
+    let initIdx = desired;
+    if (!profile.unlockAllMode) {
+      let maxUnlocked = 0;
+      for (let i = 0; i < LEVELS.length; i++) {
+        if (i === 0 || (roboStars[i - 1] || 0) > 0 || (roboStars[i] || 0) > 0) {
+          maxUnlocked = i;
+        } else {
+          break;
+        }
+      }
+      initIdx = Math.min(desired, maxUnlocked);
+    }
+    return adaptRoboCode(
+      LEVELS[initIdx].starterPy,
+      LEVELS[initIdx].starterJs,
+      profile.preferredLanguage || 'python'
+    );
+  });
   const [speed, setSpeed] = useState<1 | 2 | 4>(1);
   const [showHint, setShowHint] = useState(false);
 
@@ -652,15 +701,6 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
 
   const level = LEVELS[levelIdx];
   const mapMeta = useMemo(() => parseLevelMap(level), [level]);
-  const roboStars = profile.gameStars.robo || {};
-
-  const highestClearedIdx = useMemo(() => {
-    let highest = -1;
-    for (let i = 0; i < LEVELS.length; i++) {
-      if ((roboStars[i] || 0) > 0) highest = i;
-    }
-    return highest;
-  }, [roboStars]);
 
   const isLevelUnlocked = (idx: number) =>
     profile.unlockAllMode || idx === 0 || idx <= highestClearedIdx + 1;
@@ -692,14 +732,14 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
     resetBoardState();
     setLevelIdx(idx);
     setShowHint(false);
-    setCode(adaptStarterForAllLangs(LEVELS[idx].starterPy, LEVELS[idx].starterJs, language));
+    setCode(adaptRoboCode(LEVELS[idx].starterPy, LEVELS[idx].starterJs, language));
   };
 
   const handleLanguageChange = (nextLang: CodeLanguage) => {
     sound.click();
     resetBoardState();
     setLanguage(nextLang);
-    setCode(adaptStarterForAllLangs(level.starterPy, level.starterJs, nextLang));
+    setCode(adaptRoboCode(level.starterPy, level.starterJs, nextLang));
   };
 
   // Cleanup playback timer on unmount
@@ -820,29 +860,38 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
   const usedLinesNow = countLogicalLines(code, language);
 
   const snippetChips = useMemo(() => {
-    const base =
-      language === 'python'
-        ? [
-            { label: 'ileri()', insert: 'ileri()' },
-            { label: 'saga_don()', insert: 'saga_don()' },
-            { label: 'sola_don()', insert: 'sola_don()' },
-            { label: 'kristal_al()', insert: 'kristal_al()' },
-            { label: 'for i in range(4):', insert: 'for i in range(4):\n    ileri()' },
-            { label: 'while onum_bos():', insert: 'while onum_bos():\n    ileri()' },
-            { label: 'if kristal_var():', insert: 'if kristal_var():\n    kristal_al()' },
-            { label: 'def tur():', insert: 'def tur():\n    ileri()' },
-          ]
-        : [
-            { label: 'ileri();', insert: 'ileri();' },
-            { label: 'saga_don();', insert: 'saga_don();' },
-            { label: 'sola_don();', insert: 'sola_don();' },
-            { label: 'kristal_al();', insert: 'kristal_al();' },
-            { label: 'for (i<4)', insert: 'for (let i = 0; i < 4; i++) {\n    ileri();\n}' },
-            { label: 'while (onum_bos())', insert: 'while (onum_bos()) {\n    ileri();\n}' },
-            { label: 'if (kristal_var())', insert: 'if (kristal_var()) {\n    kristal_al();\n}' },
-            { label: 'function tur()', insert: 'function tur() {\n    ileri();\n}' },
-          ];
-    return base;
+    if (language === 'python') {
+      return [
+        { label: 'ileri()', insert: 'ileri()' },
+        { label: 'saga_don()', insert: 'saga_don()' },
+        { label: 'sola_don()', insert: 'sola_don()' },
+        { label: 'kristal_al()', insert: 'kristal_al()' },
+        { label: 'for i in range(4):', insert: 'for i in range(4):\n    ileri()' },
+        { label: 'while onum_bos():', insert: 'while onum_bos():\n    ileri()' },
+        { label: 'if kristal_var():', insert: 'if kristal_var():\n    kristal_al()' },
+        { label: 'def tur():', insert: 'def tur():\n    ileri()' },
+      ];
+    }
+    const forHdr =
+      language === 'javascript' || language === 'typescript'
+        ? 'for (let i = 0; i < 4; i++)'
+        : 'for (int i = 0; i < 4; i++)';
+    const fnDecl =
+      language === 'javascript' || language === 'typescript'
+        ? 'function tur()'
+        : language === 'cpp'
+        ? 'void tur()'
+        : 'static void tur()';
+    return [
+      { label: 'ileri();', insert: 'ileri();' },
+      { label: 'saga_don();', insert: 'saga_don();' },
+      { label: 'sola_don();', insert: 'sola_don();' },
+      { label: 'kristal_al();', insert: 'kristal_al();' },
+      { label: 'for (4x)', insert: `${forHdr} {\n    ileri();\n}` },
+      { label: 'while (onum_bos())', insert: 'while (onum_bos()) {\n    ileri();\n}' },
+      { label: 'if (kristal_var())', insert: 'if (kristal_var()) {\n    kristal_al();\n}' },
+      { label: fnDecl, insert: `${fnDecl} {\n    ileri();\n}` },
+    ];
   }, [language]);
 
   const handleInsertChip = (snippet: string) => {
@@ -909,7 +958,7 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
           exampleCode={level.suggestedChips.slice(0, 3).join(' · ')}
           exampleLabel="Başlangıç Kodunu Sıfırla"
           onInsertExample={() =>
-            setCode(adaptStarterForAllLangs(level.starterPy, level.starterJs, language))
+            setCode(adaptRoboCode(level.starterPy, level.starterJs, language))
           }
         />
 
@@ -920,7 +969,9 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
           currentIndex={levelIdx}
           accent="amber"
           onJumpToTier={(tier) => {
-            const first = LEVELS.findIndex((_, i) => getLevelRangeForIndex(i, LEVELS.length) === tier);
+            const first = LEVELS.findIndex(
+              (_, i) => getLevelRangeForIndex(i, LEVELS.length) === tier && isLevelUnlocked(i)
+            );
             if (first >= 0) selectLevel(first);
           }}
         />
@@ -1354,6 +1405,51 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
                   <span className="inline-flex items-center gap-1">🟥 Lazer Bariyer</span>
                   <span className="inline-flex items-center gap-1">🌀 P1↔P2 Portal</span>
                 </div>
+
+                {/* Mobile & Touch Quick Command Pad */}
+                <div className="pt-2 border-t border-amber-500/20 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300/90">
+                    <span>📱 Dokunmatik Hızlı Komut Tuşları (Koda Ekler)</span>
+                    <span className="text-slate-400 font-normal">Dokun &amp; Çalıştır</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleInsertChip(language === 'python' ? 'ileri()' : 'ileri();')}
+                      className="px-2.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-extrabold text-amber-100 active:scale-95 transition cursor-pointer"
+                    >
+                      ⬆ İleri
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertChip(language === 'python' ? 'sola_don()' : 'sola_don();')}
+                      className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 active:scale-95 transition cursor-pointer"
+                    >
+                      ↩ Sola Dön
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertChip(language === 'python' ? 'saga_don()' : 'saga_don();')}
+                      className="px-2.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-extrabold text-slate-200 active:scale-95 transition cursor-pointer"
+                    >
+                      ↪ Sağa Dön
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleInsertChip(language === 'python' ? 'kristal_al()' : 'kristal_al();')}
+                      className="px-2.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-xs font-extrabold text-cyan-100 active:scale-95 transition cursor-pointer"
+                    >
+                      💎 Kristal Al
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRunCode}
+                      className="col-span-2 sm:col-span-1 px-2.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-xs font-black text-slate-950 active:scale-95 transition cursor-pointer"
+                    >
+                      ▶ Çalıştır
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1471,7 +1567,7 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
               onReset={() => {
                 sound.click();
                 resetBoardState();
-                setCode(adaptStarterForAllLangs(level.starterPy, level.starterJs, language));
+                setCode(adaptRoboCode(level.starterPy, level.starterJs, language));
               }}
               runLabel={isPlaying ? 'Çalışıyor...' : 'Robotu Çalıştır'}
               activeLine={isPlaying ? activeFrame.line : null}
@@ -1515,7 +1611,7 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
                     onClick={() => {
                       sound.click();
                       resetBoardState();
-                      setCode(adaptStarterForAllLangs(level.solutionPy, level.solutionJs, language));
+                      setCode(adaptRoboCode(level.solutionPy, level.solutionJs, language));
                     }}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 text-amber-200 font-bold text-[11px] cursor-pointer"
                   >
