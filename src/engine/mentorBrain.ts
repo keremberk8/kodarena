@@ -271,7 +271,10 @@ const ROUTE_QUIPS: Record<AppRoute, string[]> = {
     'Ayarlar açıldı! Tema tonu, yazı boyutu, AI anahtarı, ses ve maskot her şey elinin altında. ⚙️✨',
   ],
   community: [
-    'Kulüp Sohbet & Kod Panosu! Takıldığın kodu paylaş, arkadaşların ve ben hemen bakalım. 💬🚀',
+    'Kulüp Duyuru & Kod Panosu! Baş Admin duyurularını ve paylaşılan kodları buradan takip edebilirsin. 📋',
+  ],
+  dm: [
+    'Özel Mesajlar! Kulüp arkadaşlarına birebir yazılı, kodlu veya sesli mesaj gönderebilirsin. ✉️',
   ],
 };
 
