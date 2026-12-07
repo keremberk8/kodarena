@@ -34,6 +34,7 @@ export interface AiChatResponse {
   model?: string;
   remainingDaily?: number;
   fallback?: boolean;
+  requiresPersonalKey?: boolean;
   error?: string;
   detail?: string;
 }
@@ -65,12 +66,13 @@ export async function askKodHocaAI(
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
     };
-    if (settings.provider !== 'server' && settings.apiKey.trim()) {
-      headers['X-User-Api-Key'] = settings.apiKey.trim();
+    const trimmedKey = settings.apiKey.trim();
+    if (trimmedKey) {
+      headers['X-User-Api-Key'] = trimmedKey;
       headers['X-User-Ai-Provider'] = settings.provider;
-      headers['X-User-Ai-Model'] = settings.model.trim();
-    } else if (settings.model.trim()) {
-      headers['X-User-Ai-Model'] = settings.model.trim();
+      if (settings.model.trim()) {
+        headers['X-User-Ai-Model'] = settings.model.trim();
+      }
     }
 
     const resp = await fetch('/api/ai/chat', {

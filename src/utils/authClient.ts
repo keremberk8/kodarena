@@ -137,6 +137,8 @@ export interface ClubChatMessage {
   message: string;
   language?: string;
   code?: string;
+  audioData?: string;
+  audioDurationSec?: number;
   likes: number;
   createdAt: string;
 }
@@ -149,6 +151,8 @@ export interface DirectMessage {
   message: string;
   language?: string;
   code?: string;
+  audioData?: string;
+  audioDurationSec?: number;
   createdAt: string;
 }
 
@@ -721,11 +725,14 @@ export async function submitHomeworkForAiGrade(payload: {
     const ai = loadUserAiSettings();
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      'x-user-ai-provider': ai.provider,
-      'x-user-ai-model': ai.model,
     };
-    if (ai.apiKey) {
-      headers['x-user-api-key'] = ai.apiKey;
+    const trimmedKey = ai.apiKey.trim();
+    if (trimmedKey) {
+      headers['x-user-api-key'] = trimmedKey;
+      headers['x-user-ai-provider'] = ai.provider;
+      if (ai.model.trim()) {
+        headers['x-user-ai-model'] = ai.model.trim();
+      }
     }
     const resp = await fetch('/api/submissions/grade', {
       method: 'POST',
@@ -804,6 +811,8 @@ export async function postClubChat(payload: {
   message: string;
   language?: string;
   code?: string;
+  audioData?: string;
+  audioDurationSec?: number;
 }): Promise<{ ok: boolean; message?: ClubChatMessage; error?: string }> {
   try {
     const resp = await fetch('/api/club/chat', {
@@ -910,6 +919,8 @@ export async function sendDirectMessage(payload: {
   message: string;
   language?: string;
   code?: string;
+  audioData?: string;
+  audioDurationSec?: number;
 }): Promise<{ ok: boolean; message?: DirectMessage; error?: string }> {
   try {
     const resp = await fetch('/api/club/dm', {

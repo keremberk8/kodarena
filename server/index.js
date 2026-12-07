@@ -761,6 +761,139 @@ function saveClubChatStore() {
   void dbSet('club_chat', clubChatStore);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+const CLUB_CHAT_MAX_AGE_MS = 7 * DAY_MS;
+const CLUB_CHAT_MAX_COUNT = 120;
+const CLUB_CHAT_VOICE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+const CLUB_CHAT_VOICE_MAX_COUNT = 25;
+
+const DM_MAX_AGE_MS = 14 * DAY_MS;
+const DM_MAX_COUNT = 250;
+const DM_VOICE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+const DM_VOICE_MAX_COUNT = 30;
+
+const SUBMISSIONS_MAX_AGE_MS = 14 * DAY_MS;
+const SUBMISSIONS_MAX_COUNT = 60;
+
+const AUDIO_DATA_URL_RE = /^data:audio\/[a-z0-9.+-]+(?:;[a-z0-9.=+-]+)*;base64,/i;
+const MAX_AUDIO_DATA_LENGTH = 320000;
+
+function getEntryTimestamp(item, fallbackTs) {
+  const ts = Date.parse(item?.createdAt);
+  return Number.isFinite(ts) ? ts : fallbackTs;
+}
+
+function parseAudioPayload(body) {
+  const rawAudio = typeof body?.audioData === 'string' ? body.audioData.trim() : '';
+  if (!rawAudio) {
+    return { ok: true, audioData: undefined, audioDurationSec: undefined };
+  }
+  if (rawAudio.length > MAX_AUDIO_DATA_LENGTH || !AUDIO_DATA_URL_RE.test(rawAudio)) {
+    return {
+      ok: false,
+      error: 'Ses kaydı biçimi geçersiz veya boyutu çok büyük (maks. 25 sn).',
+    };
+  }
+  const durRaw = Number(body?.audioDurationSec);
+  const audioDurationSec = Number.isFinite(durRaw)
+    ? Math.max(1, Math.min(25, Math.round(durRaw)))
+    : 1;
+  return { ok: true, audioData: rawAudio, audioDurationSec };
+}
+
+function pruneChatStores(persist = true) {
+  const now = Date.now();
+  let chatChanged = false;
+  let dmChanged = false;
+  let subChanged = false;
+
+  // 1. clubChatStore (newest-first): max 7 days, max 120 messages; voice notes max 48h, max 25 newest
+  const prevChatLen = clubChatStore.length;
+  let nextChat = clubChatStore.filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    return now - getEntryTimestamp(m, now) <= CLUB_CHAT_MAX_AGE_MS;
+  });
+  if (nextChat.length > CLUB_CHAT_MAX_COUNT) {
+    nextChat = nextChat.slice(0, CLUB_CHAT_MAX_COUNT);
+  }
+  if (nextChat.length !== prevChatLen) {
+    chatChanged = true;
+  }
+  let chatVoiceCount = 0;
+  for (const m of nextChat) {
+    const hasAudio = typeof m.audioData === 'string' && m.audioData.length > 0;
+    const hasDuration = m.audioDurationSec !== undefined;
+    if (!hasAudio && !hasDuration) continue;
+    const age = now - getEntryTimestamp(m, now);
+    if (!hasAudio || age > CLUB_CHAT_VOICE_MAX_AGE_MS || chatVoiceCount >= CLUB_CHAT_VOICE_MAX_COUNT) {
+      delete m.audioData;
+      delete m.audioDurationSec;
+      chatChanged = true;
+    } else {
+      chatVoiceCount += 1;
+    }
+  }
+  clubChatStore = nextChat;
+
+  // 2. dmStore (oldest-first): max 14 days, max 250 messages; voice notes max 48h, max 30 newest
+  const prevDmLen = dmStore.length;
+  let nextDm = dmStore.filter((m) => {
+    if (!m || typeof m !== 'object') return false;
+    return now - getEntryTimestamp(m, now) <= DM_MAX_AGE_MS;
+  });
+  if (nextDm.length > DM_MAX_COUNT) {
+    nextDm = nextDm.slice(-DM_MAX_COUNT);
+  }
+  if (nextDm.length !== prevDmLen) {
+    dmChanged = true;
+  }
+  let dmVoiceCount = 0;
+  for (let i = nextDm.length - 1; i >= 0; i -= 1) {
+    const m = nextDm[i];
+    const hasAudio = typeof m.audioData === 'string' && m.audioData.length > 0;
+    const hasDuration = m.audioDurationSec !== undefined;
+    if (!hasAudio && !hasDuration) continue;
+    const age = now - getEntryTimestamp(m, now);
+    if (!hasAudio || age > DM_VOICE_MAX_AGE_MS || dmVoiceCount >= DM_VOICE_MAX_COUNT) {
+      delete m.audioData;
+      delete m.audioDurationSec;
+      dmChanged = true;
+    } else {
+      dmVoiceCount += 1;
+    }
+  }
+  dmStore = nextDm;
+
+  // 3. submissionsStore (newest-first): max 14 days, max 60 submissions
+  const prevSubLen = submissionsStore.length;
+  let nextSubs = submissionsStore.filter((s) => {
+    if (!s || typeof s !== 'object') return false;
+    return now - getEntryTimestamp(s, now) <= SUBMISSIONS_MAX_AGE_MS;
+  });
+  if (nextSubs.length > SUBMISSIONS_MAX_COUNT) {
+    nextSubs = nextSubs.slice(0, SUBMISSIONS_MAX_COUNT);
+  }
+  if (nextSubs.length !== prevSubLen) {
+    subChanged = true;
+  }
+  submissionsStore = nextSubs;
+
+  if (persist) {
+    if (chatChanged) saveClubChatStore();
+    if (dmChanged) saveDmStore();
+    if (subChanged) saveSubmissionsStore();
+  }
+
+  return { chatChanged, dmChanged, subChanged };
+}
+
+const pruneTimer = setInterval(() => {
+  pruneChatStores(true);
+}, 6 * 60 * 60 * 1000);
+if (typeof pruneTimer.unref === 'function') {
+  pruneTimer.unref();
+}
+
 function rolloverWeeklyLeagueIfNeeded(force = false) {
   const currentKey = getIsoWeekKey();
   if (!force && weeklyLeagueStore.weekKey === currentKey) {
@@ -1280,7 +1413,9 @@ app.post('/api/submissions/grade', async (req, res) => {
       createdAt: new Date().toISOString(),
     };
     submissionsStore.unshift(submission);
-    if (submissionsStore.length > 100) submissionsStore.length = 100;
+    const pruned = pruneChatStores(false);
+    if (pruned.chatChanged) saveClubChatStore();
+    if (pruned.dmChanged) saveDmStore();
     saveSubmissionsStore();
 
     return res.json({ ok: true, submission, awardedPoints });
@@ -1344,8 +1479,12 @@ app.post('/api/club/chat', (req, res) => {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
   const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
   const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 8000) : '';
-  if (!message && !code.trim()) {
-    return res.status(400).json({ ok: false, error: 'Mesaj veya kod alanı boş olamaz.' });
+  const audioParsed = parseAudioPayload(req.body);
+  if (!audioParsed.ok) {
+    return res.status(400).json({ ok: false, error: audioParsed.error });
+  }
+  if (!message && !code.trim() && !audioParsed.audioData) {
+    return res.status(400).json({ ok: false, error: 'Mesaj, kod veya ses kaydı alanı boş olamaz.' });
   }
   const msg = {
     id: nextUid('chat'),
@@ -1353,14 +1492,19 @@ app.post('/api/club/chat', (req, res) => {
     avatar,
     role,
     category,
-    message: message || 'Kodumu inceler misiniz?',
+    message: message || (audioParsed.audioData ? '🎤 Sesli mesaj' : 'Kodumu inceler misiniz?'),
     language,
     code,
+    ...(audioParsed.audioData
+      ? { audioData: audioParsed.audioData, audioDurationSec: audioParsed.audioDurationSec }
+      : {}),
     likes: 0,
     createdAt: new Date().toISOString(),
   };
   clubChatStore.unshift(msg);
-  if (clubChatStore.length > 80) clubChatStore.length = 80;
+  const pruned = pruneChatStores(false);
+  if (pruned.dmChanged) saveDmStore();
+  if (pruned.subChanged) saveSubmissionsStore();
   saveClubChatStore();
   io.emit('club:chat:new', msg);
   return res.status(201).json({ ok: true, message: msg });
@@ -1518,22 +1662,31 @@ app.post('/api/club/dm', (req, res) => {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
   const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
   const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 8000) : '';
+  const audioParsed = parseAudioPayload(req.body);
+  if (!audioParsed.ok) {
+    return res.status(400).json({ ok: false, error: audioParsed.error });
+  }
 
-  if (!from || !to || (!message && !code.trim())) {
-    return res.status(400).json({ ok: false, error: 'Gönderici, alıcı ve mesaj gerekli.' });
+  if (!from || !to || (!message && !code.trim() && !audioParsed.audioData)) {
+    return res.status(400).json({ ok: false, error: 'Gönderici, alıcı ve mesaj veya ses kaydı gerekli.' });
   }
   const msg = {
     id: nextUid('dm'),
     from,
     fromAvatar,
     to,
-    message: message || 'Sana bir kod gönderdim:',
+    message: message || (audioParsed.audioData ? '🎤 Sesli mesaj' : 'Sana bir kod gönderdim:'),
     language,
     code,
+    ...(audioParsed.audioData
+      ? { audioData: audioParsed.audioData, audioDurationSec: audioParsed.audioDurationSec }
+      : {}),
     createdAt: new Date().toISOString(),
   };
   dmStore.push(msg);
-  if (dmStore.length > 400) dmStore = dmStore.slice(-400);
+  const pruned = pruneChatStores(false);
+  if (pruned.chatChanged) saveClubChatStore();
+  if (pruned.subChanged) saveSubmissionsStore();
   saveDmStore();
   io.emit('club:dm:new', msg);
   return res.status(201).json({ ok: true, message: msg });
@@ -3829,6 +3982,8 @@ async function bootstrapStores() {
 
   const dbDms = await dbGet('club_dms', null);
   if (Array.isArray(dbDms)) dmStore = dbDms;
+
+  pruneChatStores(true);
 
   const dbDaily = await dbGet('daily_puzzle', null);
   if (dbDaily && typeof dbDaily === 'object' && dbDaily.dateKey === new Date().toISOString().slice(0, 10)) {

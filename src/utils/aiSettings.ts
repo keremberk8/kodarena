@@ -1,4 +1,12 @@
-export type AiProvider = 'openrouter' | 'claude' | 'openai' | 'gemini' | 'server';
+export type AiProvider =
+  | 'openrouter'
+  | 'gemini'
+  | 'groq'
+  | 'deepseek'
+  | 'mistral'
+  | 'openai'
+  | 'claude'
+  | 'xai';
 
 export interface UserAiSettings {
   provider: AiProvider;
@@ -15,7 +23,57 @@ export interface ProviderPreset {
   models: { id: string; label: string }[];
 }
 
-const STORAGE_KEY = 'kodarena_ai_settings_v1';
+const STORAGE_KEY_PREFIX = 'kodarena_ai_settings_v2_';
+const AUTH_SESSION_STORAGE_KEY = 'kodarena_auth_session_v1';
+
+const VALID_PROVIDERS: readonly AiProvider[] = [
+  'openrouter',
+  'gemini',
+  'groq',
+  'deepseek',
+  'mistral',
+  'openai',
+  'claude',
+  'xai',
+];
+
+function isValidProvider(value: unknown): value is AiProvider {
+  return typeof value === 'string' && (VALID_PROVIDERS as readonly string[]).includes(value);
+}
+
+function normalizeAiUser(username: string | null | undefined): string {
+  const clean = typeof username === 'string' ? username.trim().toLowerCase() : '';
+  return clean || 'guest';
+}
+
+function readInitialActiveUser(): string {
+  if (typeof window === 'undefined') return 'guest';
+  try {
+    const raw = window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY);
+    if (!raw) return 'guest';
+    const parsed = JSON.parse(raw) as { username?: unknown };
+    return typeof parsed?.username === 'string' ? normalizeAiUser(parsed.username) : 'guest';
+  } catch {
+    return 'guest';
+  }
+}
+
+let activeAiUser: string = readInitialActiveUser();
+
+export function setActiveAiUser(username: string | null): void {
+  activeAiUser = normalizeAiUser(username);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('kodarena:ai-settings-changed'));
+  }
+}
+
+export function getActiveAiUser(): string {
+  return activeAiUser;
+}
+
+function getUserStorageKey(): string {
+  return `${STORAGE_KEY_PREFIX}${activeAiUser}`;
+}
 
 export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
   openrouter: {
@@ -23,40 +81,14 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
     label: 'OpenRouter',
     keyPlaceholder: 'sk-or-v1-...',
     docsUrl: 'https://openrouter.ai/keys',
-    hint: 'Tek anahtarla ücretsiz ve ücretli tüm modelleri (Llama, Gemini, Claude, GPT, DeepSeek) çalıştırabilirsin.',
+    hint: 'Tek kişisel anahtarla ücretsiz ve ücretli tüm modelleri (Llama, Gemini, Claude, GPT, DeepSeek) çalıştırabilirsin.',
     models: [
       { id: 'openrouter/free', label: 'OpenRouter Free (Ücretsiz Otomatik)' },
-      { id: 'google/gemini-2.0-flash-001', label: 'Gemini 2.0 Flash' },
+      { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
       { id: 'meta-llama/llama-3.3-70b-instruct:free', label: 'Llama 3.3 70B (Ücretsiz)' },
       { id: 'deepseek/deepseek-chat', label: 'DeepSeek Chat' },
-      { id: 'anthropic/claude-3.5-sonnet', label: 'Claude 3.5 Sonnet' },
+      { id: 'anthropic/claude-sonnet-4', label: 'Claude Sonnet 4' },
       { id: 'openai/gpt-4o-mini', label: 'GPT-4o Mini' },
-    ],
-  },
-  claude: {
-    id: 'claude',
-    label: 'Claude (Anthropic)',
-    keyPlaceholder: 'sk-ant-api03-...',
-    docsUrl: 'https://console.anthropic.com/settings/keys',
-    hint: 'Ücretli Anthropic / Claude hesabındaki API anahtarını doğrudan bağla.',
-    models: [
-      { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
-      { id: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet' },
-      { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku (Hızlı)' },
-    ],
-  },
-  openai: {
-    id: 'openai',
-    label: 'OpenAI / Codex',
-    keyPlaceholder: 'sk-proj-...',
-    docsUrl: 'https://platform.openai.com/api-keys',
-    hint: 'Ücretli ChatGPT / OpenAI / Codex hesabındaki API anahtarını doğrudan bağla.',
-    models: [
-      { id: 'codex-mini-latest', label: 'Codex Mini (Kod Odaklı)' },
-      { id: 'gpt-4.1', label: 'GPT-4.1' },
-      { id: 'gpt-4o-mini', label: 'GPT-4o Mini' },
-      { id: 'gpt-4o', label: 'GPT-4o' },
-      { id: 'o3-mini', label: 'o3-mini' },
     ],
   },
   gemini: {
@@ -64,20 +96,85 @@ export const PROVIDER_PRESETS: Record<AiProvider, ProviderPreset> = {
     label: 'Google Gemini',
     keyPlaceholder: 'AIza...',
     docsUrl: 'https://aistudio.google.com/apikey',
-    hint: 'Google AI Studio üzerinden aldığın ücretsiz veya ücretli Gemini anahtarını kullan.',
+    hint: 'Google AI Studio üzerinden aldığın kendi ücretsiz veya ücretli Gemini anahtarını bağla.',
     models: [
-      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
-      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash' },
+      { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Önerilen)' },
+      { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Hızlı)' },
       { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro' },
+      { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
     ],
   },
-  server: {
-    id: 'server',
-    label: 'Sunucu / Yerel',
-    keyPlaceholder: 'Anahtar gerekmez',
-    docsUrl: '',
-    hint: 'Kendi anahtarını girmeden sunucu varsayılanını veya çevrimdışı yerel mentörü kullan.',
-    models: [{ id: 'openrouter/free', label: 'Varsayılan Sunucu Modeli' }],
+  groq: {
+    id: 'groq',
+    label: 'Groq',
+    keyPlaceholder: 'gsk_...',
+    docsUrl: 'https://console.groq.com/keys',
+    hint: 'Groq Console üzerinden ücretsiz ve ultra hızlı Llama / Qwen modelleri için kendi anahtarını kullan.',
+    models: [
+      { id: 'llama-3.3-70b-versatile', label: 'Llama 3.3 70B Versatile' },
+      { id: 'qwen/qwen3-32b', label: 'Qwen 3 32B' },
+      { id: 'llama-3.1-8b-instant', label: 'Llama 3.1 8B Instant (Çok Hızlı)' },
+    ],
+  },
+  deepseek: {
+    id: 'deepseek',
+    label: 'DeepSeek',
+    keyPlaceholder: 'sk-...',
+    docsUrl: 'https://platform.deepseek.com/api_keys',
+    hint: 'Kendi DeepSeek API anahtarınla kodlama ve akıl yürütme modellerini doğrudan çalıştır.',
+    models: [
+      { id: 'deepseek-chat', label: 'DeepSeek Chat (V3)' },
+      { id: 'deepseek-reasoner', label: 'DeepSeek Reasoner (R1)' },
+    ],
+  },
+  mistral: {
+    id: 'mistral',
+    label: 'Mistral',
+    keyPlaceholder: '...',
+    docsUrl: 'https://console.mistral.ai/api-keys/',
+    hint: 'Mistral AI ve kod odaklı Codestral modellerini kendi kişisel anahtarınla kullan.',
+    models: [
+      { id: 'mistral-small-latest', label: 'Mistral Small Latest' },
+      { id: 'codestral-latest', label: 'Codestral Latest (Kod Odaklı)' },
+      { id: 'mistral-large-latest', label: 'Mistral Large Latest' },
+    ],
+  },
+  openai: {
+    id: 'openai',
+    label: 'OpenAI / Codex',
+    keyPlaceholder: 'sk-proj-...',
+    docsUrl: 'https://platform.openai.com/api-keys',
+    hint: 'Kendi ChatGPT / OpenAI / Codex hesabındaki API anahtarını doğrudan bağla.',
+    models: [
+      { id: 'gpt-4o-mini', label: 'GPT-4o Mini' },
+      { id: 'gpt-4.1', label: 'GPT-4.1' },
+      { id: 'gpt-4o', label: 'GPT-4o' },
+      { id: 'codex-mini-latest', label: 'Codex Mini (Kod Odaklı)' },
+      { id: 'o3-mini', label: 'o3-mini' },
+    ],
+  },
+  claude: {
+    id: 'claude',
+    label: 'Claude (Anthropic)',
+    keyPlaceholder: 'sk-ant-api03-...',
+    docsUrl: 'https://console.anthropic.com/settings/keys',
+    hint: 'Kendi Anthropic / Claude hesabındaki API anahtarını doğrudan bağla.',
+    models: [
+      { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4' },
+      { id: 'claude-3-7-sonnet-20250219', label: 'Claude 3.7 Sonnet' },
+      { id: 'claude-3-5-haiku-20241022', label: 'Claude 3.5 Haiku (Hızlı)' },
+    ],
+  },
+  xai: {
+    id: 'xai',
+    label: 'xAI (Grok)',
+    keyPlaceholder: 'xai-...',
+    docsUrl: 'https://console.x.ai/',
+    hint: 'xAI Console üzerinden aldığın kendi Grok API anahtarını doğrudan bağla.',
+    models: [
+      { id: 'grok-3-mini', label: 'Grok 3 Mini (Hızlı)' },
+      { id: 'grok-3', label: 'Grok 3' },
+    ],
   },
 };
 
@@ -88,19 +185,12 @@ export const DEFAULT_AI_SETTINGS: UserAiSettings = {
 };
 
 export function loadUserAiSettings(): UserAiSettings {
-  if (typeof window === 'undefined') return DEFAULT_AI_SETTINGS;
+  if (typeof window === 'undefined') return { ...DEFAULT_AI_SETTINGS };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_AI_SETTINGS;
+    const raw = window.localStorage.getItem(getUserStorageKey());
+    if (!raw) return { ...DEFAULT_AI_SETTINGS };
     const parsed = JSON.parse(raw) as Partial<UserAiSettings>;
-    const provider: AiProvider =
-      parsed.provider === 'openrouter' ||
-      parsed.provider === 'claude' ||
-      parsed.provider === 'openai' ||
-      parsed.provider === 'gemini' ||
-      parsed.provider === 'server'
-        ? parsed.provider
-        : 'openrouter';
+    const provider: AiProvider = isValidProvider(parsed.provider) ? parsed.provider : 'openrouter';
     const fallbackModel = PROVIDER_PRESETS[provider].models[0]?.id ?? 'openrouter/free';
     return {
       provider,
@@ -111,19 +201,22 @@ export function loadUserAiSettings(): UserAiSettings {
           : fallbackModel,
     };
   } catch {
-    return DEFAULT_AI_SETTINGS;
+    return { ...DEFAULT_AI_SETTINGS };
   }
 }
 
 export function saveUserAiSettings(settings: UserAiSettings): void {
   if (typeof window === 'undefined') return;
+  const provider: AiProvider = isValidProvider(settings.provider) ? settings.provider : 'openrouter';
   const clean: UserAiSettings = {
-    provider: settings.provider,
-    apiKey: settings.apiKey.trim(),
-    model: settings.model.trim() || PROVIDER_PRESETS[settings.provider].models[0].id,
+    provider,
+    apiKey: typeof settings.apiKey === 'string' ? settings.apiKey.trim() : '',
+    model:
+      (typeof settings.model === 'string' ? settings.model.trim() : '') ||
+      PROVIDER_PRESETS[provider].models[0].id,
   };
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(clean));
-  window.dispatchEvent(new CustomEvent('kodarena:ai-settings-changed', { detail: clean }));
+  window.localStorage.setItem(getUserStorageKey(), JSON.stringify(clean));
+  window.dispatchEvent(new Event('kodarena:ai-settings-changed'));
 }
 
 export function clearUserAiKey(): void {
@@ -133,5 +226,5 @@ export function clearUserAiKey(): void {
 
 export function hasUserApiKey(): boolean {
   const cur = loadUserAiSettings();
-  return cur.provider !== 'server' && cur.apiKey.trim().length >= 12;
+  return cur.apiKey.trim().length >= 12;
 }
