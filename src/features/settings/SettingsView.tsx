@@ -20,6 +20,7 @@ import {
   FontScale,
   MascotSpeed,
   ThemeTone,
+  UiMode,
   loadAppSettings,
   saveAppSettings,
 } from '../../utils/appSettings';
@@ -43,6 +44,7 @@ import {
   Lock,
   LogIn,
   LogOut,
+  Moon,
   Palette,
   RotateCcw,
   Save,
@@ -51,6 +53,7 @@ import {
   Sliders,
   Smartphone,
   Sparkles,
+  Sun,
   Trash2,
   Unlock,
   Upload,
@@ -76,19 +79,21 @@ interface SettingsViewProps {
 
 type SettingsTab = 'profile' | 'appearance' | 'ai_audio' | 'data' | 'site';
 
-const TONE_OPTIONS: { id: ThemeTone; label: string; swatch: string; desc: string }[] = [
-  { id: 'midnight', label: 'Gece Lacivert', swatch: '#0B1220', desc: 'Varsayılan sakin kulüp teması' },
-  { id: 'charcoal', label: 'Kömür Gri', swatch: '#111318', desc: 'Nötr, göz yormayan koyu ton' },
-  { id: 'ocean', label: 'Derin Okyanus', swatch: '#081523', desc: 'Mavi ağırlıklı odak modu' },
-  { id: 'forest', label: 'Koyu Orman', swatch: '#0A1715', desc: 'Yeşil alt tonlu huzurlu zemin' },
+const TONE_OPTIONS: { id: ThemeTone; label: string; swatch: string; accent: string; desc: string }[] = [
+  { id: 'midnight', label: 'Gece Lacivert', swatch: '#0F172A', accent: '#3B82F6', desc: 'Sıcak ve modern kulüp teması' },
+  { id: 'ocean', label: 'Derin Okyanus', swatch: '#071A2B', accent: '#06B6D4', desc: 'Mavi ağırlıklı odak modu' },
+  { id: 'forest', label: 'Kuzey Ormanı', swatch: '#081B18', accent: '#10B981', desc: 'Yeşil alt tonlu huzurlu zemin' },
+  { id: 'sunset', label: 'Mor Stüdyo', swatch: '#161024', accent: '#8B5CF6', desc: 'Canlı mor-indigo gece atmosferi' },
+  { id: 'charcoal', label: 'Sıcak Kömür', swatch: '#151418', accent: '#F59E0B', desc: 'Göz yormayan sıcak grafit ton' },
 ];
 
-const ACCENT_OPTIONS: { id: AccentColor; label: string; dot: string }[] = [
-  { id: 'emerald', label: 'Zümrüt', dot: 'bg-emerald-400' },
-  { id: 'sky', label: 'Gökyüzü', dot: 'bg-sky-400' },
-  { id: 'amber', label: 'Kehribar', dot: 'bg-amber-400' },
-  { id: 'indigo', label: 'İndigo', dot: 'bg-indigo-400' },
-  { id: 'rose', label: 'Gül', dot: 'bg-rose-400' },
+const ACCENT_OPTIONS: { id: AccentColor; label: string; dot: string; hex: string }[] = [
+  { id: 'blue', label: 'Okyanus Mavisi', dot: 'bg-blue-500', hex: '#2563EB' },
+  { id: 'emerald', label: 'Zümrüt', dot: 'bg-emerald-500', hex: '#059669' },
+  { id: 'indigo', label: 'İndigo', dot: 'bg-indigo-500', hex: '#4F46E5' },
+  { id: 'violet', label: 'Menekşe', dot: 'bg-violet-500', hex: '#7C3AED' },
+  { id: 'amber', label: 'Kehribar', dot: 'bg-amber-500', hex: '#D97706' },
+  { id: 'rose', label: 'Gül', dot: 'bg-rose-500', hex: '#E11D48' },
 ];
 
 const MODULE_TOGGLES: { id: string; label: string }[] = [
@@ -160,7 +165,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       setAiInfo(loadUserAiSettings());
       setUserKeyReady(hasUserApiKey());
     };
+    const syncAppPrefs = () => {
+      setAppSettings(loadAppSettings());
+    };
     window.addEventListener('kodarena:ai-settings-changed', syncAi);
+    window.addEventListener('kodarena:app-settings-changed', syncAppPrefs);
     if (isHeadAdmin) {
       void fetchClubConfig().then((cfg) => {
         if (cfg.siteName) setSiteName(cfg.siteName);
@@ -174,7 +183,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         setDisabledModules(cfg.disabledModules || []);
       });
     }
-    return () => window.removeEventListener('kodarena:ai-settings-changed', syncAi);
+    return () => {
+      window.removeEventListener('kodarena:ai-settings-changed', syncAi);
+      window.removeEventListener('kodarena:app-settings-changed', syncAppPrefs);
+    };
   }, [isHeadAdmin]);
 
   const notify = (kind: 'ok' | 'err', text: string) => {
@@ -572,54 +584,146 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB 2: APPEARANCE & MASCOT */}
       {tab === 'appearance' && (
         <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
-            <h2 className="text-sm font-bold text-white">Tema Tonu, Vurgu &amp; Okunabilirlik</h2>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {TONE_OPTIONS.map((t) => {
-                const active = appSettings.themeTone === t.id;
+          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-5">
+            <div>
+              <h2 className="text-sm font-bold text-white">Görünüm Modu, Tema Tonu &amp; Vurgu Rengi</h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Seçtiğin tüm tema, vurgu rengi ve yazı boyutu anında site geneline uygulanır.
+              </p>
+            </div>
+
+            {/* Light / Dark Mode Switch */}
+            <div className="grid grid-cols-2 gap-3">
+              {(
+                [
+                  {
+                    id: 'dark' as UiMode,
+                    title: 'Karanlık Mod',
+                    desc: 'Renkli gece temaları ve düşük göz yorgunluğu',
+                    icon: <Moon className="w-4 h-4 text-indigo-400" />,
+                  },
+                  {
+                    id: 'light' as UiMode,
+                    title: 'Aydınlık Mod',
+                    desc: 'Temiz gündüz görünümü ve yüksek buton kontrastı',
+                    icon: <Sun className="w-4 h-4 text-amber-400" />,
+                  },
+                ]
+              ).map((m) => {
+                const active = appSettings.uiMode === m.id;
                 return (
                   <button
-                    key={t.id}
+                    key={m.id}
                     type="button"
-                    onClick={() => updateAppPref((s) => ({ ...s, themeTone: t.id }))}
-                    className={`text-left rounded-xl border p-3.5 transition cursor-pointer ${
+                    onClick={() => updateAppPref((s) => ({ ...s, uiMode: m.id }))}
+                    className={`text-left rounded-xl border p-3.5 transition cursor-pointer flex items-start gap-3 ${
                       active
-                        ? 'border-emerald-500 bg-emerald-500/10'
+                        ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                         : 'border-slate-800 bg-[#0B1220] hover:border-slate-600'
                     }`}
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className="w-6 h-6 rounded-lg border border-white/20 shrink-0"
-                        style={{ backgroundColor: t.swatch }}
-                      />
-                      {active && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                    <div className="w-8 h-8 rounded-lg bg-[#111827] border border-slate-800 flex items-center justify-center shrink-0">
+                      {m.icon}
                     </div>
-                    <div className="text-xs font-bold text-white mt-2">{t.label}</div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{t.desc}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-white">{m.title}</span>
+                        {active && <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
+                      </div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{m.desc}</div>
+                    </div>
                   </button>
                 );
               })}
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-xs font-medium text-slate-400">Vurgu Rengi</label>
+            {/* Dark Theme Tones */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400">
+                Karanlık Tema Paleti {appSettings.uiMode === 'light' && '(Seçince Karanlık Moda geçer)'}
+              </label>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                {TONE_OPTIONS.map((t) => {
+                  const active = appSettings.uiMode === 'dark' && appSettings.themeTone === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => updateAppPref((s) => ({ ...s, uiMode: 'dark', themeTone: t.id }))}
+                      className={`text-left rounded-xl border p-3.5 transition cursor-pointer ${
+                        active
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                          : 'border-slate-800 bg-[#0B1220] hover:border-slate-600'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-6 h-6 rounded-lg border border-white/20 shrink-0"
+                            style={{ backgroundColor: t.swatch }}
+                          />
+                          <span
+                            className="w-2.5 h-6 rounded-md shrink-0"
+                            style={{ backgroundColor: t.accent }}
+                          />
+                        </div>
+                        {active && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
+                      </div>
+                      <div className="text-xs font-bold text-white mt-2">{t.label}</div>
+                      <div className="text-[11px] text-slate-400 mt-0.5">{t.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Accent Color */}
+            <div className="space-y-2">
+              <label className="text-xs font-medium text-slate-400">Vurgu Rengi (Butonlar &amp; İlerleme Çubukları)</label>
               <div className="flex flex-wrap gap-2">
-                {ACCENT_OPTIONS.map((ac) => (
-                  <button
-                    key={ac.id}
-                    type="button"
-                    onClick={() => updateAppPref((s) => ({ ...s, accentColor: ac.id }))}
-                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer ${
-                      appSettings.accentColor === ac.id
-                        ? 'border-white bg-[#0B1220] text-white'
-                        : 'border-slate-800 bg-[#0B1220]/70 text-slate-400'
-                    }`}
-                  >
-                    <span className={`w-3 h-3 rounded-full ${ac.dot}`} />
-                    <span>{ac.label}</span>
-                  </button>
-                ))}
+                {ACCENT_OPTIONS.map((ac) => {
+                  const selected = appSettings.accentColor === ac.id;
+                  return (
+                    <button
+                      key={ac.id}
+                      type="button"
+                      onClick={() => updateAppPref((s) => ({ ...s, accentColor: ac.id }))}
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition ${
+                        selected
+                          ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-white'
+                          : 'border-slate-800 bg-[#0B1220]/70 text-slate-300 hover:border-slate-600'
+                      }`}
+                    >
+                      <span className={`w-3 h-3 rounded-full ${ac.dot}`} />
+                      <span>{ac.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Live Theme & Contrast Preview */}
+            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0">
+                <div className="text-xs font-bold text-white">Canlı Tema &amp; Kontrast Önizlemesi</div>
+                <div className="text-[11px] text-slate-400">
+                  Birincil butonların ve ilerleme çubuklarının nasıl göründüğünü buradan hemen test edebilirsin.
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => notify('ok', 'Vurgu rengi ve tema başarıyla uygulandı!')}
+                  className="px-3.5 py-1.5 rounded-lg accent-bg text-xs font-semibold cursor-pointer transition"
+                >
+                  Birincil Buton
+                </button>
+                <span className="px-3 py-1.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-medium text-slate-200">
+                  İkincil Buton
+                </span>
+                <div className="w-24 h-2 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full w-2/3 rounded-full accent-bar" />
+                </div>
               </div>
             </div>
 
@@ -640,7 +744,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => updateAppPref((s) => ({ ...s, fontScale: f.id }))}
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.fontScale === f.id
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          ? 'accent-bg border-transparent'
                           : 'bg-[#0B1220] border-slate-800 text-slate-300'
                       }`}
                     >
@@ -660,7 +764,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => updateAppPref((s) => ({ ...s, codeFontSize: px }))}
                       className={`py-2 rounded-xl border text-xs font-mono font-bold cursor-pointer ${
                         appSettings.codeFontSize === px
-                          ? 'bg-sky-500 text-slate-950 border-sky-500'
+                          ? 'accent-bg border-transparent'
                           : 'bg-[#0B1220] border-slate-800 text-slate-300'
                       }`}
                     >
@@ -685,7 +789,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => updateAppPref((s) => ({ ...s, codeFontFamily: cf.id }))}
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.codeFontFamily === cf.id
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          ? 'accent-bg border-transparent'
                           : 'bg-[#0B1220] border-slate-800 text-slate-300'
                       }`}
                     >
@@ -710,7 +814,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       onClick={() => updateAppPref((s) => ({ ...s, cardDensity: cd.id }))}
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.cardDensity === cd.id
-                          ? 'bg-emerald-500 text-slate-950 border-emerald-500'
+                          ? 'accent-bg border-transparent'
                           : 'bg-[#0B1220] border-slate-800 text-slate-300'
                       }`}
                     >

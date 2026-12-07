@@ -1,5 +1,6 @@
-export type ThemeTone = 'midnight' | 'charcoal' | 'ocean' | 'forest';
-export type AccentColor = 'emerald' | 'sky' | 'amber' | 'indigo' | 'rose';
+export type UiMode = 'dark' | 'light';
+export type ThemeTone = 'midnight' | 'ocean' | 'forest' | 'sunset' | 'charcoal';
+export type AccentColor = 'blue' | 'emerald' | 'indigo' | 'violet' | 'amber' | 'rose';
 export type FontScale = 'compact' | 'normal' | 'large';
 export type CardDensity = 'comfortable' | 'compact';
 export type CodeFontSize = 12 | 13 | 14 | 16;
@@ -7,6 +8,7 @@ export type CodeFontFamily = 'jetbrains' | 'system';
 export type MascotSpeed = 'slow' | 'normal' | 'fast';
 
 export interface AppSettings {
+  uiMode: UiMode;
   themeTone: ThemeTone;
   accentColor: AccentColor;
   fontScale: FontScale;
@@ -25,9 +27,12 @@ export interface AppSettings {
 
 const APP_SETTINGS_KEY = 'kodarena_app_settings_v1';
 
+const LEGACY_UI_THEME_KEY = 'kodarena_ui_theme_v1';
+
 export const DEFAULT_APP_SETTINGS: AppSettings = {
+  uiMode: 'dark',
   themeTone: 'midnight',
-  accentColor: 'emerald',
+  accentColor: 'blue',
   fontScale: 'normal',
   cardDensity: 'comfortable',
   highContrast: false,
@@ -45,23 +50,40 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
 export function loadAppSettings(): AppSettings {
   if (typeof window === 'undefined') return DEFAULT_APP_SETTINGS;
   try {
+    const legacyUiMode: UiMode =
+      window.localStorage.getItem(LEGACY_UI_THEME_KEY) === 'light' ? 'light' : 'dark';
     const raw = window.localStorage.getItem(APP_SETTINGS_KEY);
-    if (!raw) return DEFAULT_APP_SETTINGS;
+    if (!raw) {
+      return {
+        ...DEFAULT_APP_SETTINGS,
+        uiMode: legacyUiMode,
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const resolvedUiMode: UiMode =
+      parsed.uiMode === 'light' || parsed.uiMode === 'dark' ? parsed.uiMode : legacyUiMode;
+    const rawAccent = parsed.accentColor as string | undefined;
+    const resolvedAccent: AccentColor =
+      rawAccent === 'emerald' ||
+      rawAccent === 'indigo' ||
+      rawAccent === 'violet' ||
+      rawAccent === 'amber' ||
+      rawAccent === 'rose' ||
+      rawAccent === 'blue'
+        ? rawAccent
+        : rawAccent === 'sky'
+        ? 'blue'
+        : 'blue';
     return {
+      uiMode: resolvedUiMode,
       themeTone:
         parsed.themeTone === 'charcoal' ||
         parsed.themeTone === 'ocean' ||
-        parsed.themeTone === 'forest'
+        parsed.themeTone === 'forest' ||
+        parsed.themeTone === 'sunset'
           ? parsed.themeTone
           : 'midnight',
-      accentColor:
-        parsed.accentColor === 'sky' ||
-        parsed.accentColor === 'amber' ||
-        parsed.accentColor === 'indigo' ||
-        parsed.accentColor === 'rose'
-          ? parsed.accentColor
-          : 'emerald',
+      accentColor: resolvedAccent,
       fontScale:
         parsed.fontScale === 'compact' || parsed.fontScale === 'large'
           ? parsed.fontScale
@@ -94,6 +116,7 @@ export function loadAppSettings(): AppSettings {
 export function applyAppSettingsToDom(settings: AppSettings): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  root.dataset.theme = settings.uiMode;
   root.dataset.tone = settings.themeTone;
   root.dataset.accent = settings.accentColor;
   root.dataset.density = settings.cardDensity;
@@ -113,6 +136,7 @@ export function saveAppSettings(next: AppSettings): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(next));
+    window.localStorage.setItem(LEGACY_UI_THEME_KEY, next.uiMode);
   } catch {
     // ignore storage errors
   }

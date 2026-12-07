@@ -26,6 +26,7 @@ import {
   ClipboardList,
   Cpu,
   Crown,
+  Flame,
   Gamepad2,
   Github,
   KeyRound,
@@ -179,37 +180,47 @@ export const HomeHub: React.FC<HomeHubProps> = ({
         </div>
       )}
 
-      {/* Clean Minimalist Header Card (No Overlapping Elements) */}
-      <section className="rounded-xl border border-zinc-800 bg-[#18181B] p-5 sm:p-7 space-y-5">
+      {/* Warm Refined Header Card (No Overlapping Elements) */}
+      <section
+        className="rounded-2xl border border-[var(--accent-border)] bg-[#18181B] p-5 sm:p-7 space-y-5 shadow-sm"
+        style={{
+          backgroundImage: 'linear-gradient(135deg, var(--accent-soft) 0%, transparent 58%)',
+        }}
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-          <div className="space-y-2 min-w-0">
+          <div className="space-y-2.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
-              <span>{authUsername ? `@${authUsername}` : profile.name}</span>
+              <span className="font-semibold text-white">{authUsername ? `@${authUsername}` : profile.name}</span>
               <span>·</span>
-              <span>{authRole === 'superadmin' ? 'Baş Admin' : rank.title}</span>
+              <span className="px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/25 text-blue-300 font-medium">
+                {authRole === 'superadmin' ? 'Baş Admin' : rank.title}
+              </span>
               {(clubConfig.xpMultiplier || 1) > 1 && (
-                <>
-                  <span>·</span>
-                  <span className="text-amber-400 font-medium">{clubConfig.xpMultiplier}x XP Aktif</span>
-                </>
+                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 font-medium">
+                  {clubConfig.xpMultiplier}x XP Aktif
+                </span>
               )}
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
               {clubConfig.motd || 'Temiz arayüz, gerçek pratik ve kulüp projeleri.'}
             </h1>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-zinc-400 pt-0.5">
-              <span>
-                Toplam Puan: <strong className="text-white">{unifiedScore}</strong>
+            <div className="flex flex-wrap items-center gap-2.5 text-xs text-zinc-300 pt-0.5">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
+                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                Puan: <strong className="text-white">{unifiedScore}</strong>
               </span>
-              <span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
+                <BookOpen className="w-3.5 h-3.5 text-blue-400" />
                 Dersler: <strong className="text-white">{profile.completedLessons.length}/{TOTAL_ACADEMY_LESSONS}</strong>
               </span>
-              <span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
+                <Target className="w-3.5 h-3.5 text-emerald-400" />
                 Görevler: <strong className="text-white">{profile.solvedChallenges.length}/40</strong>
               </span>
-              <span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
+                <Flame className="w-3.5 h-3.5 text-rose-400" />
                 Seri: <strong className="text-white">{profile.streak} gün</strong>
               </span>
             </div>
@@ -273,9 +284,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             <span>Rütbe İlerlemesi</span>
             <span>{profile.xp} / {rank.nextXp} XP</span>
           </div>
-          <div className="h-1.5 rounded-full bg-zinc-800 overflow-hidden">
+          <div className="h-2 rounded-full bg-zinc-800 overflow-hidden">
             <div
-              className="h-full rounded-full bg-blue-600 transition-all duration-300"
+              className="h-full rounded-full accent-bar transition-all duration-300"
               style={{ width: `${rankProgress}%` }}
             />
           </div>
@@ -290,57 +301,65 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             title: 'Akademi',
             desc: `${TOTAL_ACADEMY_LESSONS} ders + 5 soruluk sertifika sınavı`,
             icon: <BookOpen className="w-4 h-4" />,
+            iconClass: 'bg-blue-500/15 text-blue-400 border-blue-500/25',
           },
           {
             route: 'practice' as AppRoute,
             title: 'Kendini Dene',
             desc: '40 algoritma görevi ve değer akışı takibi',
             icon: <Target className="w-4 h-4" />,
+            iconClass: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
           },
           {
             route: 'winforms' as AppRoute,
             title: 'C# Formlar',
             desc: 'Görsel tasarım ve gerçek Form1.cs sınıfı',
             icon: <AppWindow className="w-4 h-4" />,
+            iconClass: 'bg-violet-500/15 text-violet-400 border-violet-500/25',
           },
           {
             route: 'arduino' as AppRoute,
             title: 'Arduino Lab',
             desc: 'Uno, Nano, Mega ve 21 sensör modülü',
             icon: <Cpu className="w-4 h-4" />,
+            iconClass: 'bg-cyan-500/15 text-cyan-400 border-cyan-500/25',
           },
           {
             route: 'games' as AppRoute,
             title: 'Mini Oyunlar',
             desc: 'Kod Bomba, Robo-Mars, Devreler, Böcek Avı',
             icon: <Gamepad2 className="w-4 h-4" />,
+            iconClass: 'bg-amber-500/15 text-amber-400 border-amber-500/25',
           },
           {
             route: 'github' as AppRoute,
             title: 'GitHub Anlatıcı',
             desc: 'Depo ve kod dosyalarını derinlemesine incele',
             icon: <Github className="w-4 h-4" />,
+            iconClass: 'bg-sky-500/15 text-sky-400 border-sky-500/25',
           },
           {
             route: 'sandbox' as AppRoute,
             title: 'Çalışma Odası',
             desc: '6 dilde serbest editör ve hata analizi',
             icon: <Terminal className="w-4 h-4" />,
+            iconClass: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
           },
           {
             route: 'multiplayer' as AppRoute,
             title: 'Çok Oyunculu Arena',
             desc: 'Arkadaşlarınla 1v1 veya oda kurup yarış',
             icon: <Swords className="w-4 h-4" />,
+            iconClass: 'bg-rose-500/15 text-rose-400 border-rose-500/25',
           },
         ].map((mod) => (
           <button
             key={mod.route}
             type="button"
             onClick={() => go(mod.route)}
-            className="text-left rounded-xl border border-zinc-800 bg-[#18181B] hover:border-zinc-600 p-4 transition-colors cursor-pointer flex items-start gap-3 min-w-0"
+            className="text-left rounded-xl border border-zinc-800 bg-[#18181B] hover:border-[var(--accent-border)] hover:-translate-y-0.5 hover:shadow-md p-4 transition-all cursor-pointer flex items-start gap-3 min-w-0"
           >
-            <div className="w-9 h-9 rounded-lg bg-[#111113] border border-zinc-800 flex items-center justify-center text-zinc-300 shrink-0">
+            <div className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${mod.iconClass}`}>
               {mod.icon}
             </div>
             <div className="min-w-0">

@@ -3,7 +3,7 @@ import { io } from 'socket.io-client';
 import { Megaphone, MessageSquare, X } from 'lucide-react';
 import { AppRoute, PlayerProfile } from './types';
 import { loadProfile, saveProfile } from './utils/storage';
-import { AppSettings, applyAppSettingsToDom, loadAppSettings } from './utils/appSettings';
+import { AppSettings, applyAppSettingsToDom, loadAppSettings, saveAppSettings } from './utils/appSettings';
 import { setActiveAiUser } from './utils/aiSettings';
 import { sound } from './utils/sound';
 import {
@@ -127,13 +127,6 @@ export function App() {
       return localStorage.getItem('kodarena_guest_dismissed_v1') === '1';
     } catch {
       return false;
-    }
-  });
-  const [uiTheme, setUiTheme] = useState<'dark' | 'light'>(() => {
-    try {
-      return localStorage.getItem('kodarena_ui_theme_v1') === 'light' ? 'light' : 'dark';
-    } catch {
-      return 'dark';
     }
   });
   const [forceAuthScreen, setForceAuthScreen] = useState<boolean>(false);
@@ -408,15 +401,6 @@ export function App() {
   }, [handleGoBack]);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = uiTheme;
-    try {
-      localStorage.setItem('kodarena_ui_theme_v1', uiTheme);
-    } catch {
-      // ignore
-    }
-  }, [uiTheme]);
-
-  useEffect(() => {
     setActiveAiUser(authUsername);
   }, [authUsername]);
 
@@ -575,15 +559,7 @@ export function App() {
   }
 
   return (
-    <div
-      className={`min-h-screen flex flex-col overflow-x-hidden ${
-        uiTheme === 'light'
-          ? 'bg-[#F8F9FA] text-slate-900'
-          : appSettings.themeTone === 'midnight'
-          ? 'bg-[#111113] text-zinc-100'
-          : 'bg-transparent text-zinc-100'
-      }`}
-    >
+    <div className="min-h-screen flex flex-col overflow-x-hidden">
       <Navbar
         route={route}
         onNavigate={handleNavigate}
@@ -596,8 +572,13 @@ export function App() {
         clubConfig={clubConfig}
         unreadChatCount={unreadChatCount}
         unreadDmCount={unreadDmCount}
-        uiTheme={uiTheme}
-        onToggleTheme={() => setUiTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        uiTheme={appSettings.uiMode}
+        onToggleTheme={() => {
+          const nextMode = appSettings.uiMode === 'dark' ? 'light' : 'dark';
+          const next = { ...appSettings, uiMode: nextMode } as AppSettings;
+          setAppSettings(next);
+          saveAppSettings(next);
+        }}
         onOpenLogin={() => setForceAuthScreen(true)}
         onLogout={handleLogout}
       />
