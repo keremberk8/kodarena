@@ -101,8 +101,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 }) => {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
-  const [showLevelMenu, setShowLevelMenu] = useState(false);
-  const [showStudioMenu, setShowStudioMenu] = useState(false);
+  const [showExploreMenu, setShowExploreMenu] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [nameInput, setNameInput] = useState(profile.name);
   const [userKeyActive, setUserKeyActive] = useState(() => hasUserApiKey());
@@ -114,7 +113,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!showProfileModal && !mobileMenuOpen && !showStudioMenu && !showLangMenu && !showLevelMenu) {
+    if (!showProfileModal && !mobileMenuOpen && !showExploreMenu && !showLangMenu) {
       return;
     }
     const onKeyDown = (e: KeyboardEvent) => {
@@ -127,19 +126,17 @@ export const Navbar: React.FC<NavbarProps> = ({
       } else if (mobileMenuOpen) {
         setMobileMenuOpen(false);
       } else {
-        setShowStudioMenu(false);
+        setShowExploreMenu(false);
         setShowLangMenu(false);
-        setShowLevelMenu(false);
       }
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [showProfileModal, mobileMenuOpen, showStudioMenu, showLangMenu, showLevelMenu]);
+  }, [showProfileModal, mobileMenuOpen, showExploreMenu, showLangMenu]);
 
   const rank = getRank(profile.xp);
   const activeLang = LANGUAGES[profile.preferredLanguage] ?? LANGUAGES.python;
   const activeLevelKey: SkillLevel = profile.skillLevel ?? 'baslangic';
-  const activeLevelInfo = SKILL_LEVELS[activeLevelKey];
   const isAdmin = authRole === 'superadmin' || authRole === 'admin';
   const disabledSet = new Set(clubConfig?.disabledModules || []);
 
@@ -151,19 +148,24 @@ export const Navbar: React.FC<NavbarProps> = ({
       { id: 'academy', label: 'Akademi', icon: <BookOpen className="w-3.5 h-3.5" /> },
       { id: 'practice', label: 'Pratik', icon: <Target className="w-3.5 h-3.5" /> },
       { id: 'games', label: 'Oyunlar', icon: <Gamepad2 className="w-3.5 h-3.5" />, matchPrefix: 'game' },
-      { id: 'community', label: 'Duyurular', icon: <Megaphone className="w-3.5 h-3.5" /> },
       { id: 'dm', label: 'Mesajlar', icon: <MessageSquare className="w-3.5 h-3.5" /> },
-      { id: 'leaderboard', label: 'Sıralama', icon: <Trophy className="w-3.5 h-3.5" /> },
     ] as { id: AppRoute; label: string; icon: React.ReactNode; matchPrefix?: string }[]
+  ).filter((item) => isAdmin || !disabledSet.has(item.id));
+
+  const clubNav = (
+    [
+      { id: 'community', label: 'Duyurular', desc: 'Kulüp Duyuruları & Kod Panosu', icon: <Megaphone className="w-4 h-4" /> },
+      { id: 'leaderboard', label: 'Sıralama', desc: 'Liderlik Tablosu & 1v1 Düello', icon: <Trophy className="w-4 h-4" /> },
+    ] as { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[]
   ).filter((item) => isAdmin || !disabledSet.has(item.id));
 
   const studioNav = (
     [
-      { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
-      { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
       { id: 'winforms', label: 'C# Formlar', desc: 'Görsel WinForms & OOP', icon: <AppWindow className="w-4 h-4" /> },
       { id: 'arduino', label: 'Arduino Lab', desc: 'Donanım & Sensör Simülatörü', icon: <Cpu className="w-4 h-4" /> },
       { id: 'sandbox', label: 'Çalışma Odası', desc: 'Konsol & Gerçek Derleyici', icon: <Terminal className="w-4 h-4" /> },
+      { id: 'github', label: 'GitHub İncele', desc: 'Repo Bağla & Derinlemesine Analiz', icon: <Github className="w-4 h-4" /> },
+      { id: 'advisor', label: 'Ödev Önerici', desc: 'Önce Mantık Sonra Adım Adım Görev', icon: <ClipboardList className="w-4 h-4" /> },
       { id: 'multiplayer', label: 'Arena', desc: 'Çok Oyunculu Yarışma', icon: <Swords className="w-4 h-4" /> },
     ] as { id: AppRoute; label: string; desc: string; icon: React.ReactNode }[]
   ).filter((item) => isAdmin || !disabledSet.has(item.id));
@@ -174,13 +176,12 @@ export const Navbar: React.FC<NavbarProps> = ({
     return false;
   };
 
-  const isStudioRoute = studioNav.some((s) => s.id === route);
+  const isExploreRoute = clubNav.some((c) => c.id === route) || studioNav.some((s) => s.id === route);
 
   const navigateAndClose = (target: AppRoute) => {
     sound.click();
-    setShowStudioMenu(false);
+    setShowExploreMenu(false);
     setShowLangMenu(false);
-    setShowLevelMenu(false);
     setMobileMenuOpen(false);
     onNavigate(target);
   };
@@ -210,7 +211,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-zinc-800 bg-[#111113]/95 backdrop-blur-md">
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-3">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 shrink-0">
             <button
@@ -219,7 +220,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 setMobileMenuOpen((v) => !v);
               }}
-              className="lg:hidden p-2 rounded-lg border border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 cursor-pointer transition-colors"
+              className="xl:hidden p-2 rounded-lg border border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 cursor-pointer transition-colors"
               aria-label="Menüyü aç"
             >
               {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
@@ -228,32 +229,27 @@ export const Navbar: React.FC<NavbarProps> = ({
             <button
               type="button"
               onClick={() => navigateAndClose('home')}
-              className="flex items-center gap-2 cursor-pointer"
+              className="flex items-center gap-2 cursor-pointer shrink-0"
             >
               <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-xs shrink-0">
                 &lt;/&gt;
               </div>
               <div className="text-left leading-tight">
-                <div className="font-semibold tracking-tight text-sm sm:text-base text-white">
+                <div className="font-semibold tracking-tight text-sm sm:text-base text-white whitespace-nowrap">
                   {clubConfig?.siteName || 'KODARENA'}
                 </div>
-                <div className="text-[10px] font-medium text-zinc-400 hidden 2xl:block truncate max-w-[160px]">
+                <div className="text-[10px] font-medium text-zinc-400 hidden 2xl:block truncate max-w-[150px]">
                   {clubConfig?.siteSubtitle || 'Kodlama & Kulüp Platformu'}
                 </div>
               </div>
             </button>
           </div>
 
-          {/* Center: Clean Desktop Nav (Spacious, never overflows) */}
-          <nav className="hidden lg:flex items-center gap-1 min-w-0">
+          {/* Center: Clean Desktop Nav (xl+ only, never collides with right controls) */}
+          <nav className="hidden xl:flex items-center gap-1 shrink-0">
             {primaryNav.map((item) => {
               const active = isNavActive(item);
-              const badgeCount =
-                item.id === 'dm'
-                  ? unreadDmCount
-                  : item.id === 'community'
-                  ? unreadChatCount
-                  : 0;
+              const badgeCount = item.id === 'dm' ? unreadDmCount : 0;
               return (
                 <button
                   key={item.id}
@@ -280,30 +276,72 @@ export const Navbar: React.FC<NavbarProps> = ({
               );
             })}
 
-            {/* Araçlar & Stüdyolar Dropdown */}
+            {/* Keşfet: Topluluk + Stüdyolar Dropdown */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
                   setShowLangMenu(false);
-                  setShowLevelMenu(false);
-                  setShowStudioMenu((v) => !v);
+                  setShowExploreMenu((v) => !v);
                 }}
                 className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  isStudioRoute
+                  isExploreRoute
                     ? 'bg-indigo-600 text-white'
                     : 'text-slate-300 hover:text-white hover:bg-[#111827]'
                 }`}
               >
-                <span>Araçlar</span>
+                <span>Keşfet</span>
+                {unreadChatCount > 0 && !isExploreRoute && (
+                  <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold inline-flex items-center justify-center leading-none">
+                    {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                  </span>
+                )}
                 <ChevronDown className="w-3.5 h-3.5" />
               </button>
 
-              {showStudioMenu && (
+              {showExploreMenu && (
                 <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowStudioMenu(false)} />
-                  <div className="absolute left-0 mt-2 w-68 rounded-xl border border-slate-800 bg-[#111827] p-1.5 shadow-xl z-50 animate-pop space-y-1">
+                  <div className="fixed inset-0 z-40" onClick={() => setShowExploreMenu(false)} />
+                  <div className="absolute left-0 mt-2 w-72 rounded-xl border border-slate-800 bg-[#111827] p-1.5 shadow-xl z-50 animate-pop space-y-1">
+                    {clubNav.map((item) => {
+                      const active = route === item.id;
+                      const badgeCount = item.id === 'community' ? unreadChatCount : 0;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => navigateAndClose(item.id)}
+                          className={`w-full text-left flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-indigo-600 text-white'
+                              : 'text-slate-200 hover:bg-[#0B0F17]'
+                          }`}
+                        >
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <span className="mt-0.5 shrink-0">{item.icon}</span>
+                            <div className="min-w-0">
+                              <div className="text-xs font-medium">{item.label}</div>
+                              <div className={`text-[11px] ${active ? 'text-indigo-100' : 'text-slate-400'}`}>
+                                {item.desc}
+                              </div>
+                            </div>
+                          </div>
+                          {badgeCount > 0 && (
+                            <span
+                              className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-semibold inline-flex items-center justify-center shrink-0 ${
+                                active ? 'bg-white text-indigo-700' : 'bg-rose-600 text-white'
+                              }`}
+                            >
+                              {badgeCount > 99 ? '99+' : badgeCount}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+
+                    <div className="border-t border-slate-800 my-1" />
+
                     {studioNav.map((st) => {
                       const active = route === st.id;
                       return (
@@ -348,13 +386,13 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </nav>
 
-          {/* Right Controls: Mobile 1-click Mesajlar + Compact Utilities */}
-          <div className="flex items-center gap-1.5 min-w-0 shrink-0">
+          {/* Right Controls: Compact & Clean (never overflows or overlaps) */}
+          <div className="flex items-center gap-1.5 shrink-0">
             {showDm && (
               <button
                 type="button"
                 onClick={() => navigateAndClose('dm')}
-                className={`lg:hidden relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                className={`xl:hidden relative inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                   route === 'dm'
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : 'border-slate-800 bg-[#111827] hover:bg-slate-800 text-slate-200'
@@ -376,29 +414,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={() => {
                 sound.click();
-                onOpenInvite();
-              }}
-              className="hidden xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
-              title="Arkadaşını Davet Et"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span className="hidden 2xl:inline">Davet</span>
-            </button>
-
-            <a
-              href="/downloads/KODARENA.apk"
-              download="KODARENA.apk"
-              className="hidden 2xl:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors"
-              title="Android APK İndir"
-            >
-              <Smartphone className="w-3.5 h-3.5" />
-              <span>APK</span>
-            </a>
-
-            <button
-              type="button"
-              onClick={() => {
-                sound.click();
                 onOpenAiSettings();
               }}
               className="relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
@@ -413,71 +428,13 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </button>
 
-            {/* Level Picker */}
-            <div className="relative hidden xl:block">
-              <button
-                type="button"
-                onClick={() => {
-                  sound.click();
-                  setShowLangMenu(false);
-                  setShowStudioMenu(false);
-                  setShowLevelMenu((v) => !v);
-                }}
-                className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
-                title="Seviyeni Seç"
-              >
-                <span>{activeLevelInfo.emoji}</span>
-                <ChevronDown className="w-3 h-3 opacity-75" />
-              </button>
-
-              {showLevelMenu && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setShowLevelMenu(false)} />
-                  <div className="absolute right-0 mt-2 w-64 rounded-xl border border-slate-800 bg-[#111827] p-2 shadow-xl z-50 animate-pop space-y-1">
-                    <div className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      Seviye Seç
-                    </div>
-                    {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lvl) => {
-                      const info = SKILL_LEVELS[lvl];
-                      const selected = activeLevelKey === lvl;
-                      return (
-                        <button
-                          key={lvl}
-                          type="button"
-                          onClick={() => {
-                            sound.click();
-                            onUpdateProfile((p) => ({ ...p, skillLevel: lvl }));
-                            setShowLevelMenu(false);
-                          }}
-                          className={`w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
-                            selected
-                              ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'border-transparent hover:bg-[#0B0F17] text-slate-300'
-                          }`}
-                        >
-                          <span className="text-sm leading-none mt-0.5">{info.emoji}</span>
-                          <div className="min-w-0">
-                            <div className="text-xs font-medium">{info.label}</div>
-                            <div className={`text-[11px] ${selected ? 'text-indigo-100' : 'text-slate-400'}`}>
-                              {info.desc}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-
             {/* Language Picker */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => {
                   sound.click();
-                  setShowLevelMenu(false);
-                  setShowStudioMenu(false);
+                  setShowExploreMenu(false);
                   setShowLangMenu((v) => !v);
                 }}
                 className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-100 transition-colors cursor-pointer"
@@ -523,15 +480,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                 </>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={toggleSound}
-              className="hidden xl:inline-flex p-2 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-800 text-slate-300 transition-colors cursor-pointer"
-              title={profile.soundEnabled ? 'Sesi Kapat' : 'Sesi Aç'}
-            >
-              {profile.soundEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4 text-slate-500" />}
-            </button>
 
             {onToggleTheme && (
               <button
@@ -580,9 +528,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           </div>
         </div>
 
-        {/* Clean Mobile Drawer Menu */}
+        {/* Clean Mobile / Compact Drawer Menu */}
         {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-slate-800 bg-[#111827] px-4 py-4 space-y-3 animate-pop max-h-[82vh] overflow-y-auto">
+          <div className="xl:hidden border-t border-slate-800 bg-[#111827] px-4 py-4 space-y-3 animate-pop max-h-[82vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0B0F17] border border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xl shrink-0">{profile.avatar}</span>
@@ -615,7 +563,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
 
             <div className="grid grid-cols-2 gap-2">
-              {[...primaryNav, ...studioNav].map((item) => {
+              {[...primaryNav, ...clubNav, ...studioNav].map((item) => {
                 const active = route === item.id;
                 const badgeCount =
                   item.id === 'dm'
@@ -775,6 +723,28 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <span>Baş Admin Yönetim Panelini Aç</span>
               </button>
             )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileModal(false);
+                  onOpenInvite();
+                }}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer transition-colors"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Arkadaş Davet Et</span>
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 cursor-pointer transition-colors"
+              >
+                {profile.soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+                <span>{profile.soundEnabled ? 'Ses Açık' : 'Ses Kapalı'}</span>
+              </button>
+            </div>
 
             <div className="space-y-2">
               <label className="text-xs font-medium uppercase tracking-wider text-slate-400">
