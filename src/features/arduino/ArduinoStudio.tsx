@@ -1228,7 +1228,7 @@ export const ArduinoStudio: React.FC<{
         <div
           className={`${
             mobilePane === 'palette' || mobilePane === 'workbench' ? 'block' : 'hidden xl:block'
-          } ${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} space-y-3`}
+          } ${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} min-w-0 space-y-3`}
         >
           <div className={`${mobilePane === 'palette' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1305,9 +1305,9 @@ export const ArduinoStudio: React.FC<{
           </div>
 
           {/* 2D / 2.5D 3D Perspective Camera Toolbar */}
-          <div className={`${mobilePane === 'workbench' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex flex-wrap items-center justify-between gap-2`}>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
+          <div className={`${mobilePane === 'workbench' ? 'flex' : 'hidden xl:flex'} min-w-0 max-w-full rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex-wrap items-center justify-between gap-2`}>
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+              <div className="inline-flex flex-wrap rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
                 <button
                   type="button"
                   onClick={() => {
@@ -1315,7 +1315,7 @@ export const ArduinoStudio: React.FC<{
                     setView3D(false);
                     setOrbitMode(false);
                   }}
-                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition cursor-pointer ${
                     !view3D ? 'bg-sky-500 text-slate-950' : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -1327,7 +1327,7 @@ export const ArduinoStudio: React.FC<{
                     sound.click();
                     setView3D(true);
                   }}
-                  className={`px-2.5 py-1 rounded-md transition cursor-pointer ${
+                  className={`px-2.5 py-1.5 sm:py-1 rounded-md transition cursor-pointer ${
                     view3D ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -1343,7 +1343,7 @@ export const ArduinoStudio: React.FC<{
                       sound.click();
                       setOrbitMode((v) => !v);
                     }}
-                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer whitespace-normal text-left ${
                       orbitMode
                         ? 'bg-amber-400 text-slate-950 border-amber-300'
                         : 'bg-slate-900 hover:bg-slate-800 text-slate-200 border-slate-700'

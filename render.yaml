@@ -17,3 +17,13 @@ services:
         value: "25"
       - key: AI_DAILY_LIMIT
         value: "300"
+      # Guvenlik icin Render panelinden eklenmesi onerilen degiskenler:
+      # - key: SESSION_SECRET        # En az 32 karakter rastgele anahtar
+      # - key: ADMIN_PASSWORD        # En az 8 karakter Bas Admin sifresi
+      # - key: CORS_ORIGINS          # Virgul ile ayrilmis izinli originler (bos birakilirsa same-origin/Render URL kullanilir)
+      #
+      # Opsiyonel ucretsiz e-posta dogrulama (Brevo: 300/gun ucretsiz, ozel domain gerekmez):
+      # - key: BREVO_API_KEY         # Brevo SMTP & API -> API Keys
+      # - key: BREVO_FROM            # Ornek: KODARENA <dogrulanmis-adres@gmail.com>
+      # - key: EMAIL_VERIFICATION_MODE  # auto (varsayilan) | always | off
+      # Alternatif: RESEND_API_KEY ve RESEND_FROM

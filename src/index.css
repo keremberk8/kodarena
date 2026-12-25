@@ -102,12 +102,16 @@
     --border-strong: #444150;
   }
 
+  html {
+    scroll-padding-top: calc(4.75rem + env(safe-area-inset-top, 0px));
+  }
+
   html,
   body,
   #root {
     font-family: var(--font-sans);
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   body {
@@ -115,7 +119,33 @@
     background-image: radial-gradient(ellipse 80% 45% at 50% -10%, var(--accent-glow), transparent 70%);
     background-attachment: fixed;
     color: #F1F5F9;
+    overflow-wrap: break-word;
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  :where(a, button, input, select, textarea, summary, [role="button"], [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    :where(header button, header a, nav button, nav a, [role="dialog"] button) {
+      min-block-size: 44px;
+      min-inline-size: 44px;
+    }
+    :where(button.touch-target, a.touch-target) {
+      min-block-size: 44px;
+    }
   }
 
   /* Dynamic Dark Tone & Accent Surface Wiring */
@@ -666,6 +696,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-shake,
+  .animate-pulse-glow,
+  .animate-pop,
+  .conveyor-stripes,
+  .animate-arm-wave,
+  .animate-arm-gesture,
+  .animate-arm-celebrate,
   .animate-mascot-idle,
   .animate-mascot-breathe,
   .animate-mascot-shadow-idle,
@@ -685,6 +723,11 @@
   .animate-speech-pop {
     animation: none !important;
     transition: none !important;
+  }
+  .animate-pop,
+  .animate-speech-pop {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 

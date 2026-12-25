@@ -18,11 +18,33 @@ import {
 } from './challenges.js';
 import { getAiStatus, handleAiChat, isAiConfigured } from './aiService.js';
 import { dbGet, dbSet, getDbStatus, initDb } from './db.js';
+import {
+  EMAIL_CODE_TTL_MS,
+  EMAIL_RESEND_COOLDOWN_MS,
+  bruteForceGuard,
+  createEmailVerificationRecord,
+  createRateLimitMiddleware,
+  createRateLimiter,
+  getClientIp,
+  hashPassword,
+  maskEmail,
+  normalizeEmail,
+  verifyEmailVerificationCode,
+  verifyPasswordConstantTime,
+} from './security.js';
+import {
+  activeProvider as getMailProvider,
+  isConfigured as isMailConfigured,
+  sendVerificationEmail,
+} from './mailer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3001;
+const isCloudHosting = Boolean(
+  process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_ID || process.env.RENDER
+);
 const MAX_PLAYERS = 8;
 const VALID_MODES = new Set([
   'clash',
@@ -35,6 +57,70 @@ const VALID_MODES = new Set([
 const VALID_CLASH_SUBMODES = new Set(['fastest', 'shortest', 'reverse']);
 const VALID_DIFFICULTIES = new Set(['baslangic', 'orta', 'ileri']);
 const VALID_SNIPPET_LANGS = new Set(['python', 'csharp', 'javascript', 'cpp', 'java', 'typescript']);
+
+const configuredCorsOrigins = new Set(
+  [
+    ...String(process.env.CORS_ORIGINS || '')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+    String(process.env.RENDER_EXTERNAL_URL || '').trim().replace(/\/+$/, ''),
+  ].filter(Boolean)
+);
+
+const PRIVATE_LAN_HOST_RE =
+  /^(localhost|127\.0\.0\.1|\[::1\]|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})$/i;
+
+function isAllowedOrigin(origin, hostHeader = '') {
+  if (!origin) return true;
+  const cleanOrigin = String(origin).trim().replace(/\/+$/, '');
+  if (configuredCorsOrigins.has(cleanOrigin)) return true;
+
+  try {
+    const parsed = new URL(cleanOrigin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return false;
+    }
+    const cleanHost = String(hostHeader || '').trim().toLowerCase();
+    if (cleanHost && parsed.host.toLowerCase() === cleanHost) {
+      return true;
+    }
+    if (!isCloudHosting && PRIVATE_LAN_HOST_RE.test(parsed.hostname)) {
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+const registerLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+const verifyLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+const resendLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+const resendCooldownMap = new Map(); // normalized identifier -> lastSentAt ms
+const codeExecLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 20 });
+const gradeLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 15 });
+
+function getEmailVerificationMode() {
+  const raw = String(process.env.EMAIL_VERIFICATION_MODE || 'auto').trim().toLowerCase();
+  if (raw === 'always' || raw === 'off' || raw === 'auto') return raw;
+  return 'auto';
+}
+
+function getAuthConfig() {
+  const mailProvider = getMailProvider();
+  const mailEnabled = mailProvider !== 'none';
+  const emailVerificationMode = getEmailVerificationMode();
+  const emailVerificationRequired =
+    emailVerificationMode === 'always' || (emailVerificationMode === 'auto' && mailEnabled);
+  return {
+    mailEnabled,
+    mailProvider,
+    emailVerificationMode,
+    emailVerificationRequired,
+    bruteForceProtection: true,
+  };
+}
 
 function filterByRoomDifficulty(list, room, minCount = 1) {
   const diff = room?.difficulty;
@@ -51,7 +137,13 @@ function filterByRoomDifficulty(list, room, minCount = 1) {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
-app.use(cors());
+app.use(
+  cors((req, callback) => {
+    const origin = req.headers.origin;
+    const allowed = isAllowedOrigin(origin, req.headers.host);
+    callback(null, { origin: allowed, credentials: false, exposedHeaders: ['Retry-After'] });
+  })
+);
 app.use(express.json({ limit: '1mb' }));
 
 // Güvenlik: Temel HTTP güvenlik başlıkları ve gizli dosya/dizin erişim engeli
@@ -59,6 +151,12 @@ app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (req.secure || proto === 'https') {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
 
   const p = (req.path || '').toLowerCase();
   if (
@@ -80,8 +178,14 @@ app.use((req, res, next) => {
 
 const server = http.createServer(app);
 const io = new Server(server, {
+  allowRequest: (req, callback) => {
+    const origin = req.headers.origin;
+    callback(null, isAllowedOrigin(origin, req.headers.host));
+  },
   cors: {
-    origin: '*',
+    origin: (origin, callback) => {
+      callback(null, isAllowedOrigin(origin));
+    },
     methods: ['GET', 'POST'],
   },
 });
@@ -148,10 +252,6 @@ function generateRoomCode() {
 // REST ENDPOINTS
 // ============================================================================
 
-const isCloudHosting = Boolean(
-  process.env.RAILWAY_ENVIRONMENT || process.env.RAILWAY_SERVICE_ID || process.env.RENDER
-);
-
 app.get('/healthz', (_req, res) => {
   res.json({ ok: true, status: 'alive', uptime: Math.round(process.uptime()) });
 });
@@ -175,7 +275,7 @@ app.get('/api/ai/status', (_req, res) => {
 
 app.post('/api/ai/chat', async (req, res) => {
   try {
-    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    const clientIp = getClientIp(req);
     const userConfig = {
       apiKey: typeof req.headers['x-user-api-key'] === 'string' ? req.headers['x-user-api-key'] : '',
       provider: typeof req.headers['x-user-ai-provider'] === 'string' ? req.headers['x-user-ai-provider'] : '',
@@ -394,7 +494,15 @@ const SUPERADMIN_USERNAME = 'admin';
 const SUPERADMIN_USERNAMES = new Set(['admin']);
 function loadOrCreateSessionSecret() {
   const envSecret = String(process.env.SESSION_SECRET || '').trim();
-  if (envSecret) return envSecret;
+  if (envSecret) {
+    if (envSecret.length < 32 && process.env.NODE_ENV === 'production') {
+      console.warn('[SECURITY] SESSION_SECRET en az 32 karakter olmalıdır.');
+    }
+    return envSecret;
+  }
+  if (process.env.NODE_ENV === 'production' || isCloudHosting) {
+    console.warn('[SECURITY] SESSION_SECRET tanımlı değil; ortam değişkeni olarak ayarlanması önerilir.');
+  }
   const secretFile = path.join(ACCOUNTS_DIR, '.session_secret');
   try {
     if (fs.existsSync(secretFile)) {
@@ -402,10 +510,10 @@ function loadOrCreateSessionSecret() {
       if (existing.length >= 32) return existing;
     }
     if (!fs.existsSync(ACCOUNTS_DIR)) {
-      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true });
+      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true, mode: 0o700 });
     }
     const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(secretFile, generated, 'utf8');
+    fs.writeFileSync(secretFile, generated, { encoding: 'utf8', mode: 0o600 });
     return generated;
   } catch {
     return crypto.randomBytes(32).toString('hex');
@@ -488,24 +596,12 @@ function computeUnifiedScore(stats = {}) {
   );
 }
 
-function hashPassword(password, salt = crypto.randomBytes(8).toString('hex')) {
-  const derived = crypto.scryptSync(String(password), salt, 32).toString('hex');
-  return `${salt}:${derived}`;
-}
-
-function verifyPassword(password, storedHash) {
-  if (!storedHash || !storedHash.includes(':')) return false;
-  const [salt, expectedHex] = storedHash.split(':');
-  const actualHex = crypto.scryptSync(String(password), salt, 32).toString('hex');
-  return actualHex === expectedHex;
-}
-
 function saveAccountsStoreData(list) {
   try {
     if (!fs.existsSync(ACCOUNTS_DIR)) {
-      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true });
+      fs.mkdirSync(ACCOUNTS_DIR, { recursive: true, mode: 0o700 });
     }
-    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(list, null, 2), 'utf8');
+    fs.writeFileSync(ACCOUNTS_FILE, JSON.stringify(list, null, 2), { encoding: 'utf8', mode: 0o600 });
   } catch {
     // Cloud dosya sistemi salt-okunur olursa bellekte devam eder
   }
@@ -518,6 +614,7 @@ function normalizeAccountRecord(raw) {
   const username = raw.username.trim();
   const lower = username.toLowerCase();
   const isSuper = SUPERADMIN_USERNAMES.has(lower);
+  const cleanEmail = normalizeEmail(raw.email);
   const rec = {
     ...raw,
     username,
@@ -525,6 +622,8 @@ function normalizeAccountRecord(raw) {
     role: isSuper ? 'superadmin' : raw.role === 'admin' ? 'admin' : 'member',
     banned: isSuper ? false : Boolean(raw.banned),
     banReason: isSuper ? '' : typeof raw.banReason === 'string' ? raw.banReason : '',
+    email: cleanEmail || undefined,
+    emailVerified: raw.emailVerified === undefined ? true : Boolean(raw.emailVerified),
     skillLevel: VALID_DIFFICULTIES.has(raw.skillLevel) ? raw.skillLevel : 'baslangic',
     xp: Math.max(0, Number(raw.xp) || 0),
     lessonsCount: Math.max(0, Number(raw.lessonsCount) || 0),
@@ -563,6 +662,7 @@ function mergeAccountLists(diskList = [], dbList = []) {
         ...loser,
         ...winner,
         passwordHash: winner.passwordHash || loser.passwordHash,
+        email: winner.email || loser.email,
       };
       merged.totalScore = computeUnifiedScore(merged);
       byUser.set(key, merged);
@@ -593,30 +693,38 @@ function loadAccountsStore() {
   }
   list = normalized;
 
-  // Baş Admin hesabı (yalnızca env üzerinden ADMIN_PASSWORD tanımlıysa otomatik seed edilir)
+  // Baş Admin hesabı (yalnızca env üzerinden ADMIN_PASSWORD >= 6 karakter tanımlıysa otomatik seed edilir)
   const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
   const existingAdmin = list.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
-  if (!existingAdmin && envAdminPass.length >= 4) {
-    const rec = normalizeAccountRecord({
-      username: SUPERADMIN_USERNAME,
-      avatar: '👑',
-      role: 'superadmin',
-      banned: false,
-      banReason: '',
-      passwordHash: hashPassword(envAdminPass),
-      skillLevel: 'ileri',
-      placementRank: 'efsane',
-      xp: 0,
-      lessonsCount: 0,
-      challengesCount: 0,
-      gamePoints: 0,
-      badgesCount: 0,
-      bonusPoints: 0,
-      updatedAt: new Date().toISOString(),
-    });
-    if (rec) {
-      list.unshift(rec);
-      dirty = true;
+  if (!existingAdmin && envAdminPass) {
+    if (envAdminPass.length < 6) {
+      console.warn('[SECURITY] ADMIN_PASSWORD en az 6 karakter (önerilen 12+) olmalı; otomatik admin oluşturulmadı.');
+    } else {
+      if (envAdminPass.length < 8) {
+        console.warn('[SECURITY] ADMIN_PASSWORD kısa (<8 karakter); daha güçlü bir şifre önerilir.');
+      }
+      const rec = normalizeAccountRecord({
+        username: SUPERADMIN_USERNAME,
+        avatar: '👑',
+        role: 'superadmin',
+        banned: false,
+        banReason: '',
+        emailVerified: true,
+        passwordHash: hashPassword(envAdminPass),
+        skillLevel: 'ileri',
+        placementRank: 'efsane',
+        xp: 0,
+        lessonsCount: 0,
+        challengesCount: 0,
+        gamePoints: 0,
+        badgesCount: 0,
+        bonusPoints: 0,
+        updatedAt: new Date().toISOString(),
+      });
+      if (rec) {
+        list.unshift(rec);
+        dirty = true;
+      }
     }
   }
 
@@ -1073,6 +1181,7 @@ function toPublicAccount(a, rank = 0) {
     role: a.role || 'member',
     banned: Boolean(a.banned),
     banReason: a.banReason || '',
+    emailVerified: a.emailVerified !== false,
     unlockAllMode: isHead ? true : Boolean(a.unlockAllMode),
     bonusPoints: Number(a.bonusPoints) || 0,
     weeklyPoints: Math.max(0, Number(a.weeklyPoints) || 0),
@@ -1126,7 +1235,57 @@ function requireAdmin(req, res, next) {
   return next();
 }
 
-app.post('/api/auth/register', (req, res) => {
+function verificationPepperFor(username) {
+  return `${SESSION_SECRET}:${String(username || '').toLowerCase()}`;
+}
+
+function findAccountByIdentifier(identifier) {
+  const clean = String(identifier || '').trim().toLowerCase();
+  if (!clean) return null;
+  return (
+    accountsStore.find(
+      (a) =>
+        a.username.toLowerCase() === clean ||
+        (typeof a.email === 'string' && a.email.toLowerCase() === clean)
+    ) || null
+  );
+}
+
+function shouldEnforceEmailVerification(account) {
+  if (!account || account.emailVerified !== false) return false;
+  const mode = getEmailVerificationMode();
+  if (mode === 'off') return false;
+  if (mode === 'always') return true;
+  return isMailConfigured() && Boolean(account.email);
+}
+
+function pruneResendCooldowns(now = Date.now()) {
+  if (resendCooldownMap.size < 2000) return;
+  for (const [k, ts] of resendCooldownMap.entries()) {
+    if (now - ts >= EMAIL_RESEND_COOLDOWN_MS) {
+      resendCooldownMap.delete(k);
+    }
+  }
+}
+
+const registerRateLimit = createRateLimitMiddleware(
+  registerLimiter,
+  (retry) => `Çok fazla kayıt denemesi yapıldı. ${retry} saniye sonra tekrar dene.`
+);
+const verifyRateLimit = createRateLimitMiddleware(
+  verifyLimiter,
+  (retry) => `Çok fazla doğrulama denemesi yapıldı. ${retry} saniye sonra tekrar dene.`
+);
+const resendRateLimit = createRateLimitMiddleware(
+  resendLimiter,
+  (retry) => `Çok sık doğrulama kodu istendi. ${retry} saniye sonra tekrar dene.`
+);
+
+app.get('/api/auth/config', (_req, res) => {
+  res.json({ ok: true, ...getAuthConfig() });
+});
+
+app.post('/api/auth/register', registerRateLimit, async (req, res) => {
   if (clubConfig.allowRegistration === false) {
     return res.status(403).json({
       ok: false,
@@ -1135,31 +1294,71 @@ app.post('/api/auth/register', (req, res) => {
   }
   const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim() : '';
   const avatar = typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊';
   const skillLevel = VALID_DIFFICULTIES.has(req.body?.skillLevel) ? req.body.skillLevel : 'baslangic';
 
   if (rawName.length < 2 || rawName.length > 24) {
     return res.status(400).json({ ok: false, error: 'Kullanıcı adı 2 ile 24 karakter arasında olmalı.' });
   }
-  if (password.length < 3) {
-    return res.status(400).json({ ok: false, error: 'Şifre en az 3 karakter olmalı.' });
+  if (password.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Şifre en az 6 karakter olmalı.' });
   }
+
+  const mode = getEmailVerificationMode();
+  const normalizedEmail = rawEmail ? normalizeEmail(rawEmail) : '';
+  if (rawEmail && !normalizedEmail) {
+    return res.status(400).json({ ok: false, error: 'Geçerli bir e-posta adresi gir.' });
+  }
+  if (mode === 'always' && !normalizedEmail) {
+    return res.status(400).json({ ok: false, error: 'Kayıt için geçerli bir e-posta adresi gerekli.' });
+  }
+
+  const requiresEmailVerification =
+    mode === 'always' || (mode === 'auto' && isMailConfigured() && Boolean(normalizedEmail));
+
+  if (mode === 'always' && !isMailConfigured()) {
+    return res.status(503).json({
+      ok: false,
+      error: 'E-posta doğrulama servisi henüz yapılandırılmadı. Yöneticiye haber ver.',
+    });
+  }
+
   const exists = accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase());
   if (exists) {
     return res.status(409).json({ ok: false, error: 'Bu kullanıcı adı zaten kayıtlı. Giriş Yap sekmesini dene.' });
   }
+  if (normalizedEmail) {
+    const emailTaken = accountsStore.find(
+      (a) => typeof a.email === 'string' && a.email.toLowerCase() === normalizedEmail
+    );
+    if (emailTaken) {
+      return res.status(409).json({ ok: false, error: 'Bu e-posta adresi zaten başka bir hesapta kayıtlı.' });
+    }
+  }
 
-  const isFirstSuperAdmin =
-    rawName.toLowerCase() === SUPERADMIN_USERNAME &&
-    !accountsStore.some((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
+  const isReservedAdminName = SUPERADMIN_USERNAMES.has(rawName.toLowerCase());
+  const allowFirstAdminSignup =
+    isReservedAdminName &&
+    process.env.ALLOW_FIRST_ADMIN_SIGNUP === 'true' &&
+    !accountsStore.some((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
+
+  if (isReservedAdminName && !allowFirstAdminSignup) {
+    return res.status(403).json({
+      ok: false,
+      error: 'Bu kullanıcı adı sistem tarafından ayrılmıştır.',
+    });
+  }
 
   const record = {
     username: rawName,
-    avatar: isFirstSuperAdmin ? '👑' : avatar,
-    role: isFirstSuperAdmin ? 'superadmin' : 'member',
+    avatar: allowFirstAdminSignup ? '👑' : avatar,
+    role: allowFirstAdminSignup ? 'superadmin' : 'member',
     banned: false,
-    unlockAllMode: isFirstSuperAdmin,
+    unlockAllMode: allowFirstAdminSignup,
     bonusPoints: 0,
+    email: normalizedEmail || undefined,
+    emailVerified: !normalizedEmail || mode === 'off' ? true : false,
     passwordHash: hashPassword(password),
     skillLevel,
     placementRank: undefined,
@@ -1171,6 +1370,40 @@ app.post('/api/auth/register', (req, res) => {
     totalScore: computeUnifiedScore({ skillLevel }),
     updatedAt: new Date().toISOString(),
   };
+
+  let mailSent = false;
+  if (requiresEmailVerification) {
+    const { code, record: verificationRec } = createEmailVerificationRecord(
+      verificationPepperFor(record.username),
+      EMAIL_CODE_TTL_MS
+    );
+    record.emailVerification = verificationRec;
+    accountsStore.push(record);
+    saveAccountsStore();
+
+    const mailRes = await sendVerificationEmail({
+      to: normalizedEmail,
+      username: record.username,
+      code,
+      ttlMinutes: 15,
+    });
+    mailSent = mailRes.ok;
+    resendCooldownMap.set(record.username.toLowerCase(), Date.now());
+    pruneResendCooldowns();
+
+    return res.status(201).json({
+      ok: true,
+      verificationRequired: true,
+      emailVerificationRequired: true,
+      mailSent,
+      username: record.username,
+      emailMasked: maskEmail(normalizedEmail),
+      message: mailSent
+        ? `Doğrulama kodu ${maskEmail(normalizedEmail)} adresine gönderildi.`
+        : 'Hesabın oluşturuldu ancak doğrulama e-postası gönderilemedi. Biraz sonra "Kodu Yeniden Gönder" butonunu dene.',
+    });
+  }
+
   accountsStore.push(record);
   saveAccountsStore();
 
@@ -1179,21 +1412,60 @@ app.post('/api/auth/register', (req, res) => {
   const token = createSessionToken(record.username, record.role);
   return res.status(201).json({
     ok: true,
+    verificationRequired: false,
+    emailVerificationRequired: false,
     token,
     account: me || toPublicAccount(record, board.length),
   });
 });
 
 app.post('/api/auth/login', (req, res) => {
+  const clientIp = getClientIp(req);
   const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   if (!rawName || !password) {
     return res.status(400).json({ ok: false, error: 'Kullanıcı adı ve şifre gerekli.' });
   }
-  const found = accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase());
-  if (!found || !verifyPassword(password, found.passwordHash)) {
+
+  const guardCheck = bruteForceGuard.check(clientIp, rawName, 'login');
+  if (!guardCheck.allowed) {
+    res.setHeader('Retry-After', String(guardCheck.retryAfter));
+    return res.status(429).json({
+      ok: false,
+      code: 'TOO_MANY_ATTEMPTS',
+      retryAfter: guardCheck.retryAfter,
+      error: `Çok fazla hatalı giriş denemesi. ${guardCheck.retryAfter} saniye sonra tekrar dene.`,
+    });
+  }
+
+  const found = findAccountByIdentifier(rawName);
+  const passwordOk = verifyPasswordConstantTime(password, found?.passwordHash);
+  if (!found || !passwordOk) {
+    const fail = bruteForceGuard.recordFailure(clientIp, rawName, 'login');
+    if (fail.locked) {
+      res.setHeader('Retry-After', String(fail.retryAfter));
+      return res.status(429).json({
+        ok: false,
+        code: 'TOO_MANY_ATTEMPTS',
+        retryAfter: fail.retryAfter,
+        error: `Çok fazla hatalı giriş denemesi. ${fail.retryAfter} saniye sonra tekrar dene.`,
+      });
+    }
     return res.status(401).json({ ok: false, error: 'Kullanıcı adı veya şifre hatalı.' });
   }
+
+  bruteForceGuard.recordSuccess(clientIp, rawName, 'login');
+
+  if (shouldEnforceEmailVerification(found)) {
+    return res.status(403).json({
+      ok: false,
+      code: 'EMAIL_UNVERIFIED',
+      username: found.username,
+      emailMasked: maskEmail(found.email),
+      error: 'E-posta adresin henüz doğrulanmamış. Gelen kutundaki 6 haneli kodu gir.',
+    });
+  }
+
   if (found.banned) {
     const reasonText = found.banReason ? ` (${found.banReason})` : '';
     return res.status(403).json({
@@ -1201,6 +1473,7 @@ app.post('/api/auth/login', (req, res) => {
       error: `Bu hesap yönetici tarafından engellendi${reasonText}.`,
     });
   }
+
   const board = getSortedLeaderboard();
   const me = board.find((x) => x.username.toLowerCase() === found.username.toLowerCase());
   const token = createSessionToken(found.username, found.role || 'member');
@@ -1209,6 +1482,157 @@ app.post('/api/auth/login', (req, res) => {
     token,
     account: me || toPublicAccount(found, 0),
   });
+});
+
+app.post('/api/auth/verify-email', verifyRateLimit, (req, res) => {
+  const clientIp = getClientIp(req);
+  const identifier =
+    typeof req.body?.identifier === 'string' && req.body.identifier.trim()
+      ? req.body.identifier.trim()
+      : typeof req.body?.username === 'string'
+      ? req.body.username.trim()
+      : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+
+  if (!identifier || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adı ve 6 haneli doğrulama kodu gerekli.' });
+  }
+
+  const guardCheck = bruteForceGuard.check(clientIp, identifier, 'verify');
+  if (!guardCheck.allowed) {
+    res.setHeader('Retry-After', String(guardCheck.retryAfter));
+    return res.status(429).json({
+      ok: false,
+      code: 'TOO_MANY_ATTEMPTS',
+      retryAfter: guardCheck.retryAfter,
+      error: `Çok fazla hatalı doğrulama denemesi. ${guardCheck.retryAfter} saniye sonra tekrar dene.`,
+    });
+  }
+
+  const found = findAccountByIdentifier(identifier);
+  if (!found || found.emailVerified !== false || !found.emailVerification) {
+    const fail = bruteForceGuard.recordFailure(clientIp, identifier, 'verify');
+    if (fail.locked) {
+      res.setHeader('Retry-After', String(fail.retryAfter));
+      return res.status(429).json({
+        ok: false,
+        code: 'TOO_MANY_ATTEMPTS',
+        retryAfter: fail.retryAfter,
+        error: `Çok fazla hatalı doğrulama denemesi. ${fail.retryAfter} saniye sonra tekrar dene.`,
+      });
+    }
+    return res.status(400).json({ ok: false, error: 'Doğrulama kodu geçersiz veya süresi dolmuş.' });
+  }
+
+  const check = verifyEmailVerificationCode(
+    found.emailVerification,
+    code,
+    verificationPepperFor(found.username)
+  );
+  if (!check.ok) {
+    if (check.exhausted) {
+      delete found.emailVerification;
+    }
+    saveAccountsStore();
+    const fail = bruteForceGuard.recordFailure(clientIp, identifier, 'verify');
+    if (fail.locked) {
+      res.setHeader('Retry-After', String(fail.retryAfter));
+      return res.status(429).json({
+        ok: false,
+        code: 'TOO_MANY_ATTEMPTS',
+        retryAfter: fail.retryAfter,
+        error: `Çok fazla hatalı doğrulama denemesi. ${fail.retryAfter} saniye sonra tekrar dene.`,
+      });
+    }
+    const msg =
+      check.reason === 'expired'
+        ? 'Doğrulama kodunun süresi dolmuş. Yeni kod iste.'
+        : check.reason === 'max_attempts'
+        ? 'Maksimum hatalı deneme sayısına ulaşıldı. Yeni doğrulama kodu iste.'
+        : 'Doğrulama kodu hatalı.';
+    return res.status(400).json({ ok: false, error: msg });
+  }
+
+  found.emailVerified = true;
+  delete found.emailVerification;
+  found.updatedAt = new Date().toISOString();
+  saveAccountsStore();
+  bruteForceGuard.recordSuccess(clientIp, identifier, 'verify');
+
+  if (found.banned) {
+    return res.json({
+      ok: true,
+      emailVerified: true,
+      message: 'E-posta adresin doğrulandı.',
+    });
+  }
+
+  const board = getSortedLeaderboard();
+  const me = board.find((x) => x.username.toLowerCase() === found.username.toLowerCase());
+  const token = createSessionToken(found.username, found.role || 'member');
+  return res.json({
+    ok: true,
+    emailVerified: true,
+    token,
+    account: me || toPublicAccount(found, 0),
+    message: 'E-posta adresin başarıyla doğrulandı!',
+  });
+});
+
+app.post('/api/auth/resend-verification', resendRateLimit, async (req, res) => {
+  const identifier =
+    typeof req.body?.identifier === 'string' && req.body.identifier.trim()
+      ? req.body.identifier.trim()
+      : typeof req.body?.username === 'string'
+      ? req.body.username.trim()
+      : typeof req.body?.email === 'string'
+      ? req.body.email.trim()
+      : '';
+
+  if (!identifier) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adı veya e-posta adresi gerekli.' });
+  }
+
+  const cooldownKey = identifier.toLowerCase().slice(0, 128);
+  const now = Date.now();
+  const lastSent = resendCooldownMap.get(cooldownKey) || 0;
+  if (now - lastSent < EMAIL_RESEND_COOLDOWN_MS) {
+    const retryAfter = Math.max(1, Math.ceil((EMAIL_RESEND_COOLDOWN_MS - (now - lastSent)) / 1000));
+    res.setHeader('Retry-After', String(retryAfter));
+    return res.status(429).json({
+      ok: false,
+      code: 'COOLDOWN',
+      retryAfter,
+      error: `Yeni kod istemeden önce ${retryAfter} saniye bekle.`,
+    });
+  }
+  resendCooldownMap.set(cooldownKey, now);
+  pruneResendCooldowns(now);
+
+  const genericMessage =
+    'Hesap e-posta doğrulaması bekliyorsa yeni 6 haneli kod gelen kutuna gönderildi.';
+  const found = findAccountByIdentifier(identifier);
+  if (!found || found.emailVerified !== false || !found.email || !isMailConfigured()) {
+    return res.json({ ok: true, cooldownSeconds: 60, message: genericMessage });
+  }
+
+  const { code, record: verificationRec } = createEmailVerificationRecord(
+    verificationPepperFor(found.username),
+    EMAIL_CODE_TTL_MS,
+    now
+  );
+  found.emailVerification = verificationRec;
+  found.updatedAt = new Date(now).toISOString();
+  saveAccountsStore();
+
+  await sendVerificationEmail({
+    to: found.email,
+    username: found.username,
+    code,
+    ttlMinutes: 15,
+  });
+
+  return res.json({ ok: true, cooldownSeconds: 60, message: genericMessage });
 });
 
 app.get('/api/leaderboard', (_req, res) => {
@@ -1427,7 +1851,12 @@ function normalizeIntegrityReport(raw, code) {
   return { aiScore, pastedRatio, flag, signals: signals.slice(0, 6) };
 }
 
-app.post('/api/submissions/grade', async (req, res) => {
+const gradeRateLimit = createRateLimitMiddleware(
+  gradeLimiter,
+  (retry) => `Çok sık ödev gönderildi. ${retry} saniye sonra tekrar dene.`
+);
+
+app.post('/api/submissions/grade', gradeRateLimit, async (req, res) => {
   try {
     const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
     const questId = typeof req.body?.questId === 'string' ? req.body.questId.trim() : '';
@@ -1445,7 +1874,7 @@ app.post('/api/submissions/grade', async (req, res) => {
     const matchedQuest = questId ? clubConfig.quests.find((q) => q.id === questId) : null;
     const rewardBase = matchedQuest ? Math.max(20, Number(matchedQuest.rewardPoints) || 100) : 100;
 
-    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    const clientIp = getClientIp(req);
     const userConfig = {
       apiKey: typeof req.headers['x-user-api-key'] === 'string' ? req.headers['x-user-api-key'] : '',
       provider: typeof req.headers['x-user-ai-provider'] === 'string' ? req.headers['x-user-ai-provider'] : '',
@@ -1824,7 +2253,12 @@ const JUDGE0_LANG_IDS = {
   typescript: 74,
 };
 
-app.post('/api/code/execute', async (req, res) => {
+const codeExecRateLimit = createRateLimitMiddleware(
+  codeExecLimiter,
+  (retry) => `Çok sık kod çalıştırıldı. ${retry} saniye sonra tekrar dene.`
+);
+
+app.post('/api/code/execute', codeExecRateLimit, async (req, res) => {
   const language = typeof req.body?.language === 'string' ? req.body.language : 'python';
   const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 30000) : '';
   const stdin = typeof req.body?.stdin === 'string' ? req.body.stdin.slice(0, 4000) : '';
@@ -1871,8 +2305,8 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
   if (rawName.length < 2 || rawName.length > 24) {
     return res.status(400).json({ ok: false, error: 'Kullanıcı adı 2-24 karakter olmalı.' });
   }
-  if (password.length < 3) {
-    return res.status(400).json({ ok: false, error: 'Şifre en az 3 karakter olmalı.' });
+  if (password.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Şifre en az 6 karakter olmalı.' });
   }
   if (accountsStore.some((a) => a.username.toLowerCase() === rawName.toLowerCase())) {
     return res.status(409).json({ ok: false, error: 'Bu kullanıcı adı zaten kayıtlı.' });
@@ -1887,6 +2321,7 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
     avatar: typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : '🦊',
     role,
     banned: false,
+    emailVerified: true,
     unlockAllMode: Boolean(req.body?.unlockAllMode),
     passwordHash: hashPassword(password),
     skillLevel,
@@ -1974,8 +2409,12 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
     }
   }
 
-  if (typeof req.body?.newPassword === 'string' && req.body.newPassword.trim().length >= 3) {
-    target.passwordHash = hashPassword(req.body.newPassword.trim());
+  if (typeof req.body?.newPassword === 'string' && req.body.newPassword.trim().length > 0) {
+    const cleanNewPass = req.body.newPassword.trim();
+    if (cleanNewPass.length < 6) {
+      return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
+    }
+    target.passwordHash = hashPassword(cleanNewPass);
     pushAdminLog(req.adminUser.username, 'Şifresini sıfırladı', target.username);
   }
 
@@ -2163,11 +2602,11 @@ app.patch('/api/admin/site-settings', requireAdmin, (req, res) => {
 app.post('/api/admin/change-password', requireAdmin, (req, res) => {
   const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
   const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
-  if (!verifyPassword(currentPassword, req.adminUser.passwordHash)) {
+  if (!verifyPasswordConstantTime(currentPassword, req.adminUser.passwordHash)) {
     return res.status(401).json({ ok: false, error: 'Mevcut şifre hatalı.' });
   }
-  if (newPassword.trim().length < 4) {
-    return res.status(400).json({ ok: false, error: 'Yeni şifre en az 4 karakter olmalı.' });
+  if (newPassword.trim().length < 6) {
+    return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
   }
   req.adminUser.passwordHash = hashPassword(newPassword.trim());
   req.adminUser.updatedAt = new Date().toISOString();
@@ -2248,7 +2687,7 @@ function allowSnippetPost(clientIp) {
 
 app.post('/api/snippets', (req, res) => {
   try {
-    const clientIp = req.ip || req.socket?.remoteAddress || 'local';
+    const clientIp = getClientIp(req);
     if (!allowSnippetPost(clientIp)) {
       return res.status(429).json({ error: 'Çok hızlı paylaşım yaptın, birkaç dakika sonra tekrar dene.' });
     }
@@ -4054,27 +4493,35 @@ async function bootstrapStores() {
 
   const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
   const hasAdmin = accountsStore.some((a) => a.username.toLowerCase() === 'admin');
-  if (!hasAdmin && envAdminPass.length >= 4) {
-    const adminRec = normalizeAccountRecord({
-      username: 'admin',
-      avatar: '👑',
-      role: 'superadmin',
-      banned: false,
-      banReason: '',
-      passwordHash: hashPassword(envAdminPass),
-      skillLevel: 'ileri',
-      placementRank: 'efsane',
-      xp: 0,
-      lessonsCount: 0,
-      challengesCount: 0,
-      gamePoints: 0,
-      badgesCount: 0,
-      bonusPoints: 0,
-      weeklyPoints: 0,
-      weeklyStarsCount: 0,
-      updatedAt: new Date().toISOString(),
-    });
-    if (adminRec) accountsStore.unshift(adminRec);
+  if (!hasAdmin && envAdminPass) {
+    if (envAdminPass.length < 6) {
+      console.warn('[SECURITY] ADMIN_PASSWORD en az 6 karakter (önerilen 12+) olmalı; otomatik admin oluşturulmadı.');
+    } else {
+      if (envAdminPass.length < 8) {
+        console.warn('[SECURITY] ADMIN_PASSWORD kısa (<8 karakter); daha güçlü bir şifre önerilir.');
+      }
+      const adminRec = normalizeAccountRecord({
+        username: 'admin',
+        avatar: '👑',
+        role: 'superadmin',
+        banned: false,
+        banReason: '',
+        emailVerified: true,
+        passwordHash: hashPassword(envAdminPass),
+        skillLevel: 'ileri',
+        placementRank: 'efsane',
+        xp: 0,
+        lessonsCount: 0,
+        challengesCount: 0,
+        gamePoints: 0,
+        badgesCount: 0,
+        bonusPoints: 0,
+        weeklyPoints: 0,
+        weeklyStarsCount: 0,
+        updatedAt: new Date().toISOString(),
+      });
+      if (adminRec) accountsStore.unshift(adminRec);
+    }
   }
   saveAccountsStore();
 

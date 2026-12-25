@@ -28,9 +28,7 @@ function loadDotEnv() {
       ) {
         val = val.slice(1, -1).trim();
       }
-      if (val && !val.includes('BURAYA')) {
-        process.env[key] = val;
-      } else if (!process.env[key]) {
+      if (!process.env[key] && val && !val.includes('BURAYA')) {
         process.env[key] = val;
       }
     }

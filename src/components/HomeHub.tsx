@@ -138,10 +138,10 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           <button
             type="button"
             onClick={() => setAnnDismissed(true)}
-            className="p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0"
+            className="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1 text-zinc-400 hover:text-white cursor-pointer shrink-0 -m-1.5 sm:m-0"
             aria-label="Duyuruyu kapat"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}
@@ -150,12 +150,12 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       {!hasKey && !apiAlertDismissed && (
         <div className="rounded-xl border border-zinc-800 bg-[#18181B] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm text-zinc-300 min-w-0 flex-1">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
-            <span>
+            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+            <span className="min-w-0">
               <strong className="text-white">Kişisel AI anahtarın bağlı değil.</strong> Kod Hoca, GitHub analizi ve ödev değerlendirme için kendi anahtarını ekleyebilirsin.
             </span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
             {onOpenAiSettings && (
               <button
                 type="button"
@@ -163,16 +163,16 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                   sound.click();
                   onOpenAiSettings();
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer transition-colors"
               >
-                <KeyRound className="w-3.5 h-3.5" />
+                <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>API Key Bağla</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setApiAlertDismissed(true)}
-              className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs text-zinc-200 cursor-pointer transition-colors"
+              className="min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs text-zinc-200 cursor-pointer transition-colors"
             >
               Sonra
             </button>
@@ -191,7 +191,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           <div className="space-y-2.5 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-400">
               <span className="font-semibold text-white">{authUsername ? `@${authUsername}` : profile.name}</span>
-              <span>·</span>
+              <span aria-hidden="true">·</span>
               <span className="px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-500/25 text-blue-300 font-medium">
                 {authRole === 'superadmin' ? 'Baş Admin' : rank.title}
               </span>
@@ -208,19 +208,19 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
             <div className="flex flex-wrap items-center gap-2.5 text-xs text-zinc-300 pt-0.5">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
-                <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                <Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                 Puan: <strong className="text-white">{unifiedScore}</strong>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
-                <BookOpen className="w-3.5 h-3.5 text-blue-400" />
+                <BookOpen className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
                 Dersler: <strong className="text-white">{profile.completedLessons.length}/{TOTAL_ACADEMY_LESSONS}</strong>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
-                <Target className="w-3.5 h-3.5 text-emerald-400" />
+                <Target className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
                 Görevler: <strong className="text-white">{profile.solvedChallenges.length}/40</strong>
               </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#111113] border border-zinc-800">
-                <Flame className="w-3.5 h-3.5 text-rose-400" />
+                <Flame className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />
                 Seri: <strong className="text-white">{profile.streak} gün</strong>
               </span>
             </div>
@@ -230,28 +230,28 @@ export const HomeHub: React.FC<HomeHubProps> = ({
             <button
               type="button"
               onClick={() => go('academy')}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer"
+              className="touch-target inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-4 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-white bg-blue-600 hover:bg-blue-500 transition-colors cursor-pointer"
             >
-              <BookOpen className="w-4 h-4" />
+              <BookOpen className="w-4 h-4" aria-hidden="true" />
               <span>Akademiye Git</span>
-              <ArrowRight className="w-4 h-4" />
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
 
             <button
               type="button"
               onClick={() => go('dm')}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+              className="touch-target inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
             >
-              <MessageSquare className="w-4 h-4" />
+              <MessageSquare className="w-4 h-4" aria-hidden="true" />
               <span>Mesajlar</span>
             </button>
 
             <button
               type="button"
               onClick={() => go('leaderboard')}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+              className="touch-target inline-flex items-center justify-center gap-2 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
             >
-              <Trophy className="w-4 h-4" />
+              <Trophy className="w-4 h-4" aria-hidden="true" />
               <span>Sıralama</span>
             </button>
 
@@ -259,9 +259,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               <button
                 type="button"
                 onClick={() => go('admin')}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-amber-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+                className="touch-target inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-amber-400 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
               >
-                <Crown className="w-4 h-4" />
+                <Crown className="w-4 h-4" aria-hidden="true" />
                 <span>Admin</span>
               </button>
             )}
@@ -270,7 +270,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
               <button
                 type="button"
                 onClick={onOpenLogin}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+                className="touch-target inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[40px] px-3.5 py-2.5 rounded-lg font-medium text-xs sm:text-sm text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
               >
                 Giriş Yap
               </button>
@@ -380,13 +380,13 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                 Proje fikri al veya tamamladığın kodu değerlendirmeye gönder.
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => go('advisor')}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 py-1.5 rounded-lg border border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-200 cursor-pointer transition-colors"
               >
-                <ClipboardList className="w-3.5 h-3.5" />
+                <ClipboardList className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Ödev Önerici</span>
               </button>
               <button
@@ -396,9 +396,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                   setActiveQuest(null);
                   setSubmitModalOpen(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer transition-colors"
+                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-medium cursor-pointer transition-colors"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Ödev Teslim Et</span>
               </button>
             </div>
@@ -425,7 +425,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                       setActiveQuest(q);
                       setSubmitModalOpen(true);
                     }}
-                    className="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-blue-600 border border-zinc-700 text-xs font-medium text-zinc-200 hover:text-white transition-colors shrink-0 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-blue-600 border border-zinc-700 text-xs font-medium text-zinc-200 hover:text-white transition-colors shrink-0 cursor-pointer"
                   >
                     Gönder
                   </button>
@@ -441,7 +441,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           )}
         </section>
 
-        <div>
+        <div className="min-w-0">
           <DailyPuzzleCard
             username={authUsername ?? null}
             onRewardXp={(pts) =>
@@ -467,7 +467,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                     key={lid}
                     type="button"
                     onClick={() => selectLanguage(lid)}
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-blue-600 border-blue-600 text-white'
                         : 'bg-[#111113] border-zinc-800 text-zinc-300 hover:border-zinc-700'
@@ -494,7 +494,7 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                     key={lvl}
                     type="button"
                     onClick={() => selectLevel(lvl)}
-                    className={`px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
+                    className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                       active
                         ? 'bg-blue-600 border-blue-600 text-white'
                         : 'bg-[#111113] border-zinc-800 text-zinc-300 hover:border-zinc-700'
@@ -518,9 +518,9 @@ export const HomeHub: React.FC<HomeHubProps> = ({
           <button
             type="button"
             onClick={() => go('community')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
           >
-            <Megaphone className="w-3.5 h-3.5" />
+            <Megaphone className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Duyuru Panosu</span>
           </button>
           {onOpenInvite && (
@@ -530,18 +530,18 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                 sound.click();
                 onOpenInvite();
               }}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 transition-colors cursor-pointer"
             >
-              <UserPlus className="w-3.5 h-3.5" />
+              <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Davet Et</span>
             </button>
           )}
           <a
             href="/downloads/KODARENA.apk"
             download="KODARENA.apk"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-[#111113] hover:bg-zinc-800 border border-zinc-700 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg text-xs font-medium text-zinc-200 bg-[#111113] hover:bg-zinc-800 border border-zinc-700 transition-colors"
           >
-            <Smartphone className="w-3.5 h-3.5" />
+            <Smartphone className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Android APK</span>
           </a>
         </div>

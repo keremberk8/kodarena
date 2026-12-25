@@ -19,6 +19,8 @@ export interface MascotAnimatorProps {
   /** message verildiğinde konuşma balonunu göster (varsayılan true) */
   showBubble?: boolean;
   bubblePosition?: 'top' | 'left' | 'right';
+  /** Konuşma balonunu mutlak konum yerine normal akışta karakterin üstünde göster */
+  bubbleInFlow?: boolean;
 }
 
 const SIZE_CLASSES: Record<NonNullable<MascotAnimatorProps['size']>, string> = {
@@ -55,6 +57,7 @@ export const MascotAnimator: React.FC<MascotAnimatorProps> = ({
   className = '',
   showBubble = true,
   bubblePosition = 'top',
+  bubbleInFlow = false,
 }) => {
   const [jelloActive, setJelloActive] = useState(false);
   const [burstKey, setBurstKey] = useState(0);
@@ -132,23 +135,28 @@ export const MascotAnimator: React.FC<MascotAnimatorProps> = ({
       ? 'animate-mascot-shadow-idle'
       : 'opacity-45';
 
-  const bubblePlacement =
-    bubblePosition === 'left'
-      ? 'right-full mr-3 top-1/2 -translate-y-1/2'
-      : bubblePosition === 'right'
-      ? 'left-full ml-3 top-1/2 -translate-y-1/2'
-      : 'bottom-full mb-2.5 left-1/2 -translate-x-1/2';
+  const bubblePlacement = bubbleInFlow
+    ? 'relative mb-3'
+    : bubblePosition === 'left'
+    ? 'absolute right-full mr-3 top-1/2 -translate-y-1/2'
+    : bubblePosition === 'right'
+    ? 'absolute left-full ml-3 top-1/2 -translate-y-1/2'
+    : 'absolute bottom-full mb-2.5 left-1/2 -translate-x-1/2';
 
   return (
     <div
-      className={`relative inline-flex flex-col items-center justify-end select-none ${className}`}
+      className={`relative inline-flex flex-col items-center justify-end select-none ${
+        bubbleInFlow ? 'w-full max-w-xs md:items-start' : ''
+      } ${className}`}
     >
       {/* Daktilo konuşma balonu */}
       {showBubble && message && (
         <div
           role="status"
           aria-live="polite"
-          className={`absolute ${bubblePlacement} z-20 w-56 sm:w-64 rounded-2xl bg-zinc-950 border border-zinc-700 px-3.5 py-2.5 text-xs text-zinc-100 leading-relaxed shadow-xl animate-speech-pop pointer-events-none`}
+          className={`${bubblePlacement} z-20 ${
+            bubbleInFlow ? 'w-full max-w-[17rem] text-left' : 'w-56 sm:w-64'
+          } rounded-2xl bg-zinc-950 border border-zinc-700 px-3.5 py-2.5 text-xs text-zinc-100 leading-relaxed shadow-xl animate-speech-pop pointer-events-none`}
         >
           <span>{typedText}</span>
           {state === 'talking' && typedText.length < message.length && (
@@ -157,7 +165,9 @@ export const MascotAnimator: React.FC<MascotAnimatorProps> = ({
           {bubblePosition === 'top' && (
             <span
               aria-hidden="true"
-              className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rotate-45 bg-zinc-950 border-r border-b border-zinc-700"
+              className={`absolute -bottom-1.5 ${
+                bubbleInFlow ? 'left-1/2 md:left-14 -translate-x-1/2' : 'left-1/2 -translate-x-1/2'
+              } w-3 h-3 rotate-45 bg-zinc-950 border-r border-b border-zinc-700`}
             />
           )}
         </div>

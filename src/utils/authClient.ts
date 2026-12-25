@@ -269,21 +269,129 @@ export function computeClientScore(profile: PlayerProfile): {
   return { totalScore, gamePoints: totalGame, skillBonus, placementBonus };
 }
 
+export interface AuthConfig {
+  mailEnabled: boolean;
+  mailProvider: 'brevo' | 'resend' | 'none';
+  emailVerificationMode: 'auto' | 'always' | 'off';
+  emailVerificationRequired: boolean;
+  bruteForceProtection: boolean;
+}
+
+export interface AuthActionResult {
+  ok: boolean;
+  account?: AuthAccount;
+  token?: string;
+  verificationRequired?: boolean;
+  emailVerificationRequired?: boolean;
+  mailSent?: boolean;
+  emailMasked?: string;
+  username?: string;
+  message?: string;
+  code?: string;
+  retryAfter?: number;
+  error?: string;
+}
+
+function parseRetryAfter(resp: Response, data: unknown): number | undefined {
+  const headerVal = resp.headers.get('Retry-After');
+  if (headerVal) {
+    const n = Number(headerVal);
+    if (Number.isFinite(n) && n > 0) return Math.ceil(n);
+  }
+  const bodyRetry = (data as { retryAfter?: unknown } | null)?.retryAfter;
+  if (typeof bodyRetry === 'number' && Number.isFinite(bodyRetry) && bodyRetry > 0) {
+    return Math.ceil(bodyRetry);
+  }
+  return undefined;
+}
+
+export async function fetchAuthConfig(): Promise<AuthConfig> {
+  try {
+    const resp = await fetch('/api/auth/config');
+    const data = await resp.json();
+    if (resp.ok && data?.ok) {
+      return {
+        mailEnabled: Boolean(data.mailEnabled),
+        mailProvider:
+          data.mailProvider === 'brevo' || data.mailProvider === 'resend' ? data.mailProvider : 'none',
+        emailVerificationMode:
+          data.emailVerificationMode === 'always' || data.emailVerificationMode === 'off'
+            ? data.emailVerificationMode
+            : 'auto',
+        emailVerificationRequired: Boolean(data.emailVerificationRequired),
+        bruteForceProtection: data.bruteForceProtection !== false,
+      };
+    }
+  } catch {
+    // Fallback safely to username-only mode
+  }
+  return {
+    mailEnabled: false,
+    mailProvider: 'none',
+    emailVerificationMode: 'auto',
+    emailVerificationRequired: false,
+    bruteForceProtection: true,
+  };
+}
+
 export async function registerAccount(payload: {
   username: string;
   password: string;
+  email?: string;
   avatar: string;
   skillLevel: SkillLevel;
-}): Promise<{ ok: boolean; account?: AuthAccount; token?: string; error?: string }> {
+}): Promise<AuthActionResult> {
   try {
     const resp = await fetch('/api/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await resp.json();
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok || !data?.ok) {
-      return { ok: false, error: data?.error || 'Kayıt oluşturulamadı.' };
+      return {
+        ok: false,
+        code: typeof data?.code === 'string' ? data.code : undefined,
+        retryAfter: parseRetryAfter(resp, data),
+        error: data?.error || 'Kayıt oluşturulamadı.',
+      };
+    }
+    return {
+      ok: true,
+      verificationRequired: Boolean(data.verificationRequired),
+      emailVerificationRequired: Boolean(data.emailVerificationRequired),
+      mailSent: typeof data.mailSent === 'boolean' ? data.mailSent : undefined,
+      emailMasked: typeof data.emailMasked === 'string' ? data.emailMasked : undefined,
+      username: typeof data.username === 'string' ? data.username : undefined,
+      message: typeof data.message === 'string' ? data.message : undefined,
+      account: data.account as AuthAccount | undefined,
+      token: typeof data.token === 'string' ? data.token : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function loginAccount(payload: {
+  username: string;
+  password: string;
+}): Promise<AuthActionResult> {
+  try {
+    const resp = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return {
+        ok: false,
+        code: typeof data?.code === 'string' ? data.code : undefined,
+        retryAfter: parseRetryAfter(resp, data),
+        username: typeof data?.username === 'string' ? data.username : undefined,
+        emailMasked: typeof data?.emailMasked === 'string' ? data.emailMasked : undefined,
+        error: data?.error || 'Giriş yapılamadı.',
+      };
     }
     return {
       ok: true,
@@ -295,24 +403,57 @@ export async function registerAccount(payload: {
   }
 }
 
-export async function loginAccount(payload: {
-  username: string;
-  password: string;
-}): Promise<{ ok: boolean; account?: AuthAccount; token?: string; error?: string }> {
+export async function verifyEmailCode(payload: {
+  identifier: string;
+  code: string;
+}): Promise<AuthActionResult> {
   try {
-    const resp = await fetch('/api/auth/login', {
+    const resp = await fetch('/api/auth/verify-email', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    const data = await resp.json();
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok || !data?.ok) {
-      return { ok: false, error: data?.error || 'Giriş yapılamadı.' };
+      return {
+        ok: false,
+        code: typeof data?.code === 'string' ? data.code : undefined,
+        retryAfter: parseRetryAfter(resp, data),
+        error: data?.error || 'Doğrulama başarısız.',
+      };
     }
     return {
       ok: true,
-      account: data.account as AuthAccount,
+      account: data.account as AuthAccount | undefined,
       token: typeof data.token === 'string' ? data.token : undefined,
+      message: typeof data.message === 'string' ? data.message : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function resendVerificationEmail(payload: {
+  identifier: string;
+}): Promise<{ ok: boolean; cooldownSeconds?: number; retryAfter?: number; message?: string; error?: string }> {
+  try {
+    const resp = await fetch('/api/auth/resend-verification', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return {
+        ok: false,
+        retryAfter: parseRetryAfter(resp, data),
+        error: data?.error || 'Yeni kod gönderilemedi.',
+      };
+    }
+    return {
+      ok: true,
+      cooldownSeconds: Number(data.cooldownSeconds) || 60,
+      message: typeof data.message === 'string' ? data.message : undefined,
     };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };

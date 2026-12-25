@@ -263,7 +263,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3.5 max-w-md shrink-0">
+          <div className="flex items-center gap-3.5 rounded-xl border border-slate-800 bg-slate-900 px-4 py-3.5 w-full lg:max-w-md lg:shrink-0 min-w-0">
             <AnimatedMascot
               outfit="cool"
               mood="wave"
@@ -283,9 +283,9 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                   sound.click();
                   setQuoteIdx((q) => (q + 1) % ARCADE_QUOTES.length);
                 }}
-                className="text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 transition cursor-pointer"
+                className="min-h-[44px] sm:min-h-0 inline-flex items-center text-[11px] font-semibold text-indigo-400 hover:text-indigo-300 transition cursor-pointer"
               >
-                Başka ipucu →
+                Başka ipucu
               </button>
             </div>
           </div>
@@ -293,7 +293,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
 
         {/* Level & Language Quick Controls */}
         <div className="grid md:grid-cols-2 gap-3 pt-4 border-t border-slate-800">
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="text-xs font-semibold text-slate-400 mr-1">Seviye:</span>
             {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lvl) => {
               const info = SKILL_LEVELS[lvl];
@@ -303,7 +303,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                   key={lvl}
                   type="button"
                   onClick={() => handleLevelChange(lvl)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     active
                       ? 'bg-indigo-600 border-indigo-500 text-white'
                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
@@ -318,7 +318,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="text-xs font-semibold text-slate-400 mr-1">Oyun Dili:</span>
             {ALL_CODE_LANGUAGES.map((lang) => {
               const info = LANGUAGES[lang];
@@ -328,7 +328,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                   key={lang}
                   type="button"
                   onClick={() => handleLanguageChange(lang)}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-[34px] px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition cursor-pointer ${
                     active
                       ? 'bg-indigo-600 border-indigo-500 text-white'
                       : 'bg-slate-900 border-slate-800 text-slate-400 hover:text-white'
@@ -367,7 +367,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                 sound.click();
                 setCategory(tab.id);
               }}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`min-h-[44px] sm:min-h-[34px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
                 category === tab.id
                   ? 'bg-slate-100 text-slate-950'
                   : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
@@ -379,7 +379,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
         </div>
       </section>
 
-      {/* Curated 5 Playable Games */}
+      {/* Curated 6 Playable Games */}
       <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
         {visiblePortals.map((game) => {
           const starsInfo = getGameStars(game.id);
@@ -390,22 +390,11 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           return (
             <article
               key={game.id}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#111827] hover:border-slate-600 p-5 transition-all"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#111827] hover:border-slate-600 p-5 transition-all min-w-0"
             >
-              <div className="space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center">
-                      {game.icon}
-                    </div>
-                    <div>
-                      <div className="text-xs text-slate-400 font-medium">{game.subtitle}</div>
-                      <h3 className="text-base font-bold text-white leading-snug">
-                        {game.emoji} {game.title}
-                      </h3>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+              <div className="space-y-3 min-w-0">
+                <div className="flex flex-col gap-2.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {((currentLevel === 'baslangic' && (game.id === 'bomb' || game.id === 'robo' || game.id === 'circuits')) ||
                       (currentLevel === 'orta' && (game.id === 'tower' || game.id === 'bugs')) ||
                       (currentLevel === 'ileri' && (game.id === 'factory' || game.id === 'tower'))) && (
@@ -416,6 +405,17 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                     <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-900 text-slate-300 border border-slate-800">
                       {game.levelTag}
                     </span>
+                  </div>
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center shrink-0">
+                      {game.icon}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs text-slate-400 font-medium">{game.subtitle}</div>
+                      <h3 className="text-base font-bold text-white leading-snug">
+                        {game.emoji} {game.title}
+                      </h3>
+                    </div>
                   </div>
                 </div>
 
@@ -434,15 +434,15 @@ export const GamesHub: React.FC<GamesHubProps> = ({
               </div>
 
               <div className="mt-5 pt-3.5 border-t border-slate-800 space-y-3">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   {game.id === 'bomb' ? (
                     <span className="inline-flex items-center gap-1.5 font-semibold text-rose-300">
-                      <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                      <Trophy className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
                       {highScore > 0 ? `Rekor: ${highScore}` : 'Rekor bekleniyor'}
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1.5 font-semibold text-amber-300">
-                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />
                       {starsInfo.earned}/{game.maxStars} Yıldız ({starsInfo.cleared}/{game.totalLevels})
                     </span>
                   )}
@@ -453,7 +453,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                         hasBadge ? 'text-emerald-300' : 'text-slate-500'
                       }`}
                     >
-                      {hasBadge ? <ShieldCheck className="w-3.5 h-3.5" /> : <span>{badgeInfo.icon}</span>}
+                      {hasBadge ? <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" /> : <span>{badgeInfo.icon}</span>}
                       <span>{hasBadge ? 'Rozet Açık' : badgeInfo.title}</span>
                     </span>
                   )}
@@ -462,11 +462,11 @@ export const GamesHub: React.FC<GamesHubProps> = ({
                 <button
                   type="button"
                   onClick={() => handleLaunch(game.route)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
+                  className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-500 transition cursor-pointer"
                 >
-                  <Sparkles className="w-4 h-4" />
+                  <Sparkles className="w-4 h-4" aria-hidden="true" />
                   <span>Oyna</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition" />
+                  <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition" aria-hidden="true" />
                 </button>
               </div>
             </article>
@@ -491,16 +491,16 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           <button
             type="button"
             onClick={() => handleLaunch('winforms')}
-            className="shrink-0 self-end sm:self-center px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
+            className="shrink-0 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
           >
-            Aç →
+            Stüdyoyu Aç
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-emerald-400 shrink-0">
-              <Cpu className="w-5 h-5" />
+              <Cpu className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-white">Arduino &amp; Elektronik Simülatörü</h3>
@@ -512,9 +512,9 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           <button
             type="button"
             onClick={() => handleLaunch('arduino')}
-            className="shrink-0 self-end sm:self-center px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
+            className="shrink-0 w-full sm:w-auto min-h-[44px] sm:min-h-[36px] px-3.5 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-700 border border-slate-700 cursor-pointer"
           >
-            Aç →
+            Laboratuvarı Aç
           </button>
         </div>
       </section>
