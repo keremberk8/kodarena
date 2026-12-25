@@ -23,7 +23,46 @@ function escapeHtml(text) {
     .replace(/'/g, '&#39;');
 }
 
+export function isSafeWebhookUrl(rawUrl) {
+  let parsed;
+  try {
+    parsed = new URL(String(rawUrl || '').trim());
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' || !parsed.hostname) return false;
+  const host = parsed.hostname.toLowerCase().replace(/\.$/, '').replace(/^\[|\]$/g, '');
+  if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    return false;
+  }
+  if (host === '::1' || host === '::' || host.startsWith('fe80:') || host.startsWith('fc') || host.startsWith('fd')) {
+    return false;
+  }
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map(Number);
+    if (octets.some((o) => o > 255)) return false;
+    const [a, b] = octets;
+    if (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function activeProvider() {
+  const webhookUrl = String(process.env.MAIL_WEBHOOK_URL || '').trim();
+  const webhookSecret = String(process.env.MAIL_WEBHOOK_SECRET || '').trim();
+  if (webhookUrl && webhookSecret) return 'apps_script';
+
   const brevoKey = String(process.env.BREVO_API_KEY || '').trim();
   const brevoFrom = String(process.env.BREVO_FROM || '').trim();
   if (brevoKey && brevoFrom) return 'brevo';
@@ -37,6 +76,80 @@ export function activeProvider() {
 
 export function isConfigured() {
   return activeProvider() !== 'none';
+}
+
+async function sendViaAppsScript({ to, subject, text, html }) {
+  const url = String(process.env.MAIL_WEBHOOK_URL || '').trim();
+  const secret = String(process.env.MAIL_WEBHOOK_SECRET || '').trim();
+  const fromName = String(process.env.MAIL_WEBHOOK_FROM_NAME || 'KODARENA').trim() || 'KODARENA';
+
+  if (!url || !secret) {
+    return { ok: false, provider: 'apps_script', error: 'Gmail Köprüsü yapılandırması eksik.' };
+  }
+  if (!isSafeWebhookUrl(url)) {
+    return { ok: false, provider: 'apps_script', error: 'MAIL_WEBHOOK_URL güvenli bir https:// adresi olmalı.' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), MAIL_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, {
+      method: 'POST',
+      redirect: 'follow',
+      signal: controller.signal,
+      headers: {
+        'content-type': 'application/json',
+        accept: 'application/json',
+      },
+      body: JSON.stringify({
+        secret,
+        to: String(to).trim(),
+        subject: String(subject || '').slice(0, 180),
+        text: text || '',
+        html: html || '',
+        fromName,
+      }),
+    });
+    if (!resp.ok) {
+      return {
+        ok: false,
+        provider: 'apps_script',
+        status: resp.status,
+        error: `Gmail Köprüsü gönderimi başarısız (HTTP ${resp.status}).`,
+      };
+    }
+    const rawText = await resp.text();
+    let data = null;
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      return {
+        ok: false,
+        provider: 'apps_script',
+        error: "Gmail Köprüsü JSON yanıtı döndürmedi. '/exec' URL ve 'Erişimi olanlar: Herkes' ayarını kontrol et.",
+      };
+    }
+    if (!data || data.ok !== true) {
+      return {
+        ok: false,
+        provider: 'apps_script',
+        error: typeof data?.error === 'string' ? data.error : 'Gmail Köprüsü isteği reddetti.',
+      };
+    }
+    return {
+      ok: true,
+      provider: 'apps_script',
+      remainingQuota: typeof data.remainingQuota === 'number' ? data.remainingQuota : undefined,
+    };
+  } catch {
+    return {
+      ok: false,
+      provider: 'apps_script',
+      error: 'Gmail Köprüsü servisine bağlanılamadı veya zaman aşımı oluştu.',
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function sendViaBrevo({ to, subject, text, html }) {
@@ -148,6 +261,9 @@ export async function sendMail({ to, subject, text, html }) {
   const recipient = String(to || '').trim();
   if (!recipient) {
     return { ok: false, provider, error: 'Alıcı e-posta adresi boş.' };
+  }
+  if (provider === 'apps_script') {
+    return sendViaAppsScript({ to: recipient, subject, text, html });
   }
   if (provider === 'brevo') {
     return sendViaBrevo({ to: recipient, subject, text, html });

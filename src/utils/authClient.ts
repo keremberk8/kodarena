@@ -271,7 +271,7 @@ export function computeClientScore(profile: PlayerProfile): {
 
 export interface AuthConfig {
   mailEnabled: boolean;
-  mailProvider: 'brevo' | 'resend' | 'none';
+  mailProvider: 'apps_script' | 'brevo' | 'resend' | 'none';
   emailVerificationMode: 'auto' | 'always' | 'off';
   emailVerificationRequired: boolean;
   bruteForceProtection: boolean;
@@ -313,7 +313,11 @@ export async function fetchAuthConfig(): Promise<AuthConfig> {
       return {
         mailEnabled: Boolean(data.mailEnabled),
         mailProvider:
-          data.mailProvider === 'brevo' || data.mailProvider === 'resend' ? data.mailProvider : 'none',
+          data.mailProvider === 'apps_script' ||
+          data.mailProvider === 'brevo' ||
+          data.mailProvider === 'resend'
+            ? data.mailProvider
+            : 'none',
         emailVerificationMode:
           data.emailVerificationMode === 'always' || data.emailVerificationMode === 'off'
             ? data.emailVerificationMode

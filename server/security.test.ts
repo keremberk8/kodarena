@@ -269,4 +269,83 @@ describe('free HTTP mailer provider selection and Brevo sending', () => {
     expect(body.htmlContent).not.toContain('<script>');
     expect(body.textContent).toContain('042918');
   });
+
+  it('prioritizes apps_script Gmail Bridge, blocks unsafe URLs, and handles non-JSON errors', async () => {
+    delete process.env.BREVO_API_KEY;
+    delete process.env.BREVO_FROM;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.RESEND_FROM;
+
+    process.env.MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/demo/exec';
+    process.env.MAIL_WEBHOOK_SECRET = '';
+    expect(activeProvider()).toBe('none');
+
+    process.env.MAIL_WEBHOOK_SECRET = 'kodarena-secret-key';
+    process.env.MAIL_WEBHOOK_FROM_NAME = 'KODARENA';
+    process.env.BREVO_API_KEY = 'xkeysib-fallback';
+    process.env.BREVO_FROM = 'KODARENA <club@gmail.com>';
+    expect(activeProvider()).toBe('apps_script');
+    expect(isConfigured()).toBe(true);
+
+    // Unsafe / non-HTTPS URLs rejected before fetch
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    for (const bad of [
+      'http://script.google.com/macros/s/demo/exec',
+      'https://localhost/exec',
+      'https://127.0.0.1/exec',
+      'https://169.254.169.254/latest/meta-data/',
+      'https://192.168.1.10/exec',
+    ]) {
+      process.env.MAIL_WEBHOOK_URL = bad;
+      const badRes = await sendVerificationEmail({
+        to: 'student@example.com',
+        username: 'ali',
+        code: '123456',
+      });
+      expect(badRes.ok).toBe(false);
+      expect(badRes.provider).toBe('apps_script');
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // Valid delivery sends redirect: 'follow', escaped HTML, and text
+    process.env.MAIL_WEBHOOK_URL = 'https://script.google.com/macros/s/demo/exec';
+    fetchSpy.mockResolvedValueOnce(
+      new Response(JSON.stringify({ ok: true, remainingQuota: 98 }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    const okRes = await sendVerificationEmail({
+      to: 'student@example.com',
+      username: '<b>Ali</b>',
+      code: '654321',
+      ttlMinutes: 15,
+    });
+    expect(okRes.ok).toBe(true);
+    expect(okRes.provider).toBe('apps_script');
+    const [url, init] = fetchSpy.mock.calls[0];
+    expect(url).toBe('https://script.google.com/macros/s/demo/exec');
+    expect(init?.redirect).toBe('follow');
+    const payload = JSON.parse(String(init?.body));
+    expect(payload.secret).toBe('kodarena-secret-key');
+    expect(payload.fromName).toBe('KODARENA');
+    expect(payload.html).toContain('&lt;b&gt;Ali&lt;/b&gt;');
+    expect(payload.html).not.toContain('<b>Ali</b>');
+    expect(payload.text).toContain('654321');
+
+    // Non-JSON HTML auth wall returns clear Turkish error
+    fetchSpy.mockResolvedValueOnce(
+      new Response('<html>Sign in</html>', {
+        status: 200,
+        headers: { 'Content-Type': 'text/html' },
+      })
+    );
+    const htmlRes = await sendVerificationEmail({
+      to: 'student@example.com',
+      username: 'ali',
+      code: '111222',
+    });
+    expect(htmlRes.ok).toBe(false);
+    expect(htmlRes.error).toContain('JSON');
+  });
 });
