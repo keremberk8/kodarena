@@ -56,7 +56,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   useEffect(() => {
     const run = async () => {
       if (loggedInUsername) {
-        const res = await syncLeaderboardScore(loggedInUsername, profile);
+        const res = await syncLeaderboardScore(profile);
         const wRes = await fetchWeeklyLeaderboard();
         if (wRes.ok && wRes.data) setWeeklyData(wRes.data);
         if (res.ok && res.leaderboard) {
@@ -75,7 +75,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
     sound.click();
     setSyncing(true);
     if (loggedInUsername) {
-      const res = await syncLeaderboardScore(loggedInUsername, profile);
+      const res = await syncLeaderboardScore(profile);
       const wRes = await fetchWeeklyLeaderboard();
       if (wRes.ok && wRes.data) setWeeklyData(wRes.data);
       if (res.ok && res.leaderboard) {

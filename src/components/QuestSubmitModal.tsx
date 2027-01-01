@@ -49,7 +49,6 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
     setSubmitting(true);
     const integrity = analyzeCodeIntegrity(code, language, telemetryRef.current);
     const res = await submitHomeworkForAiGrade({
-      username: username || undefined,
       questId: quest?.id,
       title: quest?.title || title,
       category,

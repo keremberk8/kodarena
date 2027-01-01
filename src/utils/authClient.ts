@@ -482,7 +482,6 @@ export async function fetchLeaderboard(): Promise<{
 }
 
 export async function syncLeaderboardScore(
-  username: string,
   profile: PlayerProfile
 ): Promise<{
   ok: boolean;
@@ -496,9 +495,8 @@ export async function syncLeaderboardScore(
     const { gamePoints } = computeClientScore(profile);
     const resp = await fetch('/api/leaderboard/sync', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify({
-        username,
         avatar: profile.avatar,
         xp: profile.xp,
         lessonsCount: profile.completedLessons?.length || 0,
@@ -561,7 +559,7 @@ export async function fetchClubConfig(): Promise<ClubConfig> {
   };
 }
 
-function adminHeaders(): Record<string, string> {
+function authHeaders(): Record<string, string> {
   const session = loadAuthSession();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (session?.token) {
@@ -576,7 +574,7 @@ export async function adminFetchOverview(): Promise<{
   error?: string;
 }> {
   try {
-    const resp = await fetch('/api/admin/overview', { headers: adminHeaders() });
+    const resp = await fetch('/api/admin/overview', { headers: authHeaders() });
     const data = await resp.json();
     if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Admin verisi alınamadı.' };
     return { ok: true, data: data as AdminOverview };
@@ -597,7 +595,7 @@ export async function adminCreateUser(payload: {
   try {
     const resp = await fetch('/api/admin/users', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -627,7 +625,7 @@ export async function adminUpdateUser(
   try {
     const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, {
       method: 'PATCH',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -641,7 +639,7 @@ export async function adminDeleteUser(username: string): Promise<{ ok: boolean; 
   try {
     const resp = await fetch(`/api/admin/users/${encodeURIComponent(username)}`, {
       method: 'DELETE',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Silinemedi.' };
@@ -658,7 +656,7 @@ export async function adminPurgeNonAdminUsers(): Promise<{
   try {
     const resp = await fetch('/api/admin/users/purge-non-admin', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok
@@ -673,7 +671,7 @@ export async function adminResetLeaderboard(): Promise<{ ok: boolean; error?: st
   try {
     const resp = await fetch('/api/admin/leaderboard/reset', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Sıfırlanamadı.' };
@@ -691,7 +689,7 @@ export async function adminCreateAnnouncement(payload: {
   try {
     const resp = await fetch('/api/admin/announcements', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -707,7 +705,7 @@ export async function adminDeleteAnnouncement(id: string): Promise<{ ok: boolean
   try {
     const resp = await fetch(`/api/admin/announcements/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Duyuru silinemedi.' };
@@ -726,7 +724,7 @@ export async function adminCreateQuest(payload: {
   try {
     const resp = await fetch('/api/admin/quests', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -742,7 +740,7 @@ export async function adminDeleteQuest(id: string): Promise<{ ok: boolean; error
   try {
     const resp = await fetch(`/api/admin/quests/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Görev silinemedi.' };
@@ -755,7 +753,7 @@ export async function adminUpdateMotd(motd: string): Promise<{ ok: boolean; erro
   try {
     const resp = await fetch('/api/admin/motd', {
       method: 'PATCH',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify({ motd }),
     });
     const data = await resp.json();
@@ -779,7 +777,7 @@ export async function adminUpdateSiteSettings(payload: {
   try {
     const resp = await fetch('/api/admin/site-settings', {
       method: 'PATCH',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -796,11 +794,14 @@ export async function adminChangePassword(
   try {
     const resp = await fetch('/api/admin/change-password', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify({ currentPassword, newPassword }),
     });
     const data = await resp.json();
-    return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Şifre değiştirilemedi.' };
+    if (!resp.ok || !data?.ok) return { ok: false, error: data?.error || 'Şifre değiştirilemedi.' };
+    const session = loadAuthSession();
+    if (session && typeof data.token === 'string') saveAuthSession({ ...session, token: data.token });
+    return { ok: true };
   } catch {
     return { ok: false, error: 'Sunucuya bağlanılamadı.' };
   }
@@ -808,7 +809,7 @@ export async function adminChangePassword(
 
 export async function adminExportBackup(): Promise<{ ok: boolean; backup?: unknown; error?: string }> {
   try {
-    const resp = await fetch('/api/admin/export', { headers: adminHeaders() });
+    const resp = await fetch('/api/admin/export', { headers: authHeaders() });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true, backup: data } : { ok: false, error: data?.error || 'Yedek alınamadı.' };
   } catch {
@@ -820,7 +821,7 @@ export async function adminImportBackup(backupJson: unknown): Promise<{ ok: bool
   try {
     const resp = await fetch('/api/admin/import', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(backupJson),
     });
     const data = await resp.json();
@@ -849,7 +850,7 @@ export async function adminCloseWeeklyLeague(): Promise<{ ok: boolean; error?: s
   try {
     const resp = await fetch('/api/admin/weekly/close', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     const data = await resp.json();
     return resp.ok && data?.ok ? { ok: true } : { ok: false, error: data?.error || 'Lig kapatılamadı.' };
@@ -859,7 +860,6 @@ export async function adminCloseWeeklyLeague(): Promise<{ ok: boolean; error?: s
 }
 
 export async function submitHomeworkForAiGrade(payload: {
-  username?: string;
   questId?: string;
   title: string;
   category: string;
@@ -880,9 +880,7 @@ export async function submitHomeworkForAiGrade(payload: {
 }> {
   try {
     const ai = loadUserAiSettings();
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-    };
+    const headers = authHeaders();
     const trimmedKey = ai.apiKey.trim();
     if (trimmedKey) {
       headers['x-user-api-key'] = trimmedKey;
@@ -913,7 +911,7 @@ export async function submitHomeworkForAiGrade(payload: {
 export async function fetchSubmissions(username?: string): Promise<HomeworkSubmission[]> {
   try {
     const q = username ? `?username=${encodeURIComponent(username)}` : '';
-    const resp = await fetch(`/api/submissions${q}`);
+    const resp = await fetch(`/api/submissions${q}`, { headers: authHeaders() });
     const data = await resp.json();
     return resp.ok && data?.ok && Array.isArray(data.submissions) ? data.submissions : [];
   } catch {
@@ -928,7 +926,7 @@ export async function adminUpdateSubmission(
   try {
     const resp = await fetch(`/api/admin/submissions/${encodeURIComponent(id)}`, {
       method: 'PATCH',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -942,7 +940,7 @@ export async function adminDeleteSubmission(id: string): Promise<{ ok: boolean }
   try {
     const resp = await fetch(`/api/admin/submissions/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     return { ok: resp.ok };
   } catch {
@@ -974,7 +972,7 @@ export async function postClubChat(payload: {
   try {
     const resp = await fetch('/api/club/chat', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -999,7 +997,7 @@ export async function adminDeleteClubChat(id: string): Promise<{ ok: boolean }> 
   try {
     const resp = await fetch(`/api/admin/chat/${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: adminHeaders(),
+      headers: authHeaders(),
     });
     return { ok: resp.ok };
   } catch {
@@ -1007,10 +1005,9 @@ export async function adminDeleteClubChat(id: string): Promise<{ ok: boolean }> 
   }
 }
 
-export async function fetchDailyPuzzle(username?: string | null): Promise<DailyPuzzleResponse | null> {
+export async function fetchDailyPuzzle(): Promise<DailyPuzzleResponse | null> {
   try {
-    const q = username ? `?username=${encodeURIComponent(username)}` : '';
-    const resp = await fetch(`/api/daily-puzzle${q}`);
+    const resp = await fetch('/api/daily-puzzle', { headers: authHeaders() });
     const data = await resp.json();
     return resp.ok && data?.ok ? (data as DailyPuzzleResponse) : null;
   } catch {
@@ -1019,7 +1016,6 @@ export async function fetchDailyPuzzle(username?: string | null): Promise<DailyP
 }
 
 export async function submitDailyPuzzle(payload: {
-  username?: string | null;
   answerIndex: number;
   elapsedSec: number;
 }): Promise<{
@@ -1036,7 +1032,7 @@ export async function submitDailyPuzzle(payload: {
   try {
     const resp = await fetch('/api/daily-puzzle/submit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();
@@ -1067,7 +1063,7 @@ export async function fetchDirectMessages(
 ): Promise<{ ok: boolean; messages: DirectMessage[]; error?: string }> {
   try {
     const q = peer ? `?${new URLSearchParams({ with: peer }).toString()}` : '';
-    const resp = await fetch(`/api/club/dm${q}`, { headers: adminHeaders() });
+    const resp = await fetch(`/api/club/dm${q}`, { headers: authHeaders() });
     const data = await resp.json();
     if (!resp.ok || !data?.ok) {
       return {
@@ -1096,7 +1092,7 @@ export async function sendDirectMessage(payload: {
   try {
     const resp = await fetch('/api/club/dm', {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: authHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();

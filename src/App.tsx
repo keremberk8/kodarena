@@ -184,7 +184,7 @@ export function App() {
   useEffect(() => {
     if (!authSession?.username) return;
     const timer = window.setTimeout(() => {
-      void syncLeaderboardScore(authSession.username, profile).then((res) => {
+      void syncLeaderboardScore(profile).then((res) => {
         if (!res.ok) return;
         if (typeof res.unlockAllMode === 'boolean' && res.unlockAllMode !== profile.unlockAllMode) {
           setProfile((prev) => ({ ...prev, unlockAllMode: Boolean(res.unlockAllMode) }));
@@ -231,7 +231,7 @@ export function App() {
       skillLevel: account.skillLevel || prev.skillLevel,
       unlockAllMode: serverUnlock,
     }));
-    void syncLeaderboardScore(account.username, profile);
+    void syncLeaderboardScore(profile);
   };
 
   const handleContinueGuest = () => {

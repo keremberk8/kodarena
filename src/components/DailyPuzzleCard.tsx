@@ -29,7 +29,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
   } | null>(null);
 
   useEffect(() => {
-    void fetchDailyPuzzle(username).then((res) => {
+    void fetchDailyPuzzle().then((res) => {
       if (res) {
         setData(res);
         if (res.solvedByUser && res.mySolve) {
@@ -64,7 +64,6 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
     setSubmitting(true);
     const elapsedSec = Math.max(1, 60 - secondsLeft);
     const resp = await submitDailyPuzzle({
-      username,
       answerIndex: idx,
       elapsedSec,
     });

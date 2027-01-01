@@ -20,6 +20,8 @@ services:
       # Guvenlik icin Render panelinden eklenmesi onerilen degiskenler:
       # - key: SESSION_SECRET        # En az 32 karakter rastgele anahtar
       # - key: ADMIN_PASSWORD        # En az 8 karakter Bas Admin sifresi
+      # - key: DATABASE_URL          # Ucretsiz Neon/PostgreSQL; yoksa veri yeniden baslatmada silinir
+      # - key: MESSAGE_ENCRYPTION_KEY  # En az 32 rastgele karakter, ozel mesajlari sifreler
       # - key: CORS_ORIGINS          # Virgul ile ayrilmis izinli originler (bos birakilirsa same-origin/Render URL kullanilir)
       #
       # Opsiyonel ucretsiz e-posta dogrulama (Brevo: 300/gun ucretsiz, ozel domain gerekmez):

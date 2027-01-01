@@ -17,7 +17,8 @@ import {
   INITIAL_CLUB_SNIPPETS,
 } from './challenges.js';
 import { getAiStatus, handleAiChat, isAiConfigured } from './aiService.js';
-import { dbGet, dbSet, getDbStatus, initDb } from './db.js';
+import { dbGet, dbSet, flushDb, getDbStatus, initDb } from './db.js';
+import { createMessageCipher, isSealed } from './messageCrypto.js';
 import {
   EMAIL_CODE_TTL_MS,
   EMAIL_RESEND_COOLDOWN_MS,
@@ -561,7 +562,7 @@ function verifySessionToken(token) {
     if (!parsed || typeof parsed.u !== 'string' || (parsed.exp && Date.now() > parsed.exp)) {
       return null;
     }
-    return { username: parsed.u, role: parsed.r || 'member' };
+    return { username: parsed.u, role: parsed.r || 'member', issuedAt: Number(parsed.iat) || 0 };
   } catch {
     return null;
   }
@@ -771,6 +772,7 @@ let clubChatStore = [
 ];
 
 let dmStore = [];
+const messageCipher = createMessageCipher(); // hatalı anahtarda sunucu bilerek açılmaz
 
 const DAILY_PUZZLES = [
   {
@@ -916,7 +918,7 @@ function saveDailyPuzzleStore() {
 }
 
 function saveDmStore() {
-  void dbSet('club_dms', dmStore);
+  void dbSet('club_dms', dmStore.map(messageCipher.seal));
 }
 
 function saveWeeklyLeagueStore() {
@@ -1216,17 +1218,9 @@ function isHeadAdminUser(user) {
 }
 
 function requireAdmin(req, res, next) {
-  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const decoded = verifySessionToken(bearer);
-  if (!decoded) {
+  const user = findAccountByToken(getBearerToken(req));
+  if (!user) {
     return res.status(401).json({ ok: false, error: 'Oturum doğrulanamadı. Tekrar giriş yap.' });
-  }
-  const user = accountsStore.find(
-    (a) => a.username.toLowerCase() === decoded.username.toLowerCase()
-  );
-  if (!user || user.banned) {
-    return res.status(403).json({ ok: false, error: 'Bu işlem için yetkin yok.' });
   }
   if (user.role !== 'superadmin' && user.role !== 'admin') {
     return res.status(403).json({ ok: false, error: 'Yalnızca kulüp yöneticileri erişebilir.' });
@@ -1242,18 +1236,24 @@ function findAccountByToken(token) {
   const user = accountsStore.find(
     (a) => a.username.toLowerCase() === decoded.username.toLowerCase()
   );
-  return user && !user.banned ? user : null;
+  if (!user || user.banned) return null;
+  // Şifre değişince veya aynı adla yeni hesap açılınca eski oturumlar geçersizdir.
+  if (decoded.issuedAt < (Number(user.sessionsValidFrom) || 0)) return null;
+  return user;
+}
+
+function getBearerToken(req) {
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  return authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 }
 
 function requireMember(req, res, next) {
-  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const user = findAccountByToken(bearer);
+  const user = findAccountByToken(getBearerToken(req));
   if (!user) {
     return res.status(401).json({
       ok: false,
       code: 'LOGIN_REQUIRED',
-      error: 'Özel mesajlar için kulüp hesabınla giriş yapmalısın.',
+      error: 'Bu işlem için kulüp hesabınla giriş yapmalısın.',
     });
   }
   req.member = user;
@@ -1263,6 +1263,23 @@ function requireMember(req, res, next) {
 // Üyenin bağlı cihazlarının bulunduğu özel socket odası (oyun odası kodlarıyla çakışmaz).
 function memberSocketRoom(username) {
   return `member:${String(username || '').toLowerCase()}`;
+}
+
+function dropMemberSockets(username) {
+  io.in(memberSocketRoom(username)).socketsLeave(memberSocketRoom(username));
+}
+
+// Silinen üyenin yazışmaları da silinir; aynı adı sonradan alan kişi onları göremez.
+function forgetMemberMessages(usernames) {
+  const gone = new Set(usernames.map((u) => u.toLowerCase()));
+  usernames.forEach(dropMemberSockets);
+  const kept = dmStore.filter(
+    (m) => !gone.has(String(m.from).toLowerCase()) && !gone.has(String(m.to).toLowerCase())
+  );
+  if (kept.length !== dmStore.length) {
+    dmStore = kept;
+    saveDmStore();
+  }
 }
 
 function verificationPepperFor(username) {
@@ -1390,6 +1407,7 @@ app.post('/api/auth/register', registerRateLimit, async (req, res) => {
     email: normalizedEmail || undefined,
     emailVerified: !normalizedEmail || mode === 'off' ? true : false,
     passwordHash: hashPassword(password),
+    sessionsValidFrom: Date.now(),
     skillLevel,
     placementRank: undefined,
     xp: 0,
@@ -1669,19 +1687,8 @@ app.get('/api/leaderboard', (_req, res) => {
   return res.json({ ok: true, leaderboard: getSortedLeaderboard() });
 });
 
-app.post('/api/leaderboard/sync', (req, res) => {
-  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
-  if (!rawName || rawName.length < 2) {
-    return res.status(400).json({ ok: false, error: 'Geçerli kullanıcı adı gerekli.' });
-  }
-  const idx = accountsStore.findIndex((a) => a.username.toLowerCase() === rawName.toLowerCase());
-  if (idx === -1) {
-    return res.status(404).json({ ok: false, error: 'Hesap bulunamadı.' });
-  }
-  const cur = accountsStore[idx];
-  if (cur.banned) {
-    return res.status(403).json({ ok: false, error: 'Askıya alınmış hesap senkronize edilemez.' });
-  }
+app.post('/api/leaderboard/sync', requireMember, (req, res) => {
+  const cur = req.member;
 
   const nextStats = {
     avatar: typeof req.body?.avatar === 'string' && req.body.avatar.trim() ? req.body.avatar.trim().slice(0, 8) : undefined,
@@ -1888,7 +1895,7 @@ const gradeRateLimit = createRateLimitMiddleware(
 
 app.post('/api/submissions/grade', gradeRateLimit, async (req, res) => {
   try {
-    const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+    const acc = findAccountByToken(getBearerToken(req)); // misafir de gönderebilir, puanı işlenmez
     const questId = typeof req.body?.questId === 'string' ? req.body.questId.trim() : '';
     const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) : 'Kulüp Ödevi';
     const category = typeof req.body?.category === 'string' ? req.body.category.trim().slice(0, 40) : 'Ödev';
@@ -1945,21 +1952,18 @@ app.post('/api/submissions/grade', gradeRateLimit, async (req, res) => {
       finalFeedback = `${graded.feedback} (Not: Yüksek kopyala-yapıştır / AI şüphesi (%${integrity.aiScore}) sebebiyle puan %40 olarak uygulandı; öğretmen gerekirse +50 bonus verebilir.)`;
     }
 
-    if (username && awardedPoints > 0) {
-      const acc = accountsStore.find((a) => a.username.toLowerCase() === username.toLowerCase());
-      if (acc && !acc.banned) {
-        rolloverWeeklyLeagueIfNeeded(false);
-        acc.bonusPoints = (acc.bonusPoints || 0) + awardedPoints;
-        acc.weeklyPoints = (acc.weeklyPoints || 0) + awardedPoints;
-        acc.totalScore = computeUnifiedScore(acc);
-        acc.updatedAt = new Date().toISOString();
-        saveAccountsStore();
-      }
+    if (acc && awardedPoints > 0) {
+      rolloverWeeklyLeagueIfNeeded(false);
+      acc.bonusPoints = (acc.bonusPoints || 0) + awardedPoints;
+      acc.weeklyPoints = (acc.weeklyPoints || 0) + awardedPoints;
+      acc.totalScore = computeUnifiedScore(acc);
+      acc.updatedAt = new Date().toISOString();
+      saveAccountsStore();
     }
 
     const submission = {
       id: nextUid('sub'),
-      username: username || 'Misafir',
+      username: acc?.username || 'Misafir',
       questId: questId || null,
       title,
       category,
@@ -1987,8 +1991,11 @@ app.post('/api/submissions/grade', gradeRateLimit, async (req, res) => {
   }
 });
 
-app.get('/api/submissions', (req, res) => {
-  const userFilter = typeof req.query?.username === 'string' ? req.query.username.trim().toLowerCase() : '';
+// Yönetici tüm teslimleri, üye yalnızca kendi teslimlerini görür.
+app.get('/api/submissions', requireMember, (req, res) => {
+  const isStaff = req.member.role === 'superadmin' || req.member.role === 'admin';
+  const requested = typeof req.query?.username === 'string' ? req.query.username : '';
+  const userFilter = (isStaff ? requested : req.member.username).trim().toLowerCase();
   const items = userFilter
     ? submissionsStore.filter((s) => String(s.username || '').toLowerCase() === userFilter)
     : submissionsStore.slice(0, 50);
@@ -2038,16 +2045,8 @@ const SUPERADMIN_CHAT_ONLY_ERROR =
   'Toplu duyuru ve sohbet panosuna yalnızca Baş Admin mesaj gönderebilir. Üyelerle konuşmak için Özel Mesajlar bölümünü kullanabilirsin.';
 
 app.post('/api/club/chat', (req, res) => {
-  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const decoded = verifySessionToken(bearer);
-  if (!decoded) {
-    return res.status(403).json({ ok: false, error: SUPERADMIN_CHAT_ONLY_ERROR });
-  }
-  const sessionUser = accountsStore.find(
-    (a) => a.username.toLowerCase() === decoded.username.toLowerCase()
-  );
-  if (!sessionUser || sessionUser.banned || sessionUser.role !== 'superadmin') {
+  const sessionUser = findAccountByToken(getBearerToken(req));
+  if (sessionUser?.role !== 'superadmin') {
     return res.status(403).json({ ok: false, error: SUPERADMIN_CHAT_ONLY_ERROR });
   }
 
@@ -2109,7 +2108,7 @@ app.delete('/api/admin/chat/:id', requireAdmin, (req, res) => {
 });
 
 app.get('/api/daily-puzzle', (req, res) => {
-  const username = typeof req.query?.username === 'string' ? req.query.username.trim().toLowerCase() : '';
+  const username = findAccountByToken(getBearerToken(req))?.username.toLowerCase() || '';
   const { dateKey, puzzle } = getTodayPuzzleData();
   const mySolve = username
     ? dailyPuzzleStore.solves.find((s) => String(s.username || '').toLowerCase() === username) || null
@@ -2134,7 +2133,8 @@ app.get('/api/daily-puzzle', (req, res) => {
 });
 
 app.post('/api/daily-puzzle/submit', (req, res) => {
-  const rawName = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
+  const acc = findAccountByToken(getBearerToken(req));
+  const rawName = acc?.username || '';
   const answerIndex = Number(req.body?.answerIndex);
   const elapsedSec = Math.max(1, Math.min(300, Number(req.body?.elapsedSec) || 60));
   const { dateKey, puzzle } = getTodayPuzzleData();
@@ -2167,12 +2167,8 @@ app.post('/api/daily-puzzle/submit', (req, res) => {
     const speedBonus = elapsedSec <= 60 ? 15 : 0;
     awardedPoints = baseReward + speedBonus;
 
-    const acc = rawName
-      ? accountsStore.find((a) => a.username.toLowerCase() === rawName.toLowerCase())
-      : null;
-
     const entry = {
-      username: acc?.username || rawName || 'Misafir',
+      username: rawName || 'Misafir',
       avatar: acc?.avatar || '🦊',
       rank,
       awardedPoints,
@@ -2184,7 +2180,7 @@ app.post('/api/daily-puzzle/submit', (req, res) => {
     saveDailyPuzzleStore();
     existingSolve = entry;
 
-    if (acc && !acc.banned) {
+    if (acc) {
       rolloverWeeklyLeagueIfNeeded(false);
       acc.bonusPoints = (acc.bonusPoints || 0) + awardedPoints;
       acc.weeklyPoints = (acc.weeklyPoints || 0) + awardedPoints;
@@ -2232,7 +2228,12 @@ app.get('/api/club/dm', requireMember, (req, res) => {
     }
     return f === me || t === me;
   });
-  return res.json({ ok: true, messages: filtered.slice(-80) });
+  const messages = filtered.slice(-80).map((m) => {
+    if (!isSealed(m)) return m;
+    const { sealed: _sealed, ...open } = m;
+    return { ...open, fromAvatar: '🔒', message: 'Bu mesaj şu an açılamıyor.' };
+  });
+  return res.json({ ok: true, messages });
 });
 
 app.post('/api/club/dm', requireMember, (req, res) => {
@@ -2357,6 +2358,7 @@ app.post('/api/admin/users', requireAdmin, (req, res) => {
     emailVerified: true,
     unlockAllMode: Boolean(req.body?.unlockAllMode),
     passwordHash: hashPassword(password),
+    sessionsValidFrom: Date.now(),
     skillLevel,
     placementRank: undefined,
     xp: Math.max(0, Number(req.body?.xp) || 0),
@@ -2420,9 +2422,7 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
       return res.status(400).json({ ok: false, error: 'Baş Admin hesabı engellenemez.' });
     }
     target.banned = req.body.banned;
-    if (target.banned) {
-      io.in(memberSocketRoom(target.username)).socketsLeave(memberSocketRoom(target.username));
-    }
+    if (target.banned) dropMemberSockets(target.username);
     if (!target.banned) target.banReason = '';
     pushAdminLog(
       req.adminUser.username,
@@ -2451,6 +2451,8 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
       return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
     }
     target.passwordHash = hashPassword(cleanNewPass);
+    target.sessionsValidFrom = Date.now();
+    dropMemberSockets(target.username);
     pushAdminLog(req.adminUser.username, 'Şifresini sıfırladı', target.username);
   }
 
@@ -2479,7 +2481,7 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
   }
   accountsStore.splice(idx, 1);
   saveAccountsStore();
-  io.in(memberSocketRoom(target.username)).socketsLeave(memberSocketRoom(target.username));
+  forgetMemberMessages([target.username]);
   pushAdminLog(req.adminUser.username, 'Kullanıcıyı sildi', target.username);
   return res.json({ ok: true, deleted: target.username });
 });
@@ -2489,7 +2491,9 @@ app.post('/api/admin/users/purge-non-admin', requireAdmin, (req, res) => {
     return res.status(403).json({ ok: false, error: 'Bu işlem yalnızca Baş Admin yetkisindedir.' });
   }
   const before = accountsStore.length;
+  const removed = accountsStore.filter((a) => !SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
   accountsStore = accountsStore.filter((a) => SUPERADMIN_USERNAMES.has(a.username.toLowerCase()));
+  forgetMemberMessages(removed.map((a) => a.username));
   const removedCount = Math.max(0, before - accountsStore.length);
   clubConfig.nonAdminPurgedV1 = true;
   saveAccountsStore();
@@ -2646,9 +2650,11 @@ app.post('/api/admin/change-password', requireAdmin, (req, res) => {
     return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
   }
   req.adminUser.passwordHash = hashPassword(newPassword.trim());
+  req.adminUser.sessionsValidFrom = Date.now();
   req.adminUser.updatedAt = new Date().toISOString();
   saveAccountsStore();
-  return res.json({ ok: true });
+  // Diğer cihazlardaki oturumlar kapanır, şifreyi değiştiren cihaz yeni token ile devam eder.
+  return res.json({ ok: true, token: createSessionToken(req.adminUser.username, req.adminUser.role) });
 });
 
 app.get('/api/admin/export', requireAdmin, (req, res) => {
@@ -4579,7 +4585,19 @@ async function bootstrapStores() {
   if (Array.isArray(dbChat) && dbChat.length > 0) clubChatStore = dbChat;
 
   const dbDms = await dbGet('club_dms', null);
-  if (Array.isArray(dbDms)) dmStore = dbDms;
+  if (Array.isArray(dbDms)) {
+    dmStore = dbDms.map(messageCipher.unseal);
+    const locked = dmStore.filter(isSealed).length;
+    if (locked > 0) {
+      console.warn(`[DM] ${locked} mesajın anahtarı yok; şifreli haliyle korunuyor.`);
+    }
+    // Eski düz kayıtları şifrele (veya MESSAGE_ENCRYPTION=off ise düz metne geri çevir).
+    const needsRewrite = messageCipher.enabled
+      ? dbDms.some((m) => !isSealed(m))
+      : dbDms.some((m, i) => isSealed(m) && !isSealed(dmStore[i]));
+    if (needsRewrite) saveDmStore();
+  }
+  console.log(`[DM] Mesaj şifreleme: ${messageCipher.enabled ? 'açık' : 'KAPALI'}`);
 
   pruneChatStores(true);
 
@@ -4599,6 +4617,15 @@ async function bootstrapStores() {
     };
   }
 }
+
+// Yeni sürüm yayınlanırken bekleyen kayıtlar yarım kalmasın.
+process.once('SIGTERM', () => {
+  const giveUp = setTimeout(() => process.exit(0), 8000);
+  void flushDb().finally(() => {
+    clearTimeout(giveUp);
+    process.exit(0);
+  });
+});
 
 bootstrapStores()
   .catch((err) => {
