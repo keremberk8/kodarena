@@ -27,6 +27,9 @@ export interface AppSettings {
 
 const APP_SETTINGS_KEY = 'kodarena_app_settings_v1';
 
+// Yeni görünümle bir kez: eski tasarım için seçilmiş ton ve vurgu rengi varsayılana döner.
+const YENI_GORUNUM_KEY = 'kodarena_yeni_gorunum_v1';
+
 const LEGACY_UI_THEME_KEY = 'kodarena_ui_theme_v1';
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
@@ -53,6 +56,8 @@ export function loadAppSettings(): AppSettings {
     const legacyUiMode: UiMode =
       window.localStorage.getItem(LEGACY_UI_THEME_KEY) === 'light' ? 'light' : 'dark';
     const raw = window.localStorage.getItem(APP_SETTINGS_KEY);
+    const ilkAcilis = !window.localStorage.getItem(YENI_GORUNUM_KEY);
+    if (ilkAcilis) window.localStorage.setItem(YENI_GORUNUM_KEY, '1');
     if (!raw) {
       return {
         ...DEFAULT_APP_SETTINGS,
@@ -60,6 +65,11 @@ export function loadAppSettings(): AppSettings {
       };
     }
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    if (ilkAcilis) {
+      delete parsed.themeTone;
+      delete parsed.accentColor;
+      window.localStorage.setItem(APP_SETTINGS_KEY, JSON.stringify(parsed));
+    }
     const resolvedUiMode: UiMode =
       parsed.uiMode === 'light' || parsed.uiMode === 'dark' ? parsed.uiMode : legacyUiMode;
     const rawAccent = parsed.accentColor as string | undefined;

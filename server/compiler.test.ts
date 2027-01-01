@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { compileAndRun, isSupportedLanguage } from './compiler.js';
+import { compileAndRun, isSupportedLanguage, wrapCsharp } from './compiler.js';
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 const mockFetch = (fn: (url: string, body: Record<string, string>) => Response) => {
@@ -30,14 +30,30 @@ describe('gerçek derleyici', () => {
     expect(sent).toBe('class Main { public static void main(String[] a) {} }');
   });
 
-  it("Main'siz C# kodunu .NET'e gönderir, satır numaraları kaymaz", async () => {
-    const spy = mockFetch(() => json({ status: '0', signal: '', program_output: 'selam\n' }));
-    const kod = 'int x = 1;\nConsole.WriteLine("selam");';
-    expect(await compileAndRun('csharp', kod)).toMatchObject({ stdout: 'selam\n', status: 'Accepted' });
-    const sent = JSON.parse(String(spy.mock.calls[0][1].body));
-    expect(sent.compiler).toMatch(/^dotnetcore/);
-    expect(sent.code.split('\n')).toHaveLength(2);
-    expect(sent.code.endsWith(kod)).toBe(true);
+  it("Main'siz C# kodunu sınıfa yerleştirir, Main'li koda dokunmaz", () => {
+    const kod = [
+      'using System.Text;',
+      'int x = Kare(3);',
+      'static int Kare(int n)',
+      '{',
+      '  return n * n; // }',
+      '}',
+      'class Kedi { public string Ad = "{"; }',
+      'if (x > 0)',
+      '{',
+      '  Console.WriteLine($"{x}");',
+      '}',
+    ].join('\n');
+    const sonuc = wrapCsharp(kod);
+    const [uyeler, govde] = sonuc.split('static void Main(string[] args) {');
+    expect(uyeler).toContain('#line 3\nstatic int Kare(int n)');
+    expect(uyeler).toContain('#line 7\nclass Kedi');
+    expect(uyeler.indexOf('using System.Text;')).toBeLessThan(uyeler.indexOf('class Program'));
+    expect(govde).toContain('#line 2\nint x = Kare(3);');
+    expect(govde).toContain('#line 10\n  Console.WriteLine($"{x}");');
+    expect(govde).not.toContain('Kedi');
+    const mainli = 'class A { static void Main() {} }';
+    expect(wrapCsharp(mainli).endsWith(mainli)).toBe(true);
   });
 
   it('derleme hatasını gösterir, iki servis de kapalıysa null döner', async () => {
