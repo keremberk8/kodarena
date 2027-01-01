@@ -487,7 +487,7 @@ app.get('/api/github/file', async (req, res) => {
 // KULÜP ÜYELİK (KAYIT / GİRİŞ), BAŞ ADMİN YÖNETİMİ & LİDERLİK TABLOSU
 // ============================================================================
 
-const ACCOUNTS_DIR = path.resolve(__dirname, 'data');
+const ACCOUNTS_DIR = path.resolve(process.env.KODARENA_DATA_DIR || path.join(__dirname, 'data'));
 const ACCOUNTS_FILE = path.join(ACCOUNTS_DIR, 'accounts.json');
 const CLUB_CONFIG_FILE = path.join(ACCOUNTS_DIR, 'club_config.json');
 const SUPERADMIN_USERNAME = 'admin';
@@ -1233,6 +1233,36 @@ function requireAdmin(req, res, next) {
   }
   req.adminUser = user;
   return next();
+}
+
+// Oturum sahibini her zaman imzalı token'dan bulur; istemcinin bildirdiği kullanıcı adına güvenilmez.
+function findAccountByToken(token) {
+  const decoded = verifySessionToken(token);
+  if (!decoded) return null;
+  const user = accountsStore.find(
+    (a) => a.username.toLowerCase() === decoded.username.toLowerCase()
+  );
+  return user && !user.banned ? user : null;
+}
+
+function requireMember(req, res, next) {
+  const authHeader = typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const user = findAccountByToken(bearer);
+  if (!user) {
+    return res.status(401).json({
+      ok: false,
+      code: 'LOGIN_REQUIRED',
+      error: 'Özel mesajlar için kulüp hesabınla giriş yapmalısın.',
+    });
+  }
+  req.member = user;
+  return next();
+}
+
+// Üyenin bağlı cihazlarının bulunduğu özel socket odası (oyun odası kodlarıyla çakışmaz).
+function memberSocketRoom(username) {
+  return `member:${String(username || '').toLowerCase()}`;
 }
 
 function verificationPepperFor(username) {
@@ -2190,12 +2220,10 @@ app.get('/api/club/members', (_req, res) => {
   return res.json({ ok: true, members });
 });
 
-app.get('/api/club/dm', (req, res) => {
-  const me = typeof req.query?.me === 'string' ? req.query.me.trim().toLowerCase() : '';
+app.get('/api/club/dm', requireMember, (req, res) => {
+  const me = req.member.username.toLowerCase();
   const peer = typeof req.query?.with === 'string' ? req.query.with.trim().toLowerCase() : '';
-  if (!me) {
-    return res.status(400).json({ ok: false, error: 'Kullanıcı adı gerekli.' });
-  }
+  res.setHeader('Cache-Control', 'no-store');
   const filtered = dmStore.filter((m) => {
     const f = String(m.from || '').toLowerCase();
     const t = String(m.to || '').toLowerCase();
@@ -2207,10 +2235,10 @@ app.get('/api/club/dm', (req, res) => {
   return res.json({ ok: true, messages: filtered.slice(-80) });
 });
 
-app.post('/api/club/dm', (req, res) => {
-  const from = typeof req.body?.from === 'string' ? req.body.from.trim().slice(0, 28) : '';
-  const fromAvatar = typeof req.body?.fromAvatar === 'string' && req.body.fromAvatar.trim() ? req.body.fromAvatar.trim().slice(0, 8) : '🦊';
-  const to = typeof req.body?.to === 'string' ? req.body.to.trim().slice(0, 28) : '';
+app.post('/api/club/dm', requireMember, (req, res) => {
+  const from = req.member.username;
+  const fromAvatar = req.member.avatar || '🦊';
+  const toName = typeof req.body?.to === 'string' ? req.body.to.trim().slice(0, 28) : '';
   const message = typeof req.body?.message === 'string' ? req.body.message.trim().slice(0, 800) : '';
   const language = VALID_SNIPPET_LANGS.has(req.body?.language) ? req.body.language : 'python';
   const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 8000) : '';
@@ -2219,9 +2247,14 @@ app.post('/api/club/dm', (req, res) => {
     return res.status(400).json({ ok: false, error: audioParsed.error });
   }
 
-  if (!from || !to || (!message && !code.trim() && !audioParsed.audioData)) {
-    return res.status(400).json({ ok: false, error: 'Gönderici, alıcı ve mesaj veya ses kaydı gerekli.' });
+  if (!toName || (!message && !code.trim() && !audioParsed.audioData)) {
+    return res.status(400).json({ ok: false, error: 'Alıcı ve mesaj veya ses kaydı gerekli.' });
   }
+  const recipient = accountsStore.find((a) => a.username.toLowerCase() === toName.toLowerCase());
+  if (!recipient) {
+    return res.status(404).json({ ok: false, error: 'Bu kullanıcı adıyla kayıtlı bir üye yok.' });
+  }
+  const to = recipient.username;
   const msg = {
     id: nextUid('dm'),
     from,
@@ -2240,7 +2273,7 @@ app.post('/api/club/dm', (req, res) => {
   if (pruned.chatChanged) saveClubChatStore();
   if (pruned.subChanged) saveSubmissionsStore();
   saveDmStore();
-  io.emit('club:dm:new', msg);
+  io.to([memberSocketRoom(from), memberSocketRoom(to)]).emit('club:dm:new', msg);
   return res.status(201).json({ ok: true, message: msg });
 });
 
@@ -2387,6 +2420,9 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
       return res.status(400).json({ ok: false, error: 'Baş Admin hesabı engellenemez.' });
     }
     target.banned = req.body.banned;
+    if (target.banned) {
+      io.in(memberSocketRoom(target.username)).socketsLeave(memberSocketRoom(target.username));
+    }
     if (!target.banned) target.banReason = '';
     pushAdminLog(
       req.adminUser.username,
@@ -2443,6 +2479,7 @@ app.delete('/api/admin/users/:username', requireAdmin, (req, res) => {
   }
   accountsStore.splice(idx, 1);
   saveAccountsStore();
+  io.in(memberSocketRoom(target.username)).socketsLeave(memberSocketRoom(target.username));
   pushAdminLog(req.adminUser.username, 'Kullanıcıyı sildi', target.username);
   return res.json({ ok: true, deleted: target.username });
 });
@@ -4082,6 +4119,9 @@ function finishBlitzGame(room) {
 // ============================================================================
 
 io.on('connection', (socket) => {
+  const member = findAccountByToken(socket.handshake.auth?.token);
+  if (member) socket.join(memberSocketRoom(member.username));
+
   socket.emit('rooms_list', getOpenRoomsSummary());
 
   socket.on('list_rooms', (cb) => {

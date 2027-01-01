@@ -1057,21 +1057,35 @@ export async function fetchClubMembers(): Promise<ClubMemberSummary[]> {
   }
 }
 
-export async function fetchDirectMessages(me: string, peer?: string): Promise<DirectMessage[]> {
+/** Socket bağlantısında üyeyi tanıtır; özel mesajlar yalnızca tanınan üyenin cihazlarına gelir. */
+export function socketAuth(cb: (data: { token?: string }) => void): void {
+  cb({ token: loadAuthSession()?.token });
+}
+
+export async function fetchDirectMessages(
+  peer?: string
+): Promise<{ ok: boolean; messages: DirectMessage[]; error?: string }> {
   try {
-    const q = new URLSearchParams({ me });
-    if (peer) q.set('with', peer);
-    const resp = await fetch(`/api/club/dm?${q.toString()}`);
+    const q = peer ? `?${new URLSearchParams({ with: peer }).toString()}` : '';
+    const resp = await fetch(`/api/club/dm${q}`, { headers: adminHeaders() });
     const data = await resp.json();
-    return resp.ok && data?.ok && Array.isArray(data.messages) ? data.messages : [];
+    if (!resp.ok || !data?.ok) {
+      return {
+        ok: false,
+        messages: [],
+        error:
+          resp.status === 401
+            ? 'Oturumunun süresi dolmuş. Özel mesajlar için çıkış yapıp tekrar giriş yap.'
+            : data?.error || 'Mesajlar yüklenemedi.',
+      };
+    }
+    return { ok: true, messages: Array.isArray(data.messages) ? data.messages : [] };
   } catch {
-    return [];
+    return { ok: false, messages: [], error: 'Sunucuya bağlanılamadı.' };
   }
 }
 
 export async function sendDirectMessage(payload: {
-  from: string;
-  fromAvatar: string;
   to: string;
   message: string;
   language?: string;
@@ -1082,7 +1096,7 @@ export async function sendDirectMessage(payload: {
   try {
     const resp = await fetch('/api/club/dm', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: adminHeaders(),
       body: JSON.stringify(payload),
     });
     const data = await resp.json();

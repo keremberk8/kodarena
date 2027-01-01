@@ -1238,6 +1238,7 @@ export const MultiplayerArena: React.FC<{
   const [copiedInviteLink, setCopiedInviteLink] = useState(false);
   const [activeDuelTarget, setActiveDuelTarget] = useState<string | null>(duelTarget || null);
   const [duelDmSent, setDuelDmSent] = useState(false);
+  const [duelDmError, setDuelDmError] = useState<string | null>(null);
 
   // Kod Hoca Arena Spikeri quote ticker
   const [spikerSeed, setSpikerSeed] = useState(0);
@@ -4834,6 +4835,11 @@ export const MultiplayerArena: React.FC<{
               <p className="text-xs text-slate-300">
                 Linki kopyalayıp arkadaşına at veya doğrudan özel mesaj (DM) ile davet yolla.
               </p>
+              {duelDmError && (
+                <p role="alert" className="text-xs text-rose-300">
+                  {duelDmError}
+                </p>
+              )}
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <button
@@ -4861,14 +4867,16 @@ export const MultiplayerArena: React.FC<{
                 onClick={async () => {
                   sound.click();
                   const r = await sendDirectMessage({
-                    from: profile.name,
-                    fromAvatar: profile.avatar,
                     to: activeDuelTarget,
                     message: `⚔️ Seni 1v1 Kod Düellosuna davet ediyorum! Oda Kodu: ${room.code} — Hemen katıl: ${window.location.origin}/?room=${room.code}`,
                   });
                   if (r.ok) {
                     sound.correct();
                     setDuelDmSent(true);
+                    setDuelDmError(null);
+                  } else {
+                    sound.wrong();
+                    setDuelDmError(r.error || 'Davet gönderilemedi.');
                   }
                 }}
                 className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 disabled:opacity-60 border border-emerald-400/40 text-xs font-bold text-emerald-200 cursor-pointer"

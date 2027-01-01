@@ -8,6 +8,7 @@ import {
   fetchClubMembers,
   fetchDirectMessages,
   sendDirectMessage,
+  socketAuth,
 } from '../../utils/authClient';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { sound } from '../../utils/sound';
@@ -275,7 +276,8 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   useEffect(() => {
     void refreshMembers();
 
-    const socket = io({ transports: ['websocket', 'polling'] });
+    if (!authUsername) return;
+    const socket = io({ transports: ['websocket', 'polling'], auth: socketAuth });
     socket.on('club:dm:new', (msg: DirectMessage) => {
       if (!msg?.id) return;
       const myLower = authorName.toLowerCase();
@@ -287,16 +289,20 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     return () => {
       socket.disconnect();
     };
-  }, [authorName, refreshMembers]);
+  }, [authUsername, authorName, refreshMembers]);
 
   useEffect(() => {
-    if (!authorName) return;
+    if (!authUsername) {
+      setDmMessages([]);
+      return;
+    }
     setDmLoading(true);
-    void fetchDirectMessages(authorName).then((list) => {
-      setDmMessages(sortChronological(list));
+    void fetchDirectMessages().then((res) => {
+      setDmMessages(sortChronological(res.messages));
+      setDmError(res.ok ? null : res.error || 'Mesajlar yüklenemedi.');
       setDmLoading(false);
     });
-  }, [authorName]);
+  }, [authUsername]);
 
   const peerList = useMemo(() => {
     const searchLower = memberSearch.trim().toLowerCase();
@@ -342,6 +348,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const handleSendDm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
+      !authUsername ||
       !selectedPeer ||
       dmSending ||
       dmVoice.isRecording ||
@@ -352,8 +359,6 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     setDmError(null);
     setDmSending(true);
     const res = await sendDirectMessage({
-      from: authorName,
-      fromAvatar: profile.avatar,
       to: selectedPeer,
       message: dmText.trim(),
       language: dmLanguage,
@@ -397,10 +402,18 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         <div className="rounded-xl border border-amber-500/35 bg-[#111827] px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
-            Şu an <strong>misafir modundasın</strong>. Kulüp üyeleri seni kendi kullanıcı adınla
-            bulup sana mesaj gönderebilsin diye <strong>Ayarlar &gt; Veri &amp; Hesap</strong>{' '}
-            bölümünden kulüp hesabınla giriş yapman önerilir.
+            Şu an <strong>misafir modundasın</strong>. Özel mesajları okumak ve göndermek için{' '}
+            <strong>Ayarlar &gt; Veri &amp; Hesap</strong> bölümünden kulüp hesabınla giriş yap.
           </span>
+        </div>
+      )}
+
+      {dmError && !selectedPeer && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-500/35 bg-rose-950/30 px-4 py-3 text-xs text-rose-200"
+        >
+          {dmError}
         </div>
       )}
 
@@ -796,6 +809,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   <button
                     type="submit"
                     disabled={
+                      !authUsername ||
                       dmSending ||
                       dmVoice.isRecording ||
                       (!dmText.trim() && !dmCode.trim() && !dmVoice.audioData)
