@@ -2750,6 +2750,8 @@ export const WinFormsStudio: React.FC<{
                           key={col}
                           type="button"
                           onClick={() => setFormBackColor(col)}
+                          aria-label={`Form rengi ${col}`}
+                          title={col}
                           className={`w-6 h-6 rounded border cursor-pointer ${
                             formBackColor === col ? 'border-indigo-400 scale-110' : 'border-slate-600'
                           }`}

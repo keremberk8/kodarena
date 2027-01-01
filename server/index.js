@@ -19,6 +19,7 @@ import {
 import { getAiStatus, handleAiChat, isAiConfigured } from './aiService.js';
 import { dbGet, dbSet, flushDb, getDbStatus, initDb } from './db.js';
 import { createMessageCipher, isSealed } from './messageCrypto.js';
+import { compileAndRun, isSupportedLanguage } from './compiler.js';
 import {
   EMAIL_CODE_TTL_MS,
   EMAIL_RESEND_COOLDOWN_MS,
@@ -290,197 +291,6 @@ app.post('/api/ai/chat', async (req, res) => {
       fallback: true,
       error: 'AI isteği sırasında sunucu hatası oluştu.',
     });
-  }
-});
-
-// ============================================================================
-// GITHUB PUBLIC PROFILE & REPO ANALYZER PROXY
-// ============================================================================
-
-const GITHUB_NAME_RE = /^[a-zA-Z0-9._-]{1,100}$/;
-const GITHUB_USER_RE = /^[a-zA-Z0-9-]{1,39}$/;
-const SKIP_TREE_PREFIXES = ['node_modules/', '.git/', 'dist/', 'build/', '.next/', 'bin/', 'obj/'];
-const SKIP_BINARY_EXT = /\.(png|jpg|jpeg|gif|webp|ico|exe|dll|pdf|zip|woff2?|ttf|eot|mp3|mp4)$/i;
-
-async function githubFetchJson(apiUrl) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  try {
-    const resp = await fetch(apiUrl, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'KODARENA-Edu-App',
-        Accept: 'application/vnd.github+json',
-      },
-    });
-    const data = await resp.json().catch(() => null);
-    return { ok: resp.ok, status: resp.status, data };
-  } catch {
-    return { ok: false, status: 504, data: null };
-  } finally {
-    clearTimeout(timeout);
-  }
-}
-
-function parseGithubRepoInput(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return null;
-  let cleaned = s
-    .replace(/^https?:\/\/(www\.)?github\.com\//i, '')
-    .replace(/\.git$/i, '')
-    .replace(/^\/+|\/+$/g, '');
-  const parts = cleaned.split('/').filter(Boolean);
-  if (parts.length < 2) return null;
-  const owner = parts[0];
-  const repo = parts[1];
-  if (!GITHUB_USER_RE.test(owner) || !GITHUB_NAME_RE.test(repo)) return null;
-  return { owner, repo };
-}
-
-app.get('/api/github/user/:username', async (req, res) => {
-  const username = String(req.params.username || '').trim();
-  if (!GITHUB_USER_RE.test(username)) {
-    return res.status(400).json({ error: 'Geçersiz GitHub kullanıcı adı.' });
-  }
-  const [userRes, reposRes] = await Promise.all([
-    githubFetchJson(`https://api.github.com/users/${encodeURIComponent(username)}`),
-    githubFetchJson(
-      `https://api.github.com/users/${encodeURIComponent(username)}/repos?sort=updated&per_page=12`
-    ),
-  ]);
-  if (!userRes.ok || !userRes.data) {
-    const msg =
-      userRes.status === 404
-        ? 'GitHub kullanıcısı bulunamadı.'
-        : userRes.status === 403
-        ? 'GitHub genel API hız sınırına ulaşıldı, birazdan tekrar dene.'
-        : 'GitHub profili alınamadı.';
-    return res.status(userRes.status || 502).json({ error: msg });
-  }
-  const u = userRes.data;
-  const repos = Array.isArray(reposRes.data)
-    ? reposRes.data.map((r) => ({
-        name: r.name,
-        full_name: r.full_name,
-        description: r.description || '',
-        language: r.language || '',
-        stargazers_count: r.stargazers_count || 0,
-        forks_count: r.forks_count || 0,
-        html_url: r.html_url,
-        updated_at: r.updated_at,
-        default_branch: r.default_branch || 'main',
-      }))
-    : [];
-  return res.json({
-    login: u.login,
-    name: u.name || u.login,
-    avatar_url: u.avatar_url,
-    bio: u.bio || '',
-    html_url: u.html_url,
-    public_repos: u.public_repos ?? repos.length,
-    followers: u.followers ?? 0,
-    following: u.following ?? 0,
-    repos,
-  });
-});
-
-app.get('/api/github/repo', async (req, res) => {
-  const parsed = parseGithubRepoInput(req.query.url);
-  if (!parsed) {
-    return res.status(400).json({
-      error: 'Geçerli bir GitHub repo linki gir (ör. https://github.com/kullanici/proje).',
-    });
-  }
-  const { owner, repo } = parsed;
-  const repoRes = await githubFetchJson(
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`
-  );
-  if (!repoRes.ok || !repoRes.data) {
-    const msg =
-      repoRes.status === 404
-        ? 'Repo bulunamadı veya gizli (private).'
-        : repoRes.status === 403
-        ? 'GitHub genel API hız sınırına ulaşıldı, birazdan tekrar dene.'
-        : 'Repo bilgileri alınamadı.';
-    return res.status(repoRes.status || 502).json({ error: msg });
-  }
-  const meta = repoRes.data;
-  const branch = meta.default_branch || 'main';
-  const [treeRes, readmeRes] = await Promise.all([
-    githubFetchJson(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch)}?recursive=1`
-    ),
-    githubFetchJson(
-      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/readme`
-    ),
-  ]);
-
-  const rawTree = Array.isArray(treeRes.data?.tree) ? treeRes.data.tree : [];
-  const files = rawTree
-    .filter((item) => {
-      if (item?.type !== 'blob' || typeof item.path !== 'string') return false;
-      if (SKIP_TREE_PREFIXES.some((pre) => item.path.startsWith(pre))) return false;
-      if (SKIP_BINARY_EXT.test(item.path)) return false;
-      return true;
-    })
-    .slice(0, 100)
-    .map((item) => ({ path: item.path, size: item.size || 0 }));
-
-  let readme = '';
-  if (readmeRes.ok && typeof readmeRes.data?.content === 'string') {
-    try {
-      readme = Buffer.from(readmeRes.data.content, 'base64').toString('utf8').slice(0, 6000);
-    } catch {
-      readme = '';
-    }
-  }
-
-  return res.json({
-    owner,
-    repo,
-    full_name: meta.full_name,
-    description: meta.description || '',
-    language: meta.language || '',
-    stargazers_count: meta.stargazers_count || 0,
-    forks_count: meta.forks_count || 0,
-    default_branch: branch,
-    html_url: meta.html_url,
-    files,
-    readme,
-  });
-});
-
-app.get('/api/github/file', async (req, res) => {
-  const owner = String(req.query.owner || '').trim();
-  const repo = String(req.query.repo || '').trim();
-  const filePath = String(req.query.path || '').trim().replace(/^\/+/, '');
-  if (!GITHUB_USER_RE.test(owner) || !GITHUB_NAME_RE.test(repo) || !filePath || filePath.includes('..')) {
-    return res.status(400).json({ error: 'Geçersiz dosya parametresi.' });
-  }
-  const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-  const fileRes = await githubFetchJson(
-    `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/contents/${encodedPath}`
-  );
-  if (!fileRes.ok || !fileRes.data) {
-    return res.status(fileRes.status || 404).json({ error: 'Dosya içeriği alınamadı.' });
-  }
-  if (typeof fileRes.data.content !== 'string') {
-    return res.status(400).json({ error: 'Bu dosya metin olarak okunamıyor (çok büyük veya ikili dosya).' });
-  }
-  try {
-    const fullUtf8 = Buffer.from(fileRes.data.content, 'base64').toString('utf8');
-    const totalLines = fullUtf8.split('\n').length;
-    const truncated = fullUtf8.length > 32000;
-    const content = fullUtf8.slice(0, 32000);
-    return res.json({
-      path: filePath,
-      size: fileRes.data.size || fullUtf8.length,
-      totalLines,
-      truncated,
-      content,
-    });
-  } catch {
-    return res.status(500).json({ error: 'Dosya çözümlenemedi.' });
   }
 });
 
@@ -2278,15 +2088,6 @@ app.post('/api/club/dm', requireMember, (req, res) => {
   return res.status(201).json({ ok: true, message: msg });
 });
 
-const JUDGE0_LANG_IDS = {
-  python: 71,
-  csharp: 51,
-  cpp: 54,
-  java: 62,
-  javascript: 63,
-  typescript: 74,
-};
-
 const codeExecRateLimit = createRateLimitMiddleware(
   codeExecLimiter,
   (retry) => `Çok sık kod çalıştırıldı. ${retry} saniye sonra tekrar dene.`
@@ -2296,41 +2097,17 @@ app.post('/api/code/execute', codeExecRateLimit, async (req, res) => {
   const language = typeof req.body?.language === 'string' ? req.body.language : 'python';
   const code = typeof req.body?.code === 'string' ? req.body.code.slice(0, 30000) : '';
   const stdin = typeof req.body?.stdin === 'string' ? req.body.stdin.slice(0, 4000) : '';
-  const langId = JUDGE0_LANG_IDS[language];
-  if (!langId || !code.trim()) {
+  if (!isSupportedLanguage(language) || !code.trim()) {
     return res.status(400).json({ ok: false, error: 'Geçerli dil ve kod gerekli.' });
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 18000);
-  try {
-    const resp = await fetch('https://ce.judge0.com/submissions?base64_encoded=false&wait=true', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        language_id: langId,
-        source_code: code,
-        stdin,
-      }),
+  const result = await compileAndRun(language, code, stdin);
+  if (!result) {
+    return res.status(502).json({
+      ok: false,
+      error: 'Gerçek derleyici servisleri şu an yanıt vermiyor. Hızlı motorla çalıştırabilirsin.',
     });
-    const data = await resp.json().catch(() => null);
-    if (!resp.ok || !data) {
-      return res.status(502).json({ ok: false, error: 'Gerçek derleyici servisine ulaşılamadı.' });
-    }
-    return res.json({
-      ok: true,
-      stdout: data.stdout || '',
-      stderr: data.stderr || '',
-      compileOutput: data.compile_output || '',
-      message: data.message || '',
-      status: data.status?.description || 'Completed',
-      time: data.time || null,
-    });
-  } catch {
-    return res.status(504).json({ ok: false, error: 'Derleyici zaman aşımına uğradı.' });
-  } finally {
-    clearTimeout(timer);
   }
+  return res.json({ ok: true, ...result });
 });
 
 app.post('/api/admin/users', requireAdmin, (req, res) => {
