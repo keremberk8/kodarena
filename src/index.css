@@ -1105,3 +1105,12 @@
   background: #04161b;
   color: #a9c3c8;
 }
+
+/* != ve => gibi işaretler yazıldığı gibi görünsün; birleşik hali yeni başlayanı şaşırtır. */
+code,
+pre,
+textarea,
+.code-font,
+.font-mono {
+  font-variant-ligatures: none;
+}

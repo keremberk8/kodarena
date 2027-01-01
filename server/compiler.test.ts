@@ -30,6 +30,16 @@ describe('gerçek derleyici', () => {
     expect(sent).toBe('class Main { public static void main(String[] a) {} }');
   });
 
+  it("Main'siz C# kodunu .NET'e gönderir, satır numaraları kaymaz", async () => {
+    const spy = mockFetch(() => json({ status: '0', signal: '', program_output: 'selam\n' }));
+    const kod = 'int x = 1;\nConsole.WriteLine("selam");';
+    expect(await compileAndRun('csharp', kod)).toMatchObject({ stdout: 'selam\n', status: 'Accepted' });
+    const sent = JSON.parse(String(spy.mock.calls[0][1].body));
+    expect(sent.compiler).toMatch(/^dotnetcore/);
+    expect(sent.code.split('\n')).toHaveLength(2);
+    expect(sent.code.endsWith(kod)).toBe(true);
+  });
+
   it('derleme hatasını gösterir, iki servis de kapalıysa null döner', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     mockFetch((url) =>
