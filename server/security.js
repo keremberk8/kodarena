@@ -391,7 +391,8 @@ export function hashVerificationCode(code, salt, pepper = '') {
 export function createEmailVerificationRecord(
   pepper = '',
   ttlMs = EMAIL_CODE_TTL_MS,
-  now = Date.now()
+  now = Date.now(),
+  previous = null
 ) {
   const code = generateVerificationCode();
   const salt = crypto.randomBytes(16).toString('hex');
@@ -406,8 +407,26 @@ export function createEmailVerificationRecord(
       createdAt: new Date(now).toISOString(),
       sentAt: now,
       expiresAt: now + ttlMs,
+      // Yeni kod istenince gelen kutusundaki önceki kod da kendi süresi dolana kadar geçer.
+      ...(previous && previous.expiresAt > now
+        ? {
+            previous: {
+              codeHash: previous.codeHash,
+              salt: previous.salt,
+              expiresAt: previous.expiresAt,
+            },
+          }
+        : {}),
     },
   };
+}
+
+function codeMatches(stored, cleanCode, pepper) {
+  const expectedHex = String(stored?.codeHash || '');
+  if (!expectedHex || expectedHex.length % 2 !== 0 || !HEX_RE.test(expectedHex)) return false;
+  const expectedBuf = Buffer.from(expectedHex, 'hex');
+  const actualBuf = Buffer.from(hashVerificationCode(cleanCode, String(stored.salt || ''), pepper), 'hex');
+  return expectedBuf.length === actualBuf.length && crypto.timingSafeEqual(expectedBuf, actualBuf);
 }
 
 export function verifyEmailVerificationCode(record, inputCode, pepper = '', now = Date.now()) {
@@ -434,10 +453,9 @@ export function verifyEmailVerificationCode(record, inputCode, pepper = '', now 
     return { ok: false, reason: 'corrupt', exhausted: true };
   }
 
-  const actualHex = hashVerificationCode(cleanCode, salt, pepper);
-  const expectedBuf = Buffer.from(expectedHex, 'hex');
-  const actualBuf = Buffer.from(actualHex, 'hex');
-  if (expectedBuf.length !== actualBuf.length || !crypto.timingSafeEqual(expectedBuf, actualBuf)) {
+  const previousOk =
+    Number(record.previous?.expiresAt) >= now && codeMatches(record.previous, cleanCode, pepper);
+  if (!codeMatches(record, cleanCode, pepper) && !previousOk) {
     const nextAttempts = attempts + 1;
     record.attempts = nextAttempts;
     return {

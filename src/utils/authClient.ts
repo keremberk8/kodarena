@@ -464,6 +464,55 @@ export async function resendVerificationEmail(payload: {
   }
 }
 
+export async function requestPasswordReset(
+  identifier: string
+): Promise<{ ok: boolean; cooldownSeconds?: number; retryAfter?: number; message?: string; error?: string }> {
+  try {
+    const resp = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, retryAfter: parseRetryAfter(resp, data), error: data?.error || 'Kod istenemedi.' };
+    }
+    return { ok: true, cooldownSeconds: Number(data.cooldownSeconds) || 60, message: data.message };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function resetPassword(payload: {
+  identifier: string;
+  code: string;
+  newPassword: string;
+}): Promise<AuthActionResult> {
+  try {
+    const resp = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return {
+        ok: false,
+        retryAfter: parseRetryAfter(resp, data),
+        error: data?.error || 'Şifre değiştirilemedi.',
+      };
+    }
+    return {
+      ok: true,
+      account: data.account as AuthAccount | undefined,
+      token: typeof data.token === 'string' ? data.token : undefined,
+      message: typeof data.message === 'string' ? data.message : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
 export async function fetchLeaderboard(): Promise<{
   ok: boolean;
   leaderboard: AuthAccount[];

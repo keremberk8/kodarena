@@ -13,6 +13,7 @@ import {
 import { hasUserApiKey } from '../utils/aiSettings';
 import { sound } from '../utils/sound';
 import { MascotAnimator } from './MascotAnimator';
+import { SifreYenile } from './SifreYenile';
 import {
   AlertCircle,
   ArrowLeft,
@@ -47,7 +48,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onOpenAiSettings,
 }) => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [step, setStep] = useState<'credentials' | 'verify'>('credentials');
+  const [step, setStep] = useState<'credentials' | 'verify' | 'reset'>('credentials');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -273,6 +274,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 message={
                   step === 'verify'
                     ? 'E-posta kutunu kontrol et, 6 haneli kodu gir ve hemen başlayalım!'
+                    : step === 'reset'
+                    ? 'Dert etme, mailine bir kod atalım, yeni şifreni seç, devam edelim!'
                     : 'Aferimm aslanıımm! Giriş yap veya hesap aç, puanları topla, sıralamada zirveye çık!'
                 }
                 size="md"
@@ -312,7 +315,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
         {/* Right: Clean Login / Register / Email Verification Card */}
         <div className="md:col-span-7 rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-7 space-y-5 min-w-0">
-          {step === 'verify' ? (
+          {step === 'reset' ? (
+            <SifreYenile
+              ilkKimlik={username.trim()}
+              onGeri={() => setStep('credentials')}
+              onAuthenticated={onAuthenticated}
+            />
+          ) : step === 'verify' ? (
             <form onSubmit={handleVerifySubmit} method="POST" className="space-y-4">
               <div className="flex items-center gap-2.5">
                 <div className="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 flex items-center justify-center shrink-0">
@@ -331,7 +340,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   Doğrulama Kodu
                 </label>
                 <p id="verify-code-hint" className="text-xs text-slate-400 leading-relaxed">
-                  Gelen kutundaki (ve gerekirse spam klasöründeki) 6 haneli kodu gir. Kod 15 dakika geçerlidir.
+                  Konusu &quot;KODARENA&quot; ile başlayan en son maildeki kodu yaz, gelmediyse spam klasörüne bak.
+                  Başka siteden gelen kod burada çalışmaz. Kod 15 dakika geçerlidir.
                 </p>
                 <input
                   id="verify-code-input"
@@ -339,8 +349,6 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   type="text"
                   inputMode="numeric"
                   autoComplete="one-time-code"
-                  pattern="\d{6}"
-                  maxLength={6}
                   enterKeyHint="done"
                   aria-describedby="verify-code-hint"
                   value={verifyCode}
@@ -520,7 +528,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     />
                     {authConfig.mailEnabled && (
                       <p className="text-[11px] text-slate-400">
-                        E-posta girersen hesabını doğrulaman için 6 haneli kod gönderilir.
+                        E-posta girersen 6 haneli kodla doğrularsın. Şifreni unutursan da bu adresle yenilersin.
                       </p>
                     )}
                   </div>
@@ -557,6 +565,20 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       )}
                     </button>
                   </div>
+                  {tab === 'login' && authConfig.mailEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.click();
+                        setError(null);
+                        setNotice(null);
+                        setStep('reset');
+                      }}
+                      className="inline-flex items-center min-h-[44px] sm:min-h-[32px] text-xs text-slate-300 hover:text-white underline cursor-pointer"
+                    >
+                      Şifremi unuttum
+                    </button>
+                  )}
                 </div>
 
                 {tab === 'register' && (

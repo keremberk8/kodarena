@@ -37,6 +37,7 @@ import {
 import {
   activeProvider as getMailProvider,
   isConfigured as isMailConfigured,
+  sendPasswordResetEmail,
   sendVerificationEmail,
 } from './mailer.js';
 
@@ -100,6 +101,10 @@ const registerLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 })
 const verifyLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 const resendLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
 const resendCooldownMap = new Map(); // normalized identifier -> lastSentAt ms
+const forgotLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 5 });
+const resetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
+// Hesap başına günlük sınır: gelen kutusu dolmasın, günlük mail hakkı bitmesin.
+const resetMailLimiter = createRateLimiter({ windowMs: 24 * 60 * 60 * 1000, max: 5 });
 const codeExecLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 20 });
 const gradeLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 15 });
 
@@ -1096,6 +1101,10 @@ function verificationPepperFor(username) {
   return `${SESSION_SECRET}:${String(username || '').toLowerCase()}`;
 }
 
+function passwordResetPepperFor(username) {
+  return `sifre:${verificationPepperFor(username)}`;
+}
+
 function findAccountByIdentifier(identifier) {
   const clean = String(identifier || '').trim().toLowerCase();
   if (!clean) return null;
@@ -1136,6 +1145,14 @@ const verifyRateLimit = createRateLimitMiddleware(
 const resendRateLimit = createRateLimitMiddleware(
   resendLimiter,
   (retry) => `Çok sık doğrulama kodu istendi. ${retry} saniye sonra tekrar dene.`
+);
+const forgotRateLimit = createRateLimitMiddleware(
+  forgotLimiter,
+  (retry) => `Çok sık şifre yenileme kodu istendi. ${retry} saniye sonra tekrar dene.`
+);
+const resetRateLimit = createRateLimitMiddleware(
+  resetLimiter,
+  (retry) => `Çok fazla kod denemesi yapıldı. ${retry} saniye sonra tekrar dene.`
 );
 
 app.get('/api/auth/config', (_req, res) => {
@@ -1407,7 +1424,7 @@ app.post('/api/auth/verify-email', verifyRateLimit, (req, res) => {
         ? 'Doğrulama kodunun süresi dolmuş. Yeni kod iste.'
         : check.reason === 'max_attempts'
         ? 'Maksimum hatalı deneme sayısına ulaşıldı. Yeni doğrulama kodu iste.'
-        : 'Doğrulama kodu hatalı.';
+        : 'Bu kod tutmadı. Konusu "KODARENA" ile başlayan en son maildeki kodu yaz.';
     return res.status(400).json({ ok: false, error: msg });
   }
 
@@ -1477,7 +1494,8 @@ app.post('/api/auth/resend-verification', resendRateLimit, async (req, res) => {
   const { code, record: verificationRec } = createEmailVerificationRecord(
     verificationPepperFor(found.username),
     EMAIL_CODE_TTL_MS,
-    now
+    now,
+    found.emailVerification
   );
   found.emailVerification = verificationRec;
   found.updatedAt = new Date(now).toISOString();
@@ -1491,6 +1509,118 @@ app.post('/api/auth/resend-verification', resendRateLimit, async (req, res) => {
   });
 
   return res.json({ ok: true, cooldownSeconds: 60, message: genericMessage });
+});
+
+// Şifremi unuttum: hesap var mı yok mu cevaptan ve süresinden anlaşılmaz, mail cevaptan sonra gider.
+app.post('/api/auth/forgot-password', forgotRateLimit, (req, res) => {
+  const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim().slice(0, 254) : '';
+  if (!identifier) {
+    return res.status(400).json({ ok: false, error: 'Kullanıcı adını veya e-postanı yaz.' });
+  }
+  if (!isMailConfigured()) {
+    return res.status(503).json({ ok: false, error: 'Şu anda mail gönderilemiyor. Yöneticiye haber ver.' });
+  }
+  res.json({
+    ok: true,
+    cooldownSeconds: 60,
+    message: 'Bu bilgiyle kayıtlı ve e-postası olan bir hesap varsa 6 haneli kod gönderildi.',
+  });
+  setImmediate(() => void sendPasswordResetCode(identifier));
+  return undefined;
+});
+
+async function sendPasswordResetCode(identifier) {
+  try {
+    const found = findAccountByIdentifier(identifier);
+    if (!found || !found.email || found.banned) return;
+    const now = Date.now();
+    if (now - (Number(found.passwordReset?.sentAt) || 0) < EMAIL_RESEND_COOLDOWN_MS) return;
+    if (!resetMailLimiter.consume(found.username.toLowerCase()).allowed) return;
+
+    const { code, record } = createEmailVerificationRecord(
+      passwordResetPepperFor(found.username),
+      EMAIL_CODE_TTL_MS,
+      now,
+      found.passwordReset
+    );
+    found.passwordReset = record;
+    saveAccountsStore();
+    const sent = await sendPasswordResetEmail({
+      to: found.email,
+      username: found.username,
+      code,
+      ttlMinutes: 15,
+    });
+    if (!sent.ok) console.warn('[MAIL] Şifre yenileme maili gönderilemedi:', sent.error);
+  } catch (err) {
+    console.warn('[MAIL] Şifre yenileme kodu hazırlanamadı:', err?.message || err);
+  }
+}
+
+app.post('/api/auth/reset-password', resetRateLimit, (req, res) => {
+  const clientIp = getClientIp(req);
+  const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim().slice(0, 254) : '';
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  if (!identifier || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ ok: false, error: 'Mailindeki 6 haneli kodu yaz.' });
+  }
+  if (newPassword.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
+  }
+
+  const tooMany = (retryAfter) => {
+    res.setHeader('Retry-After', String(retryAfter));
+    return res.status(429).json({
+      ok: false,
+      code: 'TOO_MANY_ATTEMPTS',
+      retryAfter,
+      error: `Çok fazla hatalı kod denemesi. ${retryAfter} saniye sonra tekrar dene.`,
+    });
+  };
+  const guardCheck = bruteForceGuard.check(clientIp, identifier, 'reset');
+  if (!guardCheck.allowed) return tooMany(guardCheck.retryAfter);
+
+  const found = findAccountByIdentifier(identifier);
+  const check = found?.passwordReset
+    ? verifyEmailVerificationCode(found.passwordReset, code, passwordResetPepperFor(found.username))
+    : { ok: false, exhausted: false };
+  if (!check.ok) {
+    if (found?.passwordReset) {
+      // sentAt kalır ki deneme hakkı bitince hemen yeni kod istenemesin.
+      if (check.exhausted) found.passwordReset = { sentAt: found.passwordReset.sentAt };
+      saveAccountsStore();
+    }
+    const fail = bruteForceGuard.recordFailure(clientIp, identifier, 'reset');
+    if (fail.locked) return tooMany(fail.retryAfter);
+    return res.status(400).json({
+      ok: false,
+      error: 'Kod hatalı veya süresi dolmuş. En son gelen maildeki kodu dene ya da yeni kod iste.',
+    });
+  }
+
+  found.passwordHash = hashPassword(newPassword);
+  found.sessionsValidFrom = Date.now();
+  delete found.passwordReset;
+  // Kod bu adrese gittiği için adres de doğrulanmış olur.
+  found.emailVerified = true;
+  delete found.emailVerification;
+  found.updatedAt = new Date().toISOString();
+  saveAccountsStore();
+  dropMemberSockets(found.username);
+  bruteForceGuard.recordSuccess(clientIp, identifier, 'reset');
+
+  if (found.banned) {
+    return res.json({ ok: true, message: 'Şifren değişti.' });
+  }
+  const board = getSortedLeaderboard();
+  const me = board.find((x) => x.username.toLowerCase() === found.username.toLowerCase());
+  return res.json({
+    ok: true,
+    token: createSessionToken(found.username, found.role || 'member'),
+    account: me || toPublicAccount(found, 0),
+    message: 'Şifren değişti.',
+  });
 });
 
 app.get('/api/leaderboard', (_req, res) => {
