@@ -578,6 +578,39 @@
     color: #E6F0F1 !important;
   }
 
+  /* Kod blokları açık temada da gece zeminli; içindeki yazılar koyu temadaki tonunda kalır. */
+  html[data-theme="light"] pre[class]:not(.koyu-alan *) {
+    color: #E6F0F1 !important;
+  }
+  html[data-theme="light"] pre .text-white:not(.koyu-alan *),
+  html[data-theme="light"] pre .text-slate-100:not(.koyu-alan *),
+  html[data-theme="light"] pre .text-slate-200:not(.koyu-alan *),
+  html[data-theme="light"] pre .text-slate-300:not(.koyu-alan *) {
+    color: #E6F0F1 !important;
+  }
+  html[data-theme="light"] pre .text-slate-400:not(.koyu-alan *),
+  html[data-theme="light"] pre .text-slate-500:not(.koyu-alan *) {
+    color: #A8C1C6 !important;
+  }
+  html[data-theme="light"] pre [class*="text-emerald-"]:not(.koyu-alan *) {
+    color: #6EE7B7 !important;
+  }
+  html[data-theme="light"] pre [class*="text-amber-"]:not(.koyu-alan *) {
+    color: #FCD34D !important;
+  }
+  html[data-theme="light"] pre [class*="text-rose-"]:not(.koyu-alan *) {
+    color: #FDA4AF !important;
+  }
+  html[data-theme="light"] pre [class*="text-indigo-"]:not(.koyu-alan *),
+  html[data-theme="light"] pre [class*="text-blue-"]:not(.koyu-alan *),
+  html[data-theme="light"] pre [class*="text-sky-"]:not(.koyu-alan *),
+  html[data-theme="light"] pre [class*="text-cyan-"]:not(.koyu-alan *) {
+    color: #9FD8E3 !important;
+  }
+  html[data-theme="light"] pre [class*="text-violet-"]:not(.koyu-alan *) {
+    color: #C4B5FD !important;
+  }
+
   html.reduce-motion *,
   html.reduce-motion *::before,
   html.reduce-motion *::after {
