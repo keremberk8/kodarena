@@ -185,6 +185,8 @@ export function App() {
     if (!authSession?.username) return;
     const timer = window.setTimeout(() => {
       void syncLeaderboardScore(profile).then((res) => {
+        // Oturum bitmişse girişli görünmeye devam etme; puanlar sessizce işlenmez kalırdı.
+        if (res.sessionExpired && loadAuthSession()?.token === authSession.token) handleLogout();
         if (!res.ok) return;
         if (typeof res.unlockAllMode === 'boolean' && res.unlockAllMode !== profile.unlockAllMode) {
           setProfile((prev) => ({ ...prev, unlockAllMode: Boolean(res.unlockAllMode) }));

@@ -485,6 +485,8 @@ export async function syncLeaderboardScore(
   profile: PlayerProfile
 ): Promise<{
   ok: boolean;
+  /** Sunucu oturumu artık tanımıyor: üye yeniden giriş yapmalı. */
+  sessionExpired?: boolean;
   totalScore?: number;
   rank?: number;
   role?: UserRole;
@@ -508,7 +510,7 @@ export async function syncLeaderboardScore(
       }),
     });
     const data = await resp.json();
-    if (!resp.ok || !data?.ok) return { ok: false };
+    if (!resp.ok || !data?.ok) return { ok: false, sessionExpired: resp.status === 401 };
     return {
       ok: true,
       totalScore: data.totalScore,
