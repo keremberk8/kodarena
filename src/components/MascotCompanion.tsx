@@ -698,12 +698,12 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
     const curiousBadge = BADGE_CATALOG.curious_mind;
     const isAiReady = hasByok || aiConfigured;
     return (
-      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[430px] h-[min(84vh,640px)] flex flex-col rounded-xl bg-[#111827] border border-slate-800 shadow-xl overflow-hidden animate-pop">
+      <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] sm:w-[430px] h-[min(84vh,640px)] flex flex-col rounded-xl bg-yuzey border border-slate-800 shadow-xl overflow-hidden animate-pop">
         {/* Header */}
-        <div className="relative px-4 py-3 bg-[#0B0F17] border-b border-slate-800">
+        <div className="relative px-4 py-3 bg-kuyu border-b border-slate-800">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative shrink-0 w-11 h-11 rounded-lg bg-[#111827] border border-slate-800 flex items-center justify-center overflow-hidden">
+              <div className="relative shrink-0 w-11 h-11 rounded-lg bg-yuzey border border-slate-800 flex items-center justify-center overflow-hidden">
                 <MascotAnimator
                   characterSrc={spriteUrl}
                   state={
@@ -753,7 +753,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                 type="button"
                 onClick={handleOpenAiSettingsFromMascot}
                 title="API Anahtarı & Model Seç"
-                className="p-1.5 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
+                className="p-1.5 rounded-lg bg-yuzey hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white transition-colors cursor-pointer"
                 aria-label="AI Ayarları"
               >
                 <KeyRound className="w-3.5 h-3.5" />
@@ -762,7 +762,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                 type="button"
                 onClick={handleCycleLanguage}
                 title="Örnek kod dilini değiştir"
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-800 bg-yuzey hover:bg-slate-800 text-slate-200 text-xs font-medium transition-colors cursor-pointer"
               >
                 <span>{langMeta.icon}</span>
                 <span>{langMeta.short}</span>
@@ -779,7 +779,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           </div>
 
           {/* Drawer Tabs (Sohbet & Kostüm only) */}
-          <div className="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-[#111827] border border-slate-800">
+          <div className="mt-3 grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-yuzey border border-slate-800">
             <button
               type="button"
               onClick={() => {
@@ -927,7 +927,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                         )}
 
                         {msg.requiresPersonalKey && (
-                          <div className="rounded-lg bg-[#0B0F17] border border-slate-700 p-2.5 space-y-2">
+                          <div className="rounded-lg bg-kuyu border border-slate-700 p-2.5 space-y-2">
                             <div className="text-[11px] text-slate-200 leading-relaxed">
                               🔑 {msg.aiFallbackNote || 'Gerçek yapay zeka yanıtları için kendi API anahtarını ekle.'}
                             </div>
@@ -1048,7 +1048,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         {drawerTab === 'wardrobe' && (
           <div className="flex-1 overflow-y-auto p-3.5 space-y-3.5">
             {/* Live Preview Stage */}
-            <div className="relative rounded-xl bg-[#0B0F17] border border-slate-800 p-3.5 flex items-center gap-3.5 overflow-hidden">
+            <div className="relative rounded-xl bg-kuyu border border-slate-800 p-3.5 flex items-center gap-3.5 overflow-hidden">
               <div className="relative shrink-0 w-24 h-24 flex items-center justify-center">
                 <div className="absolute bottom-1 w-14 h-2.5 rounded-full bg-slate-950/60" />
                 <AnimatedMascot
@@ -1080,7 +1080,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
               className={`w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg border transition-colors cursor-pointer ${
                 profile.mascotOutfit === 'auto'
                   ? 'bg-indigo-600/15 border-indigo-500 text-white'
-                  : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                  : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
               }`}
             >
               <div className="flex items-center gap-2.5 text-left">
@@ -1112,7 +1112,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                     className={`group relative flex flex-col items-center p-2.5 rounded-lg border text-center transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-indigo-600/15 border-indigo-500'
-                        : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 hover:border-slate-700'
                     }`}
                   >
                     {isSelected && (
@@ -1148,7 +1148,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
   // ============================================================================
   if (minimized) {
     return (
-      <div className="fixed bottom-3 right-3 z-30 flex items-center gap-1 rounded-full bg-[#18181B] border border-zinc-700 p-1 shadow-md">
+      <div className="fixed bottom-3 right-3 z-30 flex items-center gap-1 rounded-full bg-yuzey border border-zinc-700 p-1 shadow-md">
         <button
           type="button"
           onClick={() => handleOpenDrawer('chat')}
@@ -1196,7 +1196,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
         <div
           onMouseEnter={() => setBubbleHovered(true)}
           onMouseLeave={() => setBubbleHovered(false)}
-          className="pointer-events-auto relative max-w-[270px] sm:max-w-[300px] rounded-xl bg-[#111827] border border-slate-700 shadow-xl p-3 animate-speech-pop"
+          className="pointer-events-auto relative max-w-[270px] sm:max-w-[300px] rounded-xl bg-yuzey border border-slate-700 shadow-xl p-3 animate-speech-pop"
         >
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-200">
@@ -1243,7 +1243,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
           </div>
 
           {/* Speech Bubble Pointer */}
-          <div className="absolute -bottom-2 right-10 w-3.5 h-3.5 rotate-45 bg-[#111827] border-r border-b border-slate-700" />
+          <div className="absolute -bottom-2 right-10 w-3.5 h-3.5 rotate-45 bg-yuzey border-r border-b border-slate-700" />
         </div>
       )}
 
@@ -1263,7 +1263,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
             <button
               type="button"
               onClick={() => handleOpenDrawer('wardrobe')}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#111827] hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-medium border border-slate-700 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-yuzey hover:bg-slate-800 text-slate-200 hover:text-white text-[11px] font-medium border border-slate-700 transition-colors cursor-pointer"
               title="Kod Hoca'nın kostümünü değiştir"
             >
               <span>👔 Kostüm</span>
@@ -1275,7 +1275,7 @@ export const MascotCompanion: React.FC<MascotCompanionProps> = ({
                 setShowBubble(false);
                 setMinimized(true);
               }}
-              className="p-1.5 rounded-lg bg-[#111827] hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700 transition-colors cursor-pointer"
+              className="p-1.5 rounded-lg bg-yuzey hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-700 transition-colors cursor-pointer"
               title="Kod Hoca'yı küçült"
               aria-label="Kod Hoca'yı küçült"
             >

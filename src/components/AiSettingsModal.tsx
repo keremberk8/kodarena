@@ -108,7 +108,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6 space-y-5 max-h-[92vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center text-indigo-300 shrink-0">
@@ -134,7 +134,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
         </div>
 
         {/* Güvenlik ve Gizlilik Notu */}
-        <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-xs text-slate-300">
+        <div className="flex items-start gap-2.5 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-xs text-slate-300">
           <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
           <span>
             API anahtarın <strong>yalnızca senin hesabına özeldir</strong> ve sadece senin
@@ -159,7 +159,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   className={`px-3 py-2 rounded-xl text-xs font-medium border transition cursor-pointer truncate ${
                     active
                       ? 'bg-indigo-600 text-white border-indigo-500 font-semibold'
-                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                      : 'bg-kuyu text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {p.label}
@@ -198,7 +198,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
               placeholder={preset.keyPlaceholder}
               autoComplete="off"
               spellCheck={false}
-              className="w-full rounded-xl border border-slate-700 bg-[#0B0F17] px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-700 bg-kuyu px-3.5 py-2.5 pr-10 text-sm font-mono text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="button"
@@ -230,7 +230,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                     active
                       ? 'bg-indigo-600/20 text-indigo-200 border-indigo-500'
-                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                      : 'bg-kuyu text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {m.label}
@@ -243,7 +243,7 @@ export const AiSettingsModal: React.FC<AiSettingsModalProps> = ({ open, onClose 
             value={form.model}
             onChange={(e) => setForm((prev) => ({ ...prev, model: e.target.value }))}
             placeholder="İstersen özel model ID yaz (örn. google/gemma-3-27b-it:free veya gemini-2.5-flash)"
-            className="w-full rounded-xl border border-slate-700 bg-[#0B0F17] px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-xl border border-slate-700 bg-kuyu px-3.5 py-2 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
           />
         </div>
 

@@ -376,19 +376,19 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
 
       {/* Info & Retention Strip */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-800 bg-[#111827] text-xs text-slate-300">
+        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-800 bg-yuzey text-xs text-slate-300">
           <Megaphone className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
           <span>Resmi Duyurular &amp; Örnek Kod Akışı ({messages.length})</span>
         </div>
 
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-[#111827] text-[11px] text-slate-400">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-800 bg-yuzey text-[11px] text-slate-400">
           <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
           <span>Mesajlar 7 gün / 120 mesaj, sesler 48 saat saklanır</span>
         </div>
       </div>
 
       {/* Main Board Card */}
-      <div className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 space-y-4">
+      <div className="rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-5 space-y-4">
         {/* Filter Bar */}
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
           <div className="flex flex-wrap items-center gap-1.5">
@@ -406,7 +406,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 className={`px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer transition ${
                   filter === f.id
                     ? 'bg-indigo-600 text-white border-indigo-500'
-                    : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                    : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                 }`}
               >
                 {f.label}
@@ -421,11 +421,11 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
         {/* Messages Feed */}
         <div className="max-h-[460px] sm:max-h-[520px] overflow-y-auto pr-1 space-y-3.5">
           {loading ? (
-            <div className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-8 text-center text-sm text-slate-400">
+            <div className="rounded-2xl border border-slate-800 bg-kuyu p-8 text-center text-sm text-slate-400">
               Kulüp panosu yükleniyor...
             </div>
           ) : visibleMessages.length === 0 ? (
-            <div className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-8 text-center text-sm text-slate-400">
+            <div className="rounded-2xl border border-slate-800 bg-kuyu p-8 text-center text-sm text-slate-400">
               <Megaphone className="w-7 h-7 mx-auto mb-2 text-slate-600" />
               Bu kategoride henüz paylaşım yok.
             </div>
@@ -433,7 +433,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
             visibleMessages.map((m) => (
               <div
                 key={m.id}
-                className="rounded-2xl border border-slate-800 bg-[#0B0F17] p-4 space-y-3"
+                className="rounded-2xl border border-slate-800 bg-kuyu p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -468,7 +468,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     <button
                       type="button"
                       onClick={() => void handleLike(m.id)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-800 text-xs text-rose-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-yuzey hover:bg-slate-800 border border-slate-800 text-xs text-rose-300 cursor-pointer"
                     >
                       <Heart className="w-3.5 h-3.5" /> {m.likes || 0}
                     </button>
@@ -492,7 +492,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 )}
 
                 {m.audioData && (
-                  <div className="rounded-xl border border-slate-800 bg-[#111827] p-2.5 space-y-1.5 max-w-md">
+                  <div className="rounded-xl border border-slate-800 bg-yuzey p-2.5 space-y-1.5 max-w-md">
                     <div className="text-[11px] font-medium text-indigo-300">
                       🎤 Sesli Mesaj
                       {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
@@ -502,7 +502,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 )}
 
                 {m.code && (
-                  <div className="rounded-xl border border-slate-800 bg-[#080B12] overflow-hidden">
+                  <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
                     <div className="px-3 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px]">
                       <span className="font-mono text-slate-400">
                         {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
@@ -568,7 +568,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     category === 'project'
                       ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                      : 'bg-[#0B0F17] border-slate-800 text-slate-400'
+                      : 'bg-kuyu border-slate-800 text-slate-400'
                   }`}
                 >
                   <Sparkles className="w-3.5 h-3.5" /> Duyuru / Paylaşım
@@ -579,7 +579,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                     category === 'help'
                       ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
-                      : 'bg-[#0B0F17] border-slate-800 text-slate-400'
+                      : 'bg-kuyu border-slate-800 text-slate-400'
                   }`}
                 >
                   <HelpCircle className="w-3.5 h-3.5" /> İpucu / Soru
@@ -592,7 +592,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${
                   showCodeBox
                     ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                    : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                    : 'bg-kuyu border-slate-800 text-slate-300'
                 }`}
               >
                 <Code2 className="w-3.5 h-3.5" />
@@ -610,7 +610,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                       publicVoice.audioData
                         ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <Mic className="w-3.5 h-3.5 text-rose-400" />
@@ -645,7 +645,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               )}
 
               {publicVoice.audioData && !publicVoice.isRecording && (
-                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2">
+                <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-kuyu px-3 py-2">
                   <span className="text-[11px] font-medium text-indigo-300 shrink-0">
                     🎤 {formatDuration(publicVoice.audioDurationSec)}
                   </span>
@@ -670,17 +670,17 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
               value={text}
               onChange={(e) => setText(e.target.value)}
               placeholder="Kulüp panosuna duyuru veya örnek kod paylaşımı yaz..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
 
             {showCodeBox && (
-              <div className="space-y-2 rounded-xl border border-slate-800 bg-[#0B0F17] p-3">
+              <div className="space-y-2 rounded-xl border border-slate-800 bg-kuyu p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-medium text-slate-400">Kod Dili</span>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value as CodeLanguage)}
-                    className="rounded-lg border border-slate-700 bg-[#111827] px-2.5 py-1 text-xs text-white"
+                    className="rounded-lg border border-slate-700 bg-yuzey px-2.5 py-1 text-xs text-white"
                   >
                     {ALL_CODE_LANGUAGES.map((l) => (
                       <option key={l} value={l}>
@@ -694,7 +694,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="Kodunu buraya yapıştır..."
-                  className="code-font w-full rounded-lg border border-slate-800 bg-[#080B12] px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  className="code-font w-full rounded-lg border border-slate-800 bg-kuyu px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
                 />
               </div>
             )}
@@ -718,7 +718,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
           </form>
         ) : (
           <div className="pt-4 border-t border-slate-800">
-            <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-xl border border-slate-800 bg-kuyu p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-start gap-2.5 text-xs text-slate-300">
                 <Lock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
                 <span>

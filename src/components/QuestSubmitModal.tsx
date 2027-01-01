@@ -73,7 +73,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
-      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-[#131C2E] p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-2xl rounded-2xl border border-slate-800 bg-yuzey p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400">
@@ -167,7 +167,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                     required
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
-                    className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                   />
                 </div>
                 <div className="space-y-1">
@@ -177,7 +177,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                     onChange={(e) =>
                       setCategory(e.target.value as 'Haftalık Görev' | 'C# Form' | 'Arduino' | 'Pratik')
                     }
-                    className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                    className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                   >
                     <option value="C# Form">C# Form / OOP</option>
                     <option value="Arduino">Arduino Devre &amp; Kod</option>
@@ -195,7 +195,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                   type="text"
                   value={language}
                   onChange={(e) => setLanguage(e.target.value)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -205,7 +205,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Nasıl çalıştığını kısaca yaz"
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-white"
                 />
               </div>
             </div>
@@ -232,7 +232,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
                   }
                 }}
                 placeholder="Kodunu buraya yapıştır — AI analiz edip puanını hemen hesabına ekleyecek!"
-                className="code-font w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
+                className="code-font w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-xs text-slate-100 focus:border-emerald-500 focus:outline-none"
               />
             </div>
 

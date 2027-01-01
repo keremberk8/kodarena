@@ -334,7 +334,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
       aria-modal="true"
       className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-4xl rounded-xl border border-zinc-800 bg-[#18181B] shadow-2xl overflow-hidden my-auto">
+      <div className="w-full max-w-4xl rounded-xl border border-zinc-800 bg-yuzey shadow-2xl overflow-hidden my-auto">
         <div className="px-5 py-4 border-b border-zinc-800 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <Award className="w-5 h-5 text-amber-400 shrink-0" />
@@ -375,8 +375,8 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                     isSelected
                       ? 'bg-blue-600 border-blue-600 text-white'
                       : unlocked
-                      ? 'bg-[#111113] border-zinc-700 text-zinc-200 hover:border-zinc-500'
-                      : 'bg-[#111113] border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                      ? 'bg-kuyu border-zinc-700 text-zinc-200 hover:border-zinc-500'
+                      : 'bg-kuyu border-zinc-800 text-zinc-500 hover:border-zinc-700'
                   }`}
                 >
                   <span>{lMeta.name}</span>
@@ -402,7 +402,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
           )}
 
           {!status.unlocked ? (
-            <div className="rounded-xl border border-zinc-800 bg-[#111113] p-8 text-center space-y-2">
+            <div className="rounded-xl border border-zinc-800 bg-kuyu p-8 text-center space-y-2">
               <Lock className="w-7 h-7 text-zinc-500 mx-auto" />
               <div className="text-sm font-semibold text-white">
                 {langInfo.name} Sertifikası Henüz Açılmadı
@@ -413,7 +413,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
             </div>
           ) : !examPassed ? (
             <div className="space-y-4 max-h-[65vh] overflow-y-auto pr-1">
-              <div className="rounded-xl border border-zinc-800 bg-[#111113] p-4 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl border border-zinc-800 bg-kuyu p-4 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck className="w-5 h-5 text-blue-500 shrink-0" />
                   <div>
@@ -438,7 +438,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                 return (
                   <div
                     key={q.id}
-                    className="rounded-xl border border-zinc-800 bg-[#111113] p-4 space-y-3"
+                    className="rounded-xl border border-zinc-800 bg-kuyu p-4 space-y-3"
                   >
                     <div className="text-xs sm:text-sm font-medium text-white">
                       {qi + 1}. {q.question}
@@ -451,7 +451,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {q.options.map((opt, oi) => {
                         const selected = picked === oi;
-                        let style = 'bg-[#18181B] border-zinc-800 text-zinc-300 hover:border-zinc-600';
+                        let style = 'bg-yuzey border-zinc-800 text-zinc-300 hover:border-zinc-600';
                         if (examSubmitted) {
                           if (oi === q.correctIndex) {
                             style = 'bg-emerald-500/15 border-emerald-500/50 text-emerald-200';

@@ -5156,7 +5156,7 @@ export const MultiplayerArena: React.FC<{
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       {/* Hero Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 shadow-lg">
+      <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-yuzey p-6 sm:p-8 shadow-lg">
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-2">
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 text-xs font-bold">

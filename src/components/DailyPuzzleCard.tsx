@@ -107,10 +107,10 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
   };
 
   return (
-    <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-4">
+    <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-7 space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+          <span className="inline-flex items-center gap-2 font-display text-xl font-bold text-white">
             <Flame className="w-4 h-4 text-amber-400" />
             <span>Günün 1 Dakikalık Bulmacası</span>
           </span>
@@ -132,7 +132,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
             <span>60 Sn Meydan Okumasını Başlat</span>
           </button>
         ) : (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#0B0F17] border border-slate-800 text-xs font-mono">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-kuyu border border-slate-800 text-xs font-mono">
             <Clock className={`w-3.5 h-3.5 ${secondsLeft <= 10 ? 'text-rose-400' : 'text-slate-300'}`} />
             <span className={secondsLeft <= 10 ? 'text-rose-300 font-semibold' : 'text-slate-200'}>
               {data.solvedByUser ? 'Tamamlandı' : `${secondsLeft} sn`}
@@ -142,7 +142,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
       </div>
 
       {!started && !data.solvedByUser ? (
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#0B0F17] px-4 py-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-slate-800 bg-kuyu px-4 py-3">
           <div className="space-y-0.5">
             <div className="text-sm font-semibold text-white">{data.puzzle.title}</div>
             <p className="text-xs text-slate-400">
@@ -154,7 +154,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
               {data.firstSolvers.slice(0, 3).map((s) => (
                 <span
                   key={s.username}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#111827] border border-slate-800 text-[11px] text-slate-200"
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-yuzey border border-slate-800 text-[11px] text-slate-200"
                 >
                   <span className="text-slate-400">#{s.rank}</span>
                   <span>{s.avatar}</span>
@@ -168,7 +168,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start animate-pop">
           <div className="lg:col-span-6 space-y-2">
             <div className="text-xs font-semibold text-white">{data.puzzle.title}</div>
-            <pre className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">
+            <pre className="rounded-xl border border-slate-800 bg-kuyu p-3.5 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">
               {data.puzzle.code}
             </pre>
             <div className="text-xs sm:text-sm font-medium text-slate-100">
@@ -192,7 +192,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
                         ? 'bg-emerald-500/10 border-emerald-500/50 text-emerald-100'
                         : isWrongPick
                         ? 'bg-rose-500/10 border-rose-500/50 text-rose-100'
-                        : 'bg-[#0B0F17] border-slate-800 hover:border-slate-600 text-slate-100'
+                        : 'bg-kuyu border-slate-800 hover:border-slate-600 text-slate-100'
                     }`}
                   >
                     <span className="text-slate-500 mr-1.5">{String.fromCharCode(65 + idx)})</span>
@@ -237,7 +237,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
                 {data.firstSolvers.map((s) => (
                   <span
                     key={s.username}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#0B0F17] border border-slate-800"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-kuyu border border-slate-800"
                   >
                     <span className="text-amber-300 font-semibold">#{s.rank}</span>
                     <span>{s.avatar}</span>

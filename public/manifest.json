@@ -4,8 +4,8 @@
   "description": "Kodlama kulübü için Python, C#, Arduino, GitHub analizi, oyunlar ve sıralama platformu.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1220",
-  "theme_color": "#0B1220",
+  "background_color": "#04161b",
+  "theme_color": "#04161b",
   "orientation": "any",
   "icons": [
     {

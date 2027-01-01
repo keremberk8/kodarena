@@ -537,8 +537,8 @@ export function App() {
 
   if (clubConfig.maintenanceMode && !isAdminUser) {
     return (
-      <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-[#111827] p-7 text-center space-y-4">
+      <div className="min-h-screen bg-zemin text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-yuzey p-7 text-center space-y-4">
           <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center mx-auto text-xl">
             🛠️
           </div>
@@ -611,7 +611,7 @@ export function App() {
                 }
               }
             }}
-            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#111827] hover:border-slate-600 transition-colors cursor-pointer"
+            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-yuzey hover:border-slate-600 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300 flex items-center justify-center shrink-0">

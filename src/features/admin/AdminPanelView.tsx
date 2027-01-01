@@ -377,7 +377,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#0B1220] hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-kuyu hover:bg-slate-800 text-xs font-semibold text-slate-200 transition cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Yenile</span>
@@ -403,19 +403,19 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       {/* Quick Stats */}
       {overview && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-slate-800 bg-[#131C2E] p-4">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-4">
             <div className="text-[11px] text-slate-400">Kayıtlı Üye</div>
             <div className="text-2xl font-bold text-white mt-0.5">{overview.stats.totalUsers}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#131C2E] p-4">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-4">
             <div className="text-[11px] text-slate-400">Askıya Alınan</div>
             <div className="text-2xl font-bold text-rose-300 mt-0.5">{overview.stats.bannedUsers}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#131C2E] p-4">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-4">
             <div className="text-[11px] text-slate-400">Canlı Arena Odası</div>
             <div className="text-2xl font-bold text-emerald-300 mt-0.5">{overview.stats.activeRooms}</div>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-[#131C2E] p-4">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-4">
             <div className="text-[11px] text-slate-400">Veritabanı &amp; Duyuru</div>
             <div className="text-sm font-bold text-amber-300 mt-1">
               {overview.dbMode?.mode === 'postgres' ? '🐘 PostgreSQL' : '📄 Yerel JSON'} ·{' '}
@@ -426,7 +426,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#131C2E]">
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-yuzey">
         {(
           [
             { id: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
@@ -447,7 +447,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             className={`flex-1 min-w-[115px] flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-semibold transition cursor-pointer ${
               tab === t.id
                 ? 'bg-emerald-500 text-slate-950'
-                : 'text-slate-300 hover:bg-[#0B1220]'
+                : 'text-slate-300 hover:bg-kuyu'
             }`}
           >
             {t.icon}
@@ -458,7 +458,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB 1: USERS */}
       {tab === 'users' && (
-        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-4 sm:p-5 space-y-4">
+        <section className="rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="relative flex-1">
               <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -467,7 +467,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Kullanıcı ara..."
-                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] pl-9 pr-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-xl border border-slate-800 bg-kuyu pl-9 pr-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
               />
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -514,7 +514,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           {showAddUser && (
             <form
               onSubmit={(e) => void handleCreateUser(e)}
-              className="rounded-xl border border-slate-700 bg-[#0B1220] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+              className="rounded-xl border border-slate-700 bg-kuyu p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
             >
               <div className="space-y-1">
                 <label className="text-[11px] text-slate-400">Kullanıcı Adı</label>
@@ -523,7 +523,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   required
                   value={newUsername}
                   onChange={(e) => setNewUsername(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#131C2E] px-3 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-yuzey px-3 py-1.5 text-xs text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -533,7 +533,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   required
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#131C2E] px-3 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-yuzey px-3 py-1.5 text-xs text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -541,7 +541,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <select
                   value={newSkill}
                   onChange={(e) => setNewSkill(e.target.value as SkillLevel)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#131C2E] px-2.5 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-yuzey px-2.5 py-1.5 text-xs text-white"
                 >
                   {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((s) => (
                     <option key={s} value={s}>{SKILL_LEVELS[s].label}</option>
@@ -554,7 +554,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   value={newRole}
                   disabled={!isSuperAdmin}
                   onChange={(e) => setNewRole(e.target.value as UserRole)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#131C2E] px-2.5 py-1.5 text-xs text-white disabled:opacity-60"
+                  className="w-full rounded-lg border border-slate-700 bg-yuzey px-2.5 py-1.5 text-xs text-white disabled:opacity-60"
                 >
                   <option value="member">Üye</option>
                   {isSuperAdmin && <option value="admin">Admin</option>}
@@ -566,7 +566,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={newBonus}
                   onChange={(e) => setNewBonus(Number(e.target.value) || 0)}
-                  className="w-full rounded-lg border border-slate-700 bg-[#131C2E] px-3 py-1.5 text-xs text-white"
+                  className="w-full rounded-lg border border-slate-700 bg-yuzey px-3 py-1.5 text-xs text-white"
                 />
               </div>
               <button
@@ -588,7 +588,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               return (
                 <div
                   key={u.username}
-                  className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 space-y-2.5"
+                  className="rounded-xl border border-slate-800 bg-kuyu p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -671,7 +671,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#0B1220] text-slate-400 text-[11px] uppercase">
+              <thead className="bg-kuyu text-slate-400 text-[11px] uppercase">
                 <tr>
                   <th className="px-3.5 py-2.5">Üye</th>
                   <th className="px-3.5 py-2.5">Rol</th>
@@ -718,14 +718,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <td className="px-3.5 py-2.5">
                         <div className="flex items-center justify-end gap-1.5">
                           {!canManageRow ? (
-                            <span className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-[11px] text-slate-400">
+                            <span className="px-2.5 py-1 rounded-lg bg-kuyu border border-slate-800 text-[11px] text-slate-400">
                               🛡️ Korumalı
                             </span>
                           ) : (
                             <button
                               type="button"
                               onClick={() => openEditModal(u)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs text-slate-200 cursor-pointer"
                             >
                               <Edit3 className="w-3.5 h-3.5" /> Düzenle
                             </button>
@@ -778,7 +778,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB: AI SUBMISSIONS GRADING */}
       {tab === 'submissions' && (
-        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+        <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-white">
               AI Notlandırılmış Ödev &amp; Görev Teslimleri ({submissions.length})
@@ -791,7 +791,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               {submissions.map((sub) => (
                 <div
                   key={sub.id}
-                  className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 space-y-2.5"
+                  className="rounded-xl border border-slate-800 bg-kuyu p-4 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -877,7 +877,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={(e) => void handleAddAnnouncement(e)}
-            className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3"
+            className="lg:col-span-5 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3"
           >
             <h2 className="text-sm font-bold text-white">Yeni Duyuru Yayınla</h2>
             <input
@@ -886,7 +886,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={annTitle}
               onChange={(e) => setAnnTitle(e.target.value)}
               placeholder="Başlık (ör. Cuma Hackathon Başlıyor!)"
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <textarea
               rows={3}
@@ -894,13 +894,13 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={annMessage}
               onChange={(e) => setAnnMessage(e.target.value)}
               placeholder="Duyuru içeriğini yaz..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <div className="flex items-center justify-between gap-2">
               <select
                 value={annType}
                 onChange={(e) => setAnnType(e.target.value as 'info' | 'event' | 'warning')}
-                className="rounded-lg border border-slate-800 bg-[#0B1220] px-3 py-1.5 text-xs text-white"
+                className="rounded-lg border border-slate-800 bg-kuyu px-3 py-1.5 text-xs text-white"
               >
                 <option value="info">Bilgi</option>
                 <option value="event">Etkinlik / Yarışma</option>
@@ -923,7 +923,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </button>
           </form>
 
-          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
             <h2 className="text-sm font-bold text-white">
               Yayındaki Duyurular ({overview?.announcements.length || 0})
             </h2>
@@ -934,7 +934,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 {overview?.announcements.map((a) => (
                   <div
                     key={a.id}
-                    className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 flex items-start justify-between gap-3"
+                    className="rounded-xl border border-slate-800 bg-kuyu p-3.5 flex items-start justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-white">{a.title}</div>
@@ -966,7 +966,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={(e) => void handleAddQuest(e)}
-            className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3"
+            className="lg:col-span-5 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3"
           >
             <h2 className="text-sm font-bold text-white">Haftanın Kulüp Görevini Ekle</h2>
             <input
@@ -975,7 +975,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={questTitle}
               onChange={(e) => setQuestTitle(e.target.value)}
               placeholder="Görev Başlığı (ör. Arduino Park Sensörü)"
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <textarea
               rows={3}
@@ -983,7 +983,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={questDesc}
               onChange={(e) => setQuestDesc(e.target.value)}
               placeholder="Görev açıklaması ve beklentiler..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <div className="grid grid-cols-3 gap-2">
               <input
@@ -991,12 +991,12 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 value={questLang}
                 onChange={(e) => setQuestLang(e.target.value)}
                 placeholder="Dil"
-                className="rounded-lg border border-slate-800 bg-[#0B1220] px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-slate-800 bg-kuyu px-2.5 py-1.5 text-xs text-white"
               />
               <select
                 value={questDiff}
                 onChange={(e) => setQuestDiff(e.target.value as SkillLevel)}
-                className="rounded-lg border border-slate-800 bg-[#0B1220] px-2 py-1.5 text-xs text-white"
+                className="rounded-lg border border-slate-800 bg-kuyu px-2 py-1.5 text-xs text-white"
               >
                 {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((s) => (
                   <option key={s} value={s}>{SKILL_LEVELS[s].label}</option>
@@ -1007,7 +1007,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 value={questReward}
                 onChange={(e) => setQuestReward(Number(e.target.value) || 0)}
                 placeholder="Ödül Puan"
-                className="rounded-lg border border-slate-800 bg-[#0B1220] px-2.5 py-1.5 text-xs text-white"
+                className="rounded-lg border border-slate-800 bg-kuyu px-2.5 py-1.5 text-xs text-white"
               />
             </div>
             <button
@@ -1018,7 +1018,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </button>
           </form>
 
-          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
             <h2 className="text-sm font-bold text-white">
               Aktif Kulüp Görevleri ({overview?.quests.length || 0})
             </h2>
@@ -1029,7 +1029,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 {overview?.quests.map((q) => (
                   <div
                     key={q.id}
-                    className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 flex items-start justify-between gap-3"
+                    className="rounded-xl border border-slate-800 bg-kuyu p-3.5 flex items-start justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1068,14 +1068,14 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
       {tab === 'system' && (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* MOTD */}
-          <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
             <h2 className="text-sm font-bold text-white">Kulüp Karşılama Mesajı (MOTD)</h2>
             <input
               type="text"
               value={motdInput}
               onChange={(e) => setMotdInput(e.target.value)}
               placeholder="Ana sayfada gösterilecek günün mesajı..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <button
               type="button"
@@ -1103,7 +1103,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 notify('err', r.error || 'Şifre değiştirilemedi.');
               }
             }}
-            className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3"
+            className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3"
           >
             <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
               <KeyRound className="w-4 h-4 text-amber-400" /> Yönetici Şifremi Değiştir
@@ -1114,7 +1114,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={curPw}
               onChange={(e) => setCurPw(e.target.value)}
               placeholder="Mevcut şifren"
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <input
               type="password"
@@ -1122,7 +1122,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               value={nextPw}
               onChange={(e) => setNextPw(e.target.value)}
               placeholder="Yeni şifren (en az 4 karakter)"
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <button
               type="submit"
@@ -1134,7 +1134,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
           {/* Backup & Season Reset (SuperAdmin) */}
           {isSuperAdmin && (
-            <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="lg:col-span-2 rounded-2xl border border-slate-800 bg-yuzey p-5 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
                 <h2 className="text-sm font-bold text-white">Veritabanı Yedekleme &amp; Sezon Yönetimi</h2>
                 <p className="text-xs text-slate-400">
@@ -1145,7 +1145,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <button
                   type="button"
                   onClick={() => void handleExport()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5 text-emerald-400" /> JSON Yedek İndir
                 </button>
@@ -1159,7 +1159,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5 text-sky-400" /> Yedekten Geri Yükle
                 </button>
@@ -1212,7 +1212,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB 5: ACTIVITY LOGS */}
       {tab === 'logs' && (
-        <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+        <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
           <h2 className="text-sm font-bold text-white">Son Yönetici İşlemleri ({overview?.logs?.length || 0})</h2>
           {(overview?.logs || []).length === 0 ? (
             <p className="text-xs text-slate-400">Henüz kayıtlı yönetici işlemi yok.</p>
@@ -1221,7 +1221,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               {overview?.logs?.map((lg) => (
                 <div
                   key={lg.id}
-                  className="rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                  className="rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
                 >
                   <div className="flex items-center gap-2 min-w-0">
                     <span className="font-bold text-amber-300">@{lg.actor}</span>
@@ -1247,7 +1247,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-pop">
           <form
             onSubmit={(e) => void handleSaveUserEdit(e)}
-            className="w-full max-w-lg rounded-2xl border border-slate-800 bg-[#131C2E] p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-lg rounded-2xl border border-slate-800 bg-yuzey p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5 min-w-0">
@@ -1272,7 +1272,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={editXp}
                   onChange={(e) => setEditXp(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -1281,7 +1281,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={editBonusPts}
                   onChange={(e) => setEditBonusPts(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -1290,7 +1290,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={editLessons}
                   onChange={(e) => setEditLessons(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -1299,7 +1299,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={editChallenges}
                   onChange={(e) => setEditChallenges(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -1308,7 +1308,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                   type="number"
                   value={editGamePts}
                   onChange={(e) => setEditGamePts(Number(e.target.value) || 0)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 />
               </div>
               <div className="space-y-1">
@@ -1316,7 +1316,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 <select
                   value={editSkill}
                   onChange={(e) => setEditSkill(e.target.value as SkillLevel)}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                 >
                   {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((s) => (
                     <option key={s} value={s}>{SKILL_LEVELS[s].label}</option>
@@ -1326,7 +1326,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             </div>
 
             <div className="space-y-3">
-              <label className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-[#0B1220] px-3.5 py-2.5 cursor-pointer">
+              <label className="flex items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-kuyu px-3.5 py-2.5 cursor-pointer">
                 <div>
                   <div className="text-xs font-bold text-white">
                     👑 Kulüp Kaptanı Yetkisi (Tüm Dersler &amp; Oyunlar Açık)
@@ -1351,7 +1351,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       <select
                         value={editRole}
                         onChange={(e) => setEditRole(e.target.value as UserRole)}
-                        className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                        className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
                       >
                         <option value="member">Üye</option>
                         <option value="admin">Admin</option>
@@ -1364,7 +1364,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       className={`w-full py-2 px-3 rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer ${
                         editBanned
                           ? 'bg-rose-600 border-rose-500 text-white'
-                          : 'bg-[#0B1220] border-slate-700 text-slate-300'
+                          : 'bg-kuyu border-slate-700 text-slate-300'
                       }`}
                     >
                       <Ban className="w-3.5 h-3.5" />
@@ -1380,7 +1380,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                       value={editBanReason}
                       onChange={(e) => setEditBanReason(e.target.value)}
                       placeholder="ör. Kural ihlali veya spam"
-                      className="w-full rounded-xl border border-rose-500/40 bg-[#0B1220] px-3 py-2 text-xs text-white"
+                      className="w-full rounded-xl border border-rose-500/40 bg-kuyu px-3 py-2 text-xs text-white"
                     />
                   </div>
                 )}
@@ -1395,7 +1395,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
                 value={editNewPw}
                 onChange={(e) => setEditNewPw(e.target.value)}
                 placeholder="Değiştirmek istemiyorsan boş bırak"
-                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
               />
             </div>
 

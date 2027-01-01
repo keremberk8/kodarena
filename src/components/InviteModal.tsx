@@ -40,7 +40,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({ open, username, onClos
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-6 shadow-2xl space-y-4">
+      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -61,7 +61,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({ open, username, onClos
         </div>
 
         {/* Genel Kulüp Daveti */}
-        <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 space-y-2">
+        <div className="rounded-xl border border-slate-800 bg-kuyu p-3.5 space-y-2">
           <div className="text-xs font-semibold text-slate-300">Genel Platform &amp; Sıralama Daveti</div>
           <div className="flex items-center gap-2">
             <input
@@ -82,7 +82,7 @@ export const InviteModal: React.FC<InviteModalProps> = ({ open, username, onClos
         </div>
 
         {/* Arena Düello Daveti */}
-        <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 space-y-2">
+        <div className="rounded-xl border border-slate-800 bg-kuyu p-3.5 space-y-2">
           <div className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
             <Swords className="w-3.5 h-3.5 text-sky-400" />
             <span>Çok Oyunculu Arena Düello Daveti</span>

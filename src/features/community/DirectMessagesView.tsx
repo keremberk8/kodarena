@@ -391,7 +391,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         subtitle="Kulüp üyeleriyle birebir sohbet et, kod veya 15 saniyelik sesli not gönder"
         onBack={onBack}
         rightSlot={
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 bg-[#111827] text-[11px] text-slate-300">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 bg-yuzey text-[11px] text-slate-300">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Mesajlar 14 gün / 250 mesaj, sesler 48 saat saklanır</span>
           </div>
@@ -399,7 +399,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       />
 
       {!authUsername && (
-        <div className="rounded-xl border border-amber-500/35 bg-[#111827] px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+        <div className="rounded-xl border border-amber-500/35 bg-yuzey px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
             Şu an <strong>misafir modundasın</strong>. Özel mesajları okumak ve göndermek için{' '}
@@ -422,7 +422,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         <div
           className={`${
             selectedPeer ? 'hidden md:flex' : 'flex'
-          } md:col-span-4 flex-col rounded-2xl border border-slate-800 bg-[#111827] p-4 space-y-3.5`}
+          } md:col-span-4 flex-col rounded-2xl border border-slate-800 bg-yuzey p-4 space-y-3.5`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -450,7 +450,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
               placeholder="Üye listesinde ara..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B0F17] pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
@@ -461,7 +461,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               value={directUserInput}
               onChange={(e) => setDirectUserInput(e.target.value)}
               placeholder="Kullanıcı adı yaz (@örnek)..."
-              className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -481,7 +481,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 Kulüp üyeleri yükleniyor...
               </div>
             ) : peerList.length === 0 ? (
-              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-4 text-center space-y-2">
+              <div className="rounded-xl border border-slate-800 bg-kuyu p-4 text-center space-y-2">
                 <p className="text-xs text-slate-400">
                   {memberSearch.trim()
                     ? `"${memberSearch.trim()}" aramasına uyan üye bulunamadı.`
@@ -522,7 +522,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                       isActive
                         ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -552,7 +552,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         <div
           className={`${
             selectedPeer ? 'flex' : 'hidden md:flex'
-          } md:col-span-8 rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 flex-col justify-between min-h-[500px] sm:min-h-[560px] space-y-4`}
+          } md:col-span-8 rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-5 flex-col justify-between min-h-[500px] sm:min-h-[560px] space-y-4`}
         >
           {!selectedPeer ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-12 text-slate-400 space-y-2">
@@ -624,7 +624,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-4 py-3 border space-y-2 ${
                             isMine
                               ? 'bg-indigo-600/15 border-indigo-500/35 text-slate-100'
-                              : 'bg-[#0B0F17] border-slate-800 text-slate-200'
+                              : 'bg-kuyu border-slate-800 text-slate-200'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3 text-[10px] text-slate-400">
@@ -644,7 +644,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             </p>
                           )}
                           {m.audioData && (
-                            <div className="rounded-xl border border-slate-800 bg-[#080B12] p-2 space-y-1">
+                            <div className="rounded-xl border border-slate-800 bg-kuyu p-2 space-y-1">
                               <div className="text-[10px] font-medium text-indigo-300">
                                 🎤 Sesli Not
                                 {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
@@ -653,7 +653,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             </div>
                           )}
                           {m.code && (
-                            <div className="rounded-xl border border-slate-800 bg-[#080B12] overflow-hidden">
+                            <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
                               <div className="px-2.5 py-1 border-b border-slate-800 flex items-center justify-between text-[10px]">
                                 <span className="font-mono text-slate-400">
                                   {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
@@ -700,7 +700,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer ${
                       dmShowCode
                         ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <Code2 className="w-3.5 h-3.5" />
@@ -710,7 +710,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     <select
                       value={dmLanguage}
                       onChange={(e) => setDmLanguage(e.target.value as CodeLanguage)}
-                      className="rounded-lg border border-slate-700 bg-[#0B0F17] px-2 py-1 text-[11px] text-white"
+                      className="rounded-lg border border-slate-700 bg-kuyu px-2 py-1 text-[11px] text-white"
                     >
                       {ALL_CODE_LANGUAGES.map((l) => (
                         <option key={l} value={l}>
@@ -731,7 +731,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                           dmVoice.audioData
                             ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                            : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                            : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                         }`}
                       >
                         <Mic className="w-3.5 h-3.5 text-rose-400" />
@@ -766,7 +766,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   )}
 
                   {dmVoice.audioData && !dmVoice.isRecording && (
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-kuyu px-3 py-2">
                       <span className="text-[11px] font-medium text-indigo-300 shrink-0">
                         🎤 {formatDuration(dmVoice.audioDurationSec)}
                       </span>
@@ -792,7 +792,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     value={dmCode}
                     onChange={(e) => setDmCode(e.target.value)}
                     placeholder="Özel kod parçacığını yapıştır..."
-                    className="code-font w-full rounded-xl border border-slate-800 bg-[#080B12] px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+                    className="code-font w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
                   />
                 )}
 
@@ -804,7 +804,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     value={dmText}
                     onChange={(e) => setDmText(e.target.value)}
                     placeholder={`@${selectedPeer} için mesaj yaz...`}
-                    className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
                   />
                   <button
                     type="submit"

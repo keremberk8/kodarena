@@ -228,7 +228,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
       )}
 
       {/* Calm Header Card + Mascot + Level & Language Controls */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
+      <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6 space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
           <div className="space-y-3 max-w-2xl">
             <h2 className="text-2xl font-bold tracking-tight text-white">
@@ -390,7 +390,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           return (
             <article
               key={game.id}
-              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-[#111827] hover:border-slate-600 p-5 transition-all min-w-0"
+              className="group flex flex-col justify-between rounded-2xl border border-slate-800 bg-yuzey hover:border-slate-600 p-5 transition-all min-w-0"
             >
               <div className="space-y-3 min-w-0">
                 <div className="flex flex-col gap-2.5 min-w-0">
@@ -476,7 +476,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
 
       {/* Studio Shortcuts: C# Formlar & Arduino Lab */}
       <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-xl border border-slate-800 bg-yuzey p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-indigo-400 shrink-0">
               <AppWindow className="w-5 h-5" />
@@ -497,7 +497,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
           </button>
         </div>
 
-        <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
+        <div className="rounded-xl border border-slate-800 bg-yuzey p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 min-w-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-emerald-400 shrink-0">
               <Cpu className="w-5 h-5" aria-hidden="true" />

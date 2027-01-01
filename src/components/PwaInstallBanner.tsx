@@ -60,18 +60,16 @@ export const PwaInstallBanner: React.FC = () => {
   };
 
   return (
-    <div className="rounded-2xl border border-emerald-500/30 bg-[#131C2E] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+    <div className="rounded-2xl border border-zinc-800 bg-yuzey px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-300 shrink-0">
-          <Smartphone className="w-4 h-4" />
-        </div>
-        <div className="min-w-0 text-xs">
+        <Smartphone className="w-5 h-5 text-indigo-400 shrink-0" aria-hidden="true" />
+        <div className="min-w-0 text-sm">
           <div className="font-bold text-white">
             {isStandalone
               ? 'Günlük Seri Hatırlatıcıları'
-              : 'KODARENA’yı Telefonuna Kur (PWA / APK)'}
+              : 'KODARENA’yı telefonuna kur'}
           </div>
-          <div className="text-slate-400 truncate">
+          <div className="text-slate-400">
             {deferredPrompt
               ? 'Tek dokunuşla ana ekranına uygulama gibi yükleyebilirsin.'
               : 'iOS Safari: Paylaş → Ana Ekrana Ekle · Android: APK indir veya tarayıcıdan kur.'}
@@ -84,7 +82,7 @@ export const PwaInstallBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleInstall()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" /> Ana Ekrana Ekle
           </button>
@@ -94,7 +92,7 @@ export const PwaInstallBanner: React.FC = () => {
           <button
             type="button"
             onClick={() => void handleEnableNotifs()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-200 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-100 text-xs font-semibold cursor-pointer"
           >
             <Bell className="w-3.5 h-3.5" /> Seri Bildirimi Aç
           </button>

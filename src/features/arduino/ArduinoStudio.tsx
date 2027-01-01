@@ -1111,7 +1111,7 @@ export const ArduinoStudio: React.FC<{
       />
 
       {/* Preset Strip + Board Switcher + Run Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-yuzey px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
             Devreler:
@@ -1193,7 +1193,7 @@ export const ArduinoStudio: React.FC<{
       </div>
 
       {/* Dedicated Mobile 3-Tab Switcher (< xl) */}
-      <div className="xl:hidden grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5">
+      <div className="xl:hidden grid grid-cols-3 gap-1.5 rounded-xl border border-slate-800 bg-yuzey p-1.5">
         {(
           [
             { id: 'palette', label: '🧰 Modüller' },
@@ -1230,7 +1230,7 @@ export const ArduinoStudio: React.FC<{
             mobilePane === 'palette' || mobilePane === 'workbench' ? 'block' : 'hidden xl:block'
           } ${wideWorkbench ? 'xl:col-span-12' : 'xl:col-span-8'} min-w-0 space-y-3`}
         >
-          <div className={`${mobilePane === 'palette' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2.5`}>
+          <div className={`${mobilePane === 'palette' ? 'block' : 'hidden xl:block'} rounded-xl border border-slate-800 bg-yuzey p-3 space-y-2.5`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-emerald-400" />
@@ -1305,7 +1305,7 @@ export const ArduinoStudio: React.FC<{
           </div>
 
           {/* 2D / 2.5D 3D Perspective Camera Toolbar */}
-          <div className={`${mobilePane === 'workbench' ? 'flex' : 'hidden xl:flex'} min-w-0 max-w-full rounded-xl border border-slate-800 bg-[#111827] px-3 py-2 flex-wrap items-center justify-between gap-2`}>
+          <div className={`${mobilePane === 'workbench' ? 'flex' : 'hidden xl:flex'} min-w-0 max-w-full rounded-xl border border-slate-800 bg-yuzey px-3 py-2 flex-wrap items-center justify-between gap-2`}>
             <div className="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
               <div className="inline-flex flex-wrap rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-[11px] font-bold">
                 <button
@@ -2546,7 +2546,7 @@ export const ArduinoStudio: React.FC<{
             minHeight="310px"
           />
 
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-2.5 flex flex-wrap gap-1.5">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-2.5 flex flex-wrap gap-1.5">
             {QUICK_SNIPPETS.map((sn) => (
               <button
                 key={sn.label}

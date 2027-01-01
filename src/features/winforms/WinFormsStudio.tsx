@@ -1186,7 +1186,7 @@ export const WinFormsStudio: React.FC<{
       />
 
       {/* Preset Template Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-yuzey px-3.5 py-2.5">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
             Form Projeleri:
@@ -1227,7 +1227,7 @@ export const WinFormsStudio: React.FC<{
       </div>
 
       {/* Dedicated Mobile 4-Tab Switcher (< xl) */}
-      <div className="xl:hidden grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-[#111827] p-1.5">
+      <div className="xl:hidden grid grid-cols-4 gap-1.5 rounded-xl border border-slate-800 bg-yuzey p-1.5">
         {(
           [
             { id: 'toolbox', label: '🧰 Araçlar' },
@@ -1266,7 +1266,7 @@ export const WinFormsStudio: React.FC<{
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT COLUMN (2 cols): Categorized Toolbox + Goals */}
         <div className={`${mobilePane === 'toolbox' ? 'block' : 'hidden xl:block'} xl:col-span-2 space-y-3`}>
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-3">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-3 space-y-3">
             <div className="flex items-center justify-between border-b border-slate-800 pb-2">
               <h2 className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
                 <Plus className="w-3.5 h-3.5 text-indigo-400" />
@@ -1301,7 +1301,7 @@ export const WinFormsStudio: React.FC<{
             </div>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-2">
+          <div className="rounded-xl border border-slate-800 bg-yuzey p-3 space-y-2">
             <h2 className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
               Görevler
             </h2>
@@ -1329,7 +1329,7 @@ export const WinFormsStudio: React.FC<{
         {/* CENTER COLUMN (7 cols or 12 wide): Visual Studio Tabbed Designer / Runner / Form1.cs / Models.cs */}
         <div className={`${mobilePane === 'canvas' || mobilePane === 'code' ? 'block' : 'hidden xl:block'} ${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-7'} space-y-3`}>
           {/* VS Document Tabs */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#111827] px-3 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-yuzey px-3 py-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -2104,7 +2104,7 @@ export const WinFormsStudio: React.FC<{
           {/* TAB 3: FORM1.CS EVENT CODE EDITOR */}
           {workspaceTab === 'code' && (
             <div className="space-y-3">
-              <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="rounded-xl border border-slate-800 bg-yuzey p-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   <div className="inline-flex rounded-lg bg-slate-950 border border-slate-800 p-0.5 text-xs font-semibold">
                     <button
@@ -2283,7 +2283,7 @@ export const WinFormsStudio: React.FC<{
           {/* TAB 4: MODELS.CS CLASSES */}
           {workspaceTab === 'classes' && (
             <div className="space-y-2.5">
-              <div className="rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
+              <div className="rounded-xl border border-slate-800 bg-yuzey px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-300">
                 <span>🧱 Form olaylarının kullandığı tüm OOP sınıfları (`class`, `constructor`, `override`) burada tanımlanır.</span>
                 <button
                   type="button"
@@ -2320,7 +2320,7 @@ export const WinFormsStudio: React.FC<{
 
         {/* RIGHT COLUMN (3 cols or 12 wide): Visual Studio Properties & Events Inspector */}
         <div className={`${mobilePane === 'props' ? 'block' : 'hidden xl:block'} ${wideDesigner ? 'xl:col-span-12' : 'xl:col-span-3'} space-y-3`}>
-          <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+          <div className="rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
             {/* Inspector Header + Tabs */}
             <div className="px-3.5 py-2.5 bg-slate-900 border-b border-slate-800 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">

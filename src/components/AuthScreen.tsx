@@ -243,7 +243,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#0B1220] text-slate-100 flex items-center justify-center px-4 py-8">
+    <div className="min-h-screen bg-zemin text-slate-100 flex items-center justify-center px-4 py-8">
       <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
         {/* Left: Warm Welcome + Mascot + API Key Alert */}
         <div className="md:col-span-5 space-y-5 text-center md:text-left min-w-0">
@@ -256,11 +256,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
           <div className="flex flex-col items-center md:items-start gap-4">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500 text-slate-950 flex items-center justify-center font-mono font-black text-sm shrink-0">
+              <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center font-mono font-bold text-sm shrink-0">
                 &lt;/&gt;
               </div>
               <div className="text-left">
-                <div className="text-xl font-bold tracking-tight text-white">KODARENA</div>
+                <div className="font-display text-2xl font-extrabold text-white">KODARENA</div>
                 <div className="text-xs text-slate-400">Kodlama Kulübü · Akademi · Arena</div>
               </div>
             </div>
@@ -311,7 +311,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
 
         {/* Right: Clean Login / Register / Email Verification Card */}
-        <div className="md:col-span-7 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 sm:p-7 shadow-2xl space-y-5 min-w-0">
+        <div className="md:col-span-7 rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-7 space-y-5 min-w-0">
           {step === 'verify' ? (
             <form onSubmit={handleVerifySubmit} method="POST" className="space-y-4">
               <div className="flex items-center gap-2.5">
@@ -347,7 +347,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                   placeholder="000000"
                   required
-                  className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-[#0B1220] px-4 py-2.5 font-mono text-xl tracking-[0.35em] text-center text-white placeholder:text-slate-600 focus:border-emerald-400 focus:outline-none"
+                  className="w-full min-h-[48px] rounded-xl border border-slate-700 bg-kuyu px-4 py-2.5 font-mono text-xl tracking-[0.35em] text-center text-white placeholder:text-slate-600 focus:border-indigo-400 focus:outline-none"
                 />
               </div>
 
@@ -385,7 +385,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <button
                 type="submit"
                 disabled={loading || lockoutSec > 0 || verifyCode.length !== 6}
-                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 transition cursor-pointer"
+                className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-mercan hover:bg-mercan-acik disabled:opacity-50 text-[#2b0f0b] transition cursor-pointer"
               >
                 <span>
                   {lockoutSec > 0
@@ -415,7 +415,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   type="button"
                   disabled={resending || resendCooldown > 0}
                   onClick={() => void handleResend()}
-                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-slate-700 bg-[#0B1220] hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-200 cursor-pointer transition"
+                  className="inline-flex items-center gap-1.5 min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-slate-700 bg-kuyu hover:bg-slate-800 disabled:opacity-50 text-xs font-medium text-slate-200 cursor-pointer transition"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${resending ? 'animate-spin' : ''}`} aria-hidden="true" />
                   <span>
@@ -431,7 +431,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           ) : (
             <>
               {/* Tabs (Giriş Yap ilk sırada) */}
-              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#0B1220] border border-slate-800">
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-kuyu border border-slate-800">
                 <button
                   type="button"
                   onClick={() => {
@@ -442,7 +442,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   }}
                   className={`flex items-center justify-center gap-1.5 min-h-[44px] py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
                     tab === 'login'
-                      ? 'bg-emerald-500 text-slate-950'
+                      ? 'bg-indigo-600 text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -459,7 +459,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   }}
                   className={`flex items-center justify-center gap-1.5 min-h-[44px] py-2 rounded-lg text-xs sm:text-sm font-semibold transition cursor-pointer ${
                     tab === 'register'
-                      ? 'bg-emerald-500 text-slate-950'
+                      ? 'bg-indigo-600 text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
@@ -487,7 +487,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     maxLength={24}
                     placeholder="Örn: kerem_dev"
                     required
-                    className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                    className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-kuyu px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                   />
                 </div>
 
@@ -516,7 +516,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="ornek@okul.edu.tr"
                       required={emailAlwaysRequired}
-                      className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-[#0B1220] px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                      className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-kuyu px-3.5 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                     />
                     {authConfig.mailEnabled && (
                       <p className="text-[11px] text-slate-400">
@@ -542,7 +542,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                       minLength={tab === 'register' ? 6 : undefined}
                       placeholder={tab === 'register' ? 'En az 6 karakter' : 'Şifreni gir'}
                       required
-                      className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-[#0B1220] pl-3.5 pr-12 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-emerald-400 focus:outline-none"
+                      className="w-full min-h-[46px] rounded-xl border border-slate-700 bg-kuyu pl-3.5 pr-12 py-2.5 text-base sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-400 focus:outline-none"
                     />
                     <button
                       type="button"
@@ -577,7 +577,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             className={`min-h-[44px] rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
                               avatar === av
                                 ? 'bg-emerald-500/20 border-emerald-400'
-                                : 'bg-[#0B1220] border-slate-800 hover:border-slate-600'
+                                : 'bg-kuyu border-slate-800 hover:border-slate-600'
                             }`}
                           >
                             {av}
@@ -601,7 +601,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                             className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
                               skillLevel === lv
                                 ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                                : 'bg-[#0B1220] border-slate-800 text-slate-300 hover:border-slate-600'
+                                : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-600'
                             }`}
                           >
                             {SKILL_LEVELS[lv].emoji} {SKILL_LEVELS[lv].label.split(' ')[0]}
@@ -660,7 +660,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <button
                   type="submit"
                   disabled={loading || lockoutSec > 0 || (tab === 'register' && !allowRegistration)}
-                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-slate-950 transition cursor-pointer"
+                  className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold bg-mercan hover:bg-mercan-acik disabled:opacity-50 text-[#2b0f0b] transition cursor-pointer"
                 >
                   <span>
                     {lockoutSec > 0
