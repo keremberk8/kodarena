@@ -1203,7 +1203,7 @@ export const AlgoLabGame: React.FC<{
         {level.kind === 'binary-game' && (
           <section className="rounded-3xl border border-cyan-500/35 bg-slate-950/90 p-5 sm:p-6 space-y-5 shadow-2xl">
             {/* Telemetry & O(log N) vs O(N) Duel Bar */}
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="rounded-2xl bg-slate-900/90 border border-cyan-500/30 p-3.5">
                 <div className="text-[11px] font-bold text-slate-400">Tahmin Hakkın</div>
                 <div className="text-2xl font-black text-cyan-300 mt-0.5 font-mono">
@@ -1354,7 +1354,7 @@ export const AlgoLabGame: React.FC<{
 
         {/* ==================== MODE B: MANUAL BUBBLE SORT + AUTO DEMO (L4) ==================== */}
         {level.kind === 'manual-sort' && (
-          <div className="grid lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Interactive Manual Bubble Sort Arena */}
             <section className="lg:col-span-7 rounded-3xl border border-fuchsia-500/40 bg-slate-950/90 p-5 space-y-5 shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1554,7 +1554,7 @@ export const AlgoLabGame: React.FC<{
 
         {/* ==================== MODE C: CODE CHALLENGES (L3, L5-L8) ==================== */}
         {level.kind === 'code' && (
-          <div className="grid lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Live Holographic Array Visualizer + Test Results */}
             <div className="lg:col-span-5 space-y-4">
               {/* Holographic Array Visualizer */}

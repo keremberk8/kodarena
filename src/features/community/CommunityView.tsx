@@ -271,7 +271,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
       setLoading(false);
     });
 
-    const socket = io({ transports: ['websocket', 'polling'] });
+    const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true });
     socket.on('club:chat:new', (msg: ClubChatMessage) => {
       if (!msg?.id) return;
       setMessages((prev) =>

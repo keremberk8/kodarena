@@ -52,7 +52,7 @@ export const GameHowToPlayBar: React.FC<GameHowToPlayBarProps> = ({
 
       {open && (
         <div className="px-4 pb-3.5 pt-1 border-t border-slate-800/80 space-y-2.5">
-          <div className="grid sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {steps.map((step, i) => (
               <div
                 key={i}

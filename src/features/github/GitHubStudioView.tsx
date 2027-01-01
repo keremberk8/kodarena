@@ -20,6 +20,12 @@ import { PlayerProfile } from '../../types';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { MascotAnimator } from '../../components/MascotAnimator';
 import { askKodHocaAI } from '../../utils/aiClient';
+import {
+  GithubError,
+  fetchGithubFile,
+  fetchGithubRepo,
+  fetchGithubUser,
+} from '../../utils/githubClient';
 import { hasUserApiKey } from '../../utils/aiSettings';
 import { sound } from '../../utils/sound';
 
@@ -104,17 +110,12 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
     setUserLoading(true);
     setUserError(null);
     try {
-      const resp = await fetch(`/api/github/user/${encodeURIComponent(clean)}`);
-      const data = await resp.json();
-      if (!resp.ok) {
-        setUserError(data?.error || 'GitHub hesabı yüklenemedi.');
-        setGhUser(null);
-      } else {
-        setGhUser(data as GithubUserProfile);
-        onUpdateProfile((p) => ({ ...p, githubUsername: data.login }));
-      }
-    } catch {
-      setUserError('Sunucuya bağlanılamadı.');
+      const data: GithubUserProfile = await fetchGithubUser(clean);
+      setGhUser(data);
+      onUpdateProfile((p) => ({ ...p, githubUsername: data.login }));
+    } catch (err) {
+      setGhUser(null);
+      setUserError(err instanceof GithubError ? err.message : 'GitHub hesabı yüklenemedi.');
     } finally {
       setUserLoading(false);
     }
@@ -139,17 +140,12 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
     setAiResult(null);
     setAiError(null);
     try {
-      const resp = await fetch(`/api/github/repo?url=${encodeURIComponent(clean)}`);
-      const data = await resp.json();
-      if (!resp.ok) {
-        setRepoError(data?.error || 'Repo yüklenemedi.');
-        setRepoData(null);
-      } else {
-        setRepoData(data as GithubRepoDetails);
-        sound.correct();
-      }
-    } catch {
-      setRepoError('Sunucuya bağlanılamadı.');
+      const data: GithubRepoDetails = await fetchGithubRepo(clean);
+      setRepoData(data);
+      sound.correct();
+    } catch (err) {
+      setRepoData(null);
+      setRepoError(err instanceof GithubError ? err.message : 'Repo yüklenemedi.');
     } finally {
       setRepoLoading(false);
     }
@@ -161,23 +157,9 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
     setFileLoading(true);
     setFileError(null);
     try {
-      const resp = await fetch(
-        `/api/github/file?owner=${encodeURIComponent(repoData.owner)}&repo=${encodeURIComponent(
-          repoData.repo
-        )}&path=${encodeURIComponent(filePath)}`
-      );
-      const data = await resp.json();
-      if (!resp.ok) {
-        setFileError(data?.error || 'Dosya okunamadı.');
-      } else {
-        setSelectedFile({
-          path: data.path,
-          content: data.content,
-          totalLines: data.totalLines || String(data.content || '').split('\n').length,
-        });
-      }
-    } catch {
-      setFileError('Dosya alınırken bağlantı hatası oluştu.');
+      setSelectedFile(await fetchGithubFile(repoData.owner, repoData.repo, filePath));
+    } catch (err) {
+      setFileError(err instanceof GithubError ? err.message : 'Dosya okunamadı.');
     } finally {
       setFileLoading(false);
     }
@@ -270,7 +252,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
       />
 
       {/* TOP 2 CARDS: GitHub Account Sync + Repo Link Input */}
-      <div className="grid lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Card 1: GitHub Account Link */}
         <section className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -535,7 +517,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
 
       {/* REPO WORKSPACE: File Tree + File Code + AI Explanation */}
       {repoData && (
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* File Tree */}
           <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-800 bg-[#0B0F17] flex items-center justify-between">

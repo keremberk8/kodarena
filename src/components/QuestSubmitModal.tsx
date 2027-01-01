@@ -49,7 +49,6 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
     setSubmitting(true);
     const integrity = analyzeCodeIntegrity(code, language, telemetryRef.current);
     const res = await submitHomeworkForAiGrade({
-      username: username || undefined,
       questId: quest?.id,
       title: quest?.title || title,
       category,
@@ -160,7 +159,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
             {!quest && (
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
                   <label className="text-[11px] text-slate-400">Ödev / Proje Başlığı</label>
                   <input
@@ -189,7 +188,7 @@ export const QuestSubmitModal: React.FC<QuestSubmitModalProps> = ({
               </div>
             )}
 
-            <div className="grid sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="space-y-1">
                 <label className="text-[11px] text-slate-400">Dil</label>
                 <input

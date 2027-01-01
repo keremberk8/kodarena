@@ -749,7 +749,7 @@ const MemoryTraceVisualizer: React.FC<{
         </div>
 
         {/* RAM Boxes + Output Grid */}
-        <div className="grid sm:grid-cols-12 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
           {/* RAM Variable Boxes */}
           <div className="sm:col-span-7 rounded-xl bg-slate-950/90 border border-slate-800 p-3 space-y-2">
             <div className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
@@ -1710,7 +1710,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                             <AlertTriangle className="w-4 h-4 text-rose-400" />
                             <span>⚠️ Çömez Tuzağı! (En Sık Yapılan Hata)</span>
                           </div>
-                          <div className="grid md:grid-cols-2 gap-3">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div className="rounded-xl border border-rose-500/40 bg-rose-950/30 p-3 space-y-1.5">
                               <div className="text-[11px] font-black text-rose-300 uppercase">
                                 ❌ Yanlış Kullanım
@@ -1905,7 +1905,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                     />
                   </div>
 
-                  <div className="grid md:grid-cols-12 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
                     {/* Console output */}
                     <div className="md:col-span-7 rounded-2xl border border-slate-800 bg-slate-950 overflow-hidden">
                       <div className="px-3.5 py-2 bg-slate-900 border-b border-slate-800 flex items-center justify-between">
@@ -2177,7 +2177,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 <div className="text-xs font-extrabold uppercase tracking-wider text-amber-300 flex items-center gap-1.5">
                   <Award className="w-4 h-4" /> Yeni Rozet Kazandın!
                 </div>
-                <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {completionSummary.newBadges.map((bId) => {
                     const b = BADGE_CATALOG[bId];
                     if (!b) return null;
@@ -2436,7 +2436,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 </p>
 
                 {slides[0] && (
-                  <div className="grid sm:grid-cols-2 gap-2.5 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <div className="rounded-xl bg-slate-950/85 border border-slate-800 p-3 space-y-1">
                       <div className="font-bold text-violet-300 flex items-center gap-1.5">
                         <span>{slides[0].emoji}</span>
@@ -2581,7 +2581,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
                 </div>
               )}
 
-              <div className="grid sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {(currentExercise.options ?? []).map((opt, idx) => {
                   const letter = String.fromCharCode(65 + idx);
                   const isSelected = selectedOption === opt;
@@ -2847,7 +2847,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
               <CodeSnippetBar chips={unitChips} onInsert={handleInsertSnippet} />
 
               {/* Live Console Output + Test Cases Checklist */}
-              <div className="grid lg:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                 <div className="rounded-2xl border border-slate-800 bg-slate-950/95 overflow-hidden flex flex-col">
                   <div className="px-3.5 py-2 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
                     <span className="text-xs font-extrabold text-slate-300 flex items-center gap-1.5">

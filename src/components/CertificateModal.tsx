@@ -448,7 +448,7 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
                         {q.code}
                       </pre>
                     )}
-                    <div className="grid sm:grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {q.options.map((opt, oi) => {
                         const selected = picked === oi;
                         let style = 'bg-[#18181B] border-zinc-800 text-zinc-300 hover:border-zinc-600';

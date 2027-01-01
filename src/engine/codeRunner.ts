@@ -4,6 +4,8 @@ import { transpileCSharp, transpileCpp, transpileJava, transpileTypeScript } fro
 const MAX_STEPS = 50000;
 const MAX_OUTPUT_LINES = 500;
 const MAX_TRACE_STEPS = 50;
+// Öğrenci kodunun göremeyeceği ek tarayıcı nesneleri. Kısa, değişken adı olabilecekler (top, name...) bilerek yok.
+const BLOCKED_GLOBALS = ['self', 'frames', 'XMLHttpRequest', 'WebSocket', 'sessionStorage', 'indexedDB', 'Worker', 'SharedWorker'];
 
 export interface TraceStep {
   step: number;
@@ -2188,7 +2190,8 @@ export function runCode(options: RunCodeOptions): ExecutionResultWithTrace {
       executableBody = wrapCLikeTrace(`${instrumentJavaScript(prepped)}\n${snapshot}`, jsVars);
     }
 
-    // Shadow dangerous globals inside the Function scope
+    // Shadow dangerous globals inside the Function scope. Bu bir yalıtım değil, ek önlemdir:
+    // başkasının paylaştığı kod oturum bilgisine kolayca ulaşmasın.
     const fn = new Function(
       ...keys,
       'window',
@@ -2198,6 +2201,7 @@ export function runCode(options: RunCodeOptions): ExecutionResultWithTrace {
       'localStorage',
       'eval',
       'Function',
+      ...BLOCKED_GLOBALS,
       executableBody
     );
 

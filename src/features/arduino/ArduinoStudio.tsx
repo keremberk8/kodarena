@@ -1103,7 +1103,7 @@ export const ArduinoStudio: React.FC<{
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24 overflow-x-clip">
       <PageHeaderBar
         title="Arduino Devre, Kart & Kablolama Laboratuvarı"
-        subtitle="Uno R3 / Nano / Mega 2560 seç · 15 farklı modül ekle, kablo çek, ⚡ Test ile elle tetikle veya C++ kodunu çalıştır"
+        subtitle="Uno R3 / Nano / Mega 2560 seç · 21 farklı modül ekle, kablo çek, ⚡ Test ile elle tetikle veya C++ kodunu çalıştır"
         onBack={onBack || (() => {})}
         aiQuestion={`Bu ${boardGeo.name} devresindeki C++ kodu ve modül pin bağlantıları nasıl çalışıyor? Bana basitçe anlatır mısın?`}
         aiTopic={`Arduino (${boardGeo.name}): ${preset.title}`}
@@ -1223,7 +1223,7 @@ export const ArduinoStudio: React.FC<{
       </div>
 
       {/* Main Layout */}
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT (8 cols or 12 wide): Categorized Module Palette + Workbench */}
         <div
           className={`${

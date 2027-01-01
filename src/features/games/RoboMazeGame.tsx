@@ -1017,7 +1017,7 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
         </div>
 
         {/* Main Split Workspace: Mars Blueprint Board (Left) + Code Command Deck (Right) */}
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* LEFT: Mars Blueprint Visualizer */}
           <div className="lg:col-span-7 space-y-4">
             {/* Mission Briefing Card */}
@@ -1487,7 +1487,7 @@ export const RoboMazeGame: React.FC<RoboMazeGameProps> = ({
                 </div>
 
                 {/* Star Criteria Checklist */}
-                <div className="grid sm:grid-cols-3 gap-2 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <div className="rounded-xl bg-slate-950/70 border border-emerald-500/35 px-3 py-2 flex items-center gap-2 text-emerald-200 font-semibold">
                     <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
                     Çıkışa Ulaşıldı

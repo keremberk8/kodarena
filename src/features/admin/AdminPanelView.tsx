@@ -514,7 +514,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           {showAddUser && (
             <form
               onSubmit={(e) => void handleCreateUser(e)}
-              className="rounded-xl border border-slate-700 bg-[#0B1220] p-4 grid sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+              className="rounded-xl border border-slate-700 bg-[#0B1220] p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
             >
               <div className="space-y-1">
                 <label className="text-[11px] text-slate-400">Kullanıcı Adı</label>
@@ -874,7 +874,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB 2: ANNOUNCEMENTS */}
       {tab === 'announcements' && (
-        <section className="grid lg:grid-cols-12 gap-5">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={(e) => void handleAddAnnouncement(e)}
             className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3"
@@ -963,7 +963,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB 3: CLUB QUESTS */}
       {tab === 'quests' && (
-        <section className="grid lg:grid-cols-12 gap-5">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
           <form
             onSubmit={(e) => void handleAddQuest(e)}
             className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3"
@@ -1066,7 +1066,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
 
       {/* TAB 4: SYSTEM & BACKUP */}
       {tab === 'system' && (
-        <section className="grid lg:grid-cols-2 gap-5">
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* MOTD */}
           <div className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
             <h2 className="text-sm font-bold text-white">Kulüp Karşılama Mesajı (MOTD)</h2>

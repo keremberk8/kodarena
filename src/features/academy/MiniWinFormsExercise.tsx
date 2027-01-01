@@ -483,7 +483,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
           </span>
         </div>
 
-        <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           {/* Step 1 */}
           <div
             className={`rounded-xl border p-2.5 space-y-1.5 transition ${
@@ -616,7 +616,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
       </div>
 
       {/* Form Designer + Properties */}
-      <div className="grid lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Live Drag-and-Drop Windows Form Preview */}
         <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
           <div className="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">

@@ -29,7 +29,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
   } | null>(null);
 
   useEffect(() => {
-    void fetchDailyPuzzle(username).then((res) => {
+    void fetchDailyPuzzle().then((res) => {
       if (res) {
         setData(res);
         if (res.solvedByUser && res.mySolve) {
@@ -64,7 +64,6 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
     setSubmitting(true);
     const elapsedSec = Math.max(1, 60 - secondsLeft);
     const resp = await submitDailyPuzzle({
-      username,
       answerIndex: idx,
       elapsedSec,
     });
@@ -166,7 +165,7 @@ export const DailyPuzzleCard: React.FC<DailyPuzzleCardProps> = ({ username, onRe
           )}
         </div>
       ) : (
-        <div className="grid lg:grid-cols-12 gap-4 items-start animate-pop">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start animate-pop">
           <div className="lg:col-span-6 space-y-2">
             <div className="text-xs font-semibold text-white">{data.puzzle.title}</div>
             <pre className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5 font-mono text-xs text-slate-200 overflow-x-auto leading-relaxed">

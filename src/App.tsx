@@ -184,7 +184,9 @@ export function App() {
   useEffect(() => {
     if (!authSession?.username) return;
     const timer = window.setTimeout(() => {
-      void syncLeaderboardScore(authSession.username, profile).then((res) => {
+      void syncLeaderboardScore(profile).then((res) => {
+        // Oturum bitmişse girişli görünmeye devam etme; puanlar sessizce işlenmez kalırdı.
+        if (res.sessionExpired && loadAuthSession()?.token === authSession.token) handleLogout();
         if (!res.ok) return;
         if (typeof res.unlockAllMode === 'boolean' && res.unlockAllMode !== profile.unlockAllMode) {
           setProfile((prev) => ({ ...prev, unlockAllMode: Boolean(res.unlockAllMode) }));
@@ -231,7 +233,7 @@ export function App() {
       skillLevel: account.skillLevel || prev.skillLevel,
       unlockAllMode: serverUnlock,
     }));
-    void syncLeaderboardScore(account.username, profile);
+    void syncLeaderboardScore(profile);
   };
 
   const handleContinueGuest = () => {
@@ -417,7 +419,7 @@ export function App() {
 
   useEffect(() => {
     if (showAuthGate) return;
-    const socket = io({ transports: ['websocket', 'polling'], auth: socketAuth });
+    const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true, auth: socketAuth });
 
     const matchesCurrentUser = (candidate?: string | null) => {
       const clean = (candidate || '').trim().toLowerCase();
