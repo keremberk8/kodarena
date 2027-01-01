@@ -63,6 +63,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { HesabimBolumu } from './HesabimBolumu';
 
 interface SettingsViewProps {
   profile: PlayerProfile;
@@ -75,6 +76,7 @@ interface SettingsViewProps {
   authRole?: UserRole;
   onOpenLogin: () => void;
   onLogout: () => void;
+  onSessionToken: (token: string) => void;
 }
 
 type SettingsTab = 'profile' | 'appearance' | 'ai_audio' | 'data' | 'site';
@@ -131,6 +133,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   authRole = 'member',
   onOpenLogin,
   onLogout,
+  onSessionToken,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('profile');
   const [appSettings, setAppSettings] = useState<AppSettings>(() => loadAppSettings());
@@ -303,7 +306,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
       <PageHeaderBar
         title="Ayarlar"
-        subtitle="Profil, tema tonu, vurgu rengi, yazı boyutu, editör, AI, ses, veri yedeği ve Mega Ayarlar"
+        subtitle="Profil, tema tonu, vurgu rengi, yazı boyutu, editör, AI, ses, veri yedeği ve hesabın"
         onBack={onBack}
       />
 
@@ -1185,6 +1188,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               )}
             </div>
           </section>
+
+          {authUsername && (
+            <HesabimBolumu
+              username={authUsername}
+              isHeadAdmin={Boolean(isHeadAdmin)}
+              onSessionToken={onSessionToken}
+              onDeleted={onLogout}
+            />
+          )}
         </div>
       )}
 

@@ -25,6 +25,7 @@ import {
   fetchSubmissions,
 } from '../../utils/authClient';
 import { sound } from '../../utils/sound';
+import { SikayetlerBolumu } from './SikayetlerBolumu';
 import {
   Ban,
   Bot,
@@ -33,6 +34,7 @@ import {
   Crown,
   Download,
   Edit3,
+  Flag,
   KeyRound,
   Megaphone,
   Plus,
@@ -55,7 +57,7 @@ interface AdminPanelViewProps {
   onBack: () => void;
 }
 
-type AdminTab = 'users' | 'submissions' | 'announcements' | 'quests' | 'system' | 'logs';
+type AdminTab = 'users' | 'submissions' | 'announcements' | 'quests' | 'system' | 'logs' | 'reports';
 
 const isProtectedSuper = (username: string) => username.toLowerCase() === 'admin';
 
@@ -431,6 +433,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           [
             { id: 'users', label: 'Kullanıcılar', icon: <Users className="w-4 h-4" /> },
             { id: 'submissions', label: `AI Teslimler (${submissions.length})`, icon: <Bot className="w-4 h-4" /> },
+            { id: 'reports', label: 'Şikayetler', icon: <Flag className="w-4 h-4" /> },
             { id: 'announcements', label: 'Duyurular', icon: <Megaphone className="w-4 h-4" /> },
             { id: 'quests', label: 'Görevler', icon: <Target className="w-4 h-4" /> },
             { id: 'system', label: 'Sistem & Lig', icon: <Sparkles className="w-4 h-4" /> },
@@ -1209,6 +1212,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
           )}
         </section>
       )}
+
+      {tab === 'reports' && <SikayetlerBolumu />}
 
       {/* TAB 5: ACTIVITY LOGS */}
       {tab === 'logs' && (

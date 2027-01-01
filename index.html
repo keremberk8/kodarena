@@ -7,25 +7,34 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="manifest" href="/manifest.json" />
-    <link rel="icon" type="image/png" href="/mascot/casual.png" />
-    <link rel="apple-touch-icon" href="/mascot/casual.png" />
-    <title>KODARENA — Lise Kodlama Kulübü Oyun & Akademi Platformu</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
-      rel="stylesheet"
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/ikon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/ikon-180.png" />
+    <title>KODARENA | Kodlama kulübü, dersler ve oyunlar</title>
+    <meta
+      name="description"
+      content="Python, C# ve Arduino öğren, kodla oyna, arkadaşlarınla canlı yarış. Lise kodlama kulübünün ücretsiz ders, oyun ve arena platformu."
     />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="KODARENA" />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:title" content="KODARENA | Kodlama kulübü, dersler ve oyunlar" />
+    <meta
+      property="og:description"
+      content="Python, C# ve Arduino öğren, kodla oyna, arkadaşlarınla canlı yarış."
+    />
+    <meta property="og:url" content="https://kodarena-wk2j.onrender.com/" />
+    <meta property="og:image" content="https://kodarena-wk2j.onrender.com/paylasim.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="canonical" href="https://kodarena-wk2j.onrender.com/" />
   </head>
   <body class="antialiased selection:bg-indigo-500/35">
-    <div id="root"></div>
+    <div id="root">
+      <p class="ka-acilis">KODARENA açılıyor...</p>
+    </div>
+    <noscript>KODARENA'yı kullanmak için tarayıcında JavaScript açık olmalı.</noscript>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch(() => {});
-        });
-      }
-    </script>
   </body>
 </html>

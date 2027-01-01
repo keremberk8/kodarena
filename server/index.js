@@ -107,6 +107,8 @@ const resetLimiter = createRateLimiter({ windowMs: 15 * 60 * 1000, max: 10 });
 const resetMailLimiter = createRateLimiter({ windowMs: 24 * 60 * 60 * 1000, max: 5 });
 const codeExecLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 20 });
 const gradeLimiter = createRateLimiter({ windowMs: 5 * 60 * 1000, max: 15 });
+const dmLimiter = createRateLimiter({ windowMs: 60 * 1000, max: 30 });
+const reportLimiter = createRateLimiter({ windowMs: 60 * 60 * 1000, max: 10 });
 
 function getEmailVerificationMode() {
   const raw = String(process.env.EMAIL_VERIFICATION_MODE || 'auto').trim().toLowerCase();
@@ -151,12 +153,27 @@ app.use(
     callback(null, { origin: allowed, credentials: false, exposedHeaders: ['Retry-After'] });
   })
 );
-app.use(express.json({ limit: '1mb' }));
+// Kod çalıştırma tarayıcıda yapılır: 'unsafe-eval' ve Pyodide adresi bunun için açık.
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-eval' https://cdn.jsdelivr.net",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' data: blob:",
+  "connect-src 'self' ws: wss: https:",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
 
 // Güvenlik: Temel HTTP güvenlik başlıkları ve gizli dosya/dizin erişim engeli
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Content-Security-Policy', CSP);
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
   res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=(), payment=()');
@@ -182,6 +199,8 @@ app.use((req, res, next) => {
   }
   return next();
 });
+
+app.use(express.json({ limit: '1mb' }));
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -734,6 +753,13 @@ function saveDailyPuzzleStore() {
 
 function saveDmStore() {
   void dbSet('club_dms', dmStore.map(messageCipher.seal));
+}
+
+// Şikayet edilen mesajların kopyası; mesajlar gibi şifreli saklanır, 90 gün sonra düşer.
+let dmReports = [];
+function saveDmReports() {
+  dmReports = dmReports.filter((r) => Date.now() - Date.parse(r.createdAt) < 90 * 24 * 60 * 60 * 1000);
+  void dbSet('dm_reports', dmReports.map(messageCipher.seal));
 }
 
 function saveWeeklyLeagueStore() {
@@ -2177,6 +2203,11 @@ app.get('/api/club/dm', requireMember, (req, res) => {
 });
 
 app.post('/api/club/dm', requireMember, (req, res) => {
+  const limit = dmLimiter.consume(req.member.username);
+  if (!limit.allowed) {
+    res.setHeader('Retry-After', String(limit.retryAfter));
+    return res.status(429).json({ ok: false, error: `Çok hızlı yazıyorsun. ${limit.retryAfter} saniye bekle.` });
+  }
   const from = req.member.username;
   const fromAvatar = req.member.avatar || '🦊';
   const toName = typeof req.body?.to === 'string' ? req.body.to.trim().slice(0, 28) : '';
@@ -2194,6 +2225,12 @@ app.post('/api/club/dm', requireMember, (req, res) => {
   const recipient = accountsStore.find((a) => a.username.toLowerCase() === toName.toLowerCase());
   if (!recipient) {
     return res.status(404).json({ ok: false, error: 'Bu kullanıcı adıyla kayıtlı bir üye yok.' });
+  }
+  if (hasBlocked(req.member, recipient.username)) {
+    return res.status(403).json({ ok: false, error: 'Bu üyeyi engelledin. Yazmak için önce engeli kaldır.' });
+  }
+  if (hasBlocked(recipient, from)) {
+    return res.status(403).json({ ok: false, error: 'Bu üyeye şu anda mesaj gönderemezsin.' });
   }
   const to = recipient.username;
   const msg = {
@@ -2216,6 +2253,131 @@ app.post('/api/club/dm', requireMember, (req, res) => {
   saveDmStore();
   io.to([memberSocketRoom(from), memberSocketRoom(to)]).emit('club:dm:new', msg);
   return res.status(201).json({ ok: true, message: msg });
+});
+
+function hasBlocked(account, username) {
+  return (
+    Array.isArray(account?.blockedUsers) &&
+    account.blockedUsers.includes(String(username || '').toLowerCase())
+  );
+}
+
+app.get('/api/club/blocks', requireMember, (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ ok: true, blocked: req.member.blockedUsers || [] });
+});
+
+app.put('/api/club/blocks/:username', requireMember, (req, res) => {
+  const target = accountsStore.find(
+    (a) => a.username.toLowerCase() === String(req.params.username || '').trim().toLowerCase()
+  );
+  if (!target) return res.status(404).json({ ok: false, error: 'Üye bulunamadı.' });
+  const key = target.username.toLowerCase();
+  if (key === req.member.username.toLowerCase()) {
+    return res.status(400).json({ ok: false, error: 'Kendini engelleyemezsin.' });
+  }
+  const others = (req.member.blockedUsers || []).filter((u) => u !== key);
+  req.member.blockedUsers = req.body?.blocked === false ? others : [...others, key].slice(-500);
+  saveAccountsStore();
+  return res.json({ ok: true, blocked: req.member.blockedUsers });
+});
+
+// Yalnızca mesajı alan şikayet edebilir; yönetici de yalnızca şikayet edilen o mesajı görür.
+app.post('/api/club/dm/:id/report', requireMember, (req, res) => {
+  const me = req.member.username;
+  const msg = dmStore.find((m) => m.id === req.params.id && String(m.to).toLowerCase() === me.toLowerCase());
+  if (!msg || isSealed(msg)) return res.status(404).json({ ok: false, error: 'Mesaj bulunamadı.' });
+  if (dmReports.some((r) => r.messageId === msg.id)) return res.json({ ok: true });
+  if (!reportLimiter.consume(me).allowed) {
+    return res.status(429).json({ ok: false, error: 'Çok fazla şikayet gönderdin, bir saat sonra tekrar dene.' });
+  }
+  dmReports.unshift({
+    id: nextUid('sikayet'),
+    from: msg.from,
+    to: msg.to,
+    createdAt: new Date().toISOString(),
+    messageId: msg.id,
+    message: msg.message || '',
+    code: msg.code || '',
+    hasAudio: Boolean(msg.audioData),
+    sentAt: msg.createdAt,
+  });
+  dmReports = dmReports.slice(0, 200);
+  saveDmReports();
+  return res.status(201).json({ ok: true });
+});
+
+app.get('/api/admin/reports', requireAdmin, (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({ ok: true, reports: dmReports.filter((r) => !isSealed(r)) });
+});
+
+app.delete('/api/admin/reports/:id', requireAdmin, (req, res) => {
+  const report = dmReports.find((r) => r.id === req.params.id);
+  if (!report) return res.status(404).json({ ok: false, error: 'Şikayet bulunamadı.' });
+  dmReports = dmReports.filter((r) => r !== report);
+  saveDmReports();
+  pushAdminLog(req.adminUser.username, 'Şikayeti kapattı', report.from);
+  return res.json({ ok: true });
+});
+
+// Üyenin kendi hesabı: ikisi de mevcut şifreyi ister.
+function checkOwnPassword(req, res) {
+  const clientIp = getClientIp(req);
+  const name = req.member.username;
+  const guard = bruteForceGuard.check(clientIp, name, 'account');
+  if (!guard.allowed) {
+    res.setHeader('Retry-After', String(guard.retryAfter));
+    res.status(429).json({ ok: false, error: `Çok fazla hatalı deneme. ${guard.retryAfter} saniye sonra tekrar dene.` });
+    return false;
+  }
+  const password = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+  if (!verifyPasswordConstantTime(password, req.member.passwordHash)) {
+    bruteForceGuard.recordFailure(clientIp, name, 'account');
+    res.status(403).json({ ok: false, error: 'Mevcut şifren hatalı.' });
+    return false;
+  }
+  bruteForceGuard.recordSuccess(clientIp, name, 'account');
+  return true;
+}
+
+app.post('/api/account/password', requireMember, (req, res) => {
+  const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+  if (newPassword.length < 6) {
+    return res.status(400).json({ ok: false, error: 'Yeni şifre en az 6 karakter olmalı.' });
+  }
+  if (!checkOwnPassword(req, res)) return undefined;
+  req.member.passwordHash = hashPassword(newPassword);
+  req.member.sessionsValidFrom = Date.now();
+  delete req.member.passwordReset;
+  req.member.updatedAt = new Date().toISOString();
+  saveAccountsStore();
+  dropMemberSockets(req.member.username);
+  return res.json({ ok: true, token: createSessionToken(req.member.username, req.member.role || 'member') });
+});
+
+app.delete('/api/account', requireMember, (req, res) => {
+  const name = req.member.username;
+  if (SUPERADMIN_USERNAMES.has(name.toLowerCase())) {
+    return res.status(400).json({ ok: false, error: 'Baş Admin hesabı silinemez.' });
+  }
+  if (!checkOwnPassword(req, res)) return undefined;
+  const same = (value) => String(value || '').toLowerCase() === name.toLowerCase();
+  accountsStore = accountsStore.filter((a) => !same(a.username));
+  saveAccountsStore();
+  forgetMemberMessages([name]);
+  submissionsStore = submissionsStore.filter((x) => !same(x.username));
+  saveSubmissionsStore();
+  dmReports = dmReports.filter((r) => !same(r.to));
+  saveDmReports();
+  dailyPuzzleStore.solves = dailyPuzzleStore.solves.filter((x) => !same(x.username));
+  saveDailyPuzzleStore();
+  weeklyLeagueStore.hallOfFame = weeklyLeagueStore.hallOfFame.map((week) => ({
+    ...week,
+    winners: (week.winners || []).filter((w) => !same(w.username)),
+  }));
+  saveWeeklyLeagueStore();
+  return res.json({ ok: true });
 });
 
 const codeExecRateLimit = createRateLimitMiddleware(
@@ -4420,14 +4582,41 @@ io.on('connection', (socket) => {
 
 const distDir = path.resolve(__dirname, '..', 'dist');
 if (fs.existsSync(distDir)) {
-  app.use(express.static(distDir));
+  app.use(
+    express.static(distDir, {
+      setHeaders: (res, file) => {
+        // Derlenen dosyaların adı içeriğiyle değişir; sayfanın kendisi her seferinde sorulur.
+        const kalici = file.includes(`${path.sep}assets${path.sep}`) || file.endsWith('.woff2');
+        res.setHeader('Cache-Control', kalici ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    })
+  );
+  // Site tek sayfadır ve bölümler # ile açılır; başka her adres gerçekten yoktur.
   app.get('*', (req, res, next) => {
-    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) {
-      return next();
-    }
-    return res.sendFile(path.join(distDir, 'index.html'));
+    if (req.path.startsWith('/api') || req.path.startsWith('/socket.io')) return next();
+    return res.status(404).sendFile(path.join(distDir, '404.html'));
   });
 }
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ ok: false, error: 'Böyle bir işlem yok.' });
+});
+
+// Bozuk istek veya beklenmeyen hata: ayrıntı sızdırmadan düzgün cevap.
+app.use((err, _req, res, next) => {
+  if (res.headersSent) return next(err);
+  const status = Number(err?.status) >= 400 && Number(err?.status) < 500 ? Number(err.status) : 500;
+  if (status === 500) console.error('[SUNUCU HATASI]', err?.message || err);
+  return res.status(status).json({
+    ok: false,
+    error:
+      status === 413
+        ? 'Gönderdiğin içerik çok büyük.'
+        : status < 500
+        ? 'İstek okunamadı.'
+        : 'Bir şeyler ters gitti, birazdan tekrar dene.',
+  });
+});
 
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
@@ -4507,6 +4696,9 @@ async function bootstrapStores() {
   console.log(`[DM] Mesaj şifreleme: ${messageCipher.enabled ? 'açık' : 'KAPALI'}`);
 
   pruneChatStores(true);
+
+  const dbReports = await dbGet('dm_reports', null);
+  if (Array.isArray(dbReports)) dmReports = dbReports.map(messageCipher.unseal);
 
   const dbDaily = await dbGet('daily_puzzle', null);
   if (dbDaily && typeof dbDaily === 'object' && dbDaily.dateKey === new Date().toISOString().slice(0, 10)) {

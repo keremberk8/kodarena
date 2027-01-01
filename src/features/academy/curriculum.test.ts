@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ACADEMY_UNITS } from './curriculum';
+import { TOPLAM_DERS } from './dersSayisi';
 import { normalizeOutput, runCode } from '../../engine/codeRunner';
 import { CodeLanguage } from '../../types';
 
@@ -10,7 +11,7 @@ describe('Academy curriculum integrity', () => {
 
   it('has 9 units and 44 lessons with full course content', () => {
     expect(ACADEMY_UNITS.length).toBe(9);
-    expect(lessons.length).toBe(44);
+    expect(lessons.length).toBe(TOPLAM_DERS);
     for (const l of lessons) {
       expect(l.lectureSlides && l.lectureSlides.length > 0, `${l.id} lectureSlides`).toBe(true);
       expect(l.faq && l.faq.length > 0, `${l.id} faq`).toBe(true);

@@ -1132,6 +1132,60 @@ export async function fetchDirectMessages(
   }
 }
 
+/** Oturumlu kısa istek: hata metnini tek biçimde döndürür. */
+async function oturumluIstek<T = object>(
+  method: string,
+  url: string,
+  body?: unknown
+): Promise<{ ok: boolean; error?: string } & Partial<T>> {
+  try {
+    const resp = await fetch(url, {
+      method,
+      headers: authHeaders(),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data?.ok) return data;
+    return { ok: false, error: data?.error || 'İşlem tamamlanamadı.' } as { ok: boolean; error?: string } & Partial<T>;
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' } as { ok: boolean; error?: string } & Partial<T>;
+  }
+}
+
+export const changeOwnPassword = (currentPassword: string, newPassword: string) =>
+  oturumluIstek<{ token: string }>('POST', '/api/account/password', { currentPassword, newPassword });
+
+export const deleteOwnAccount = (currentPassword: string) =>
+  oturumluIstek('DELETE', '/api/account', { currentPassword });
+
+export const fetchBlockedUsers = async (): Promise<string[]> =>
+  (await oturumluIstek<{ blocked: string[] }>('GET', '/api/club/blocks')).blocked || [];
+
+export const setUserBlocked = (username: string, blocked: boolean) =>
+  oturumluIstek<{ blocked: string[] }>('PUT', `/api/club/blocks/${encodeURIComponent(username)}`, { blocked });
+
+export const reportDirectMessage = (id: string) =>
+  oturumluIstek('POST', `/api/club/dm/${encodeURIComponent(id)}/report`);
+
+export interface DmReport {
+  id: string;
+  from: string;
+  to: string;
+  createdAt: string;
+  message: string;
+  code: string;
+  hasAudio: boolean;
+  sentAt: string;
+}
+
+export const adminFetchReports = async (): Promise<{ ok: boolean; reports: DmReport[]; error?: string }> => {
+  const res = await oturumluIstek<{ reports: DmReport[] }>('GET', '/api/admin/reports');
+  return { ok: res.ok, reports: res.reports || [], error: res.error };
+};
+
+export const adminCloseReport = (id: string) =>
+  oturumluIstek('DELETE', `/api/admin/reports/${encodeURIComponent(id)}`);
+
 export async function sendDirectMessage(payload: {
   to: string;
   message: string;

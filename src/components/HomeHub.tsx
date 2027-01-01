@@ -9,7 +9,7 @@ import {
   UserRole,
 } from '../types';
 import { ALL_CODE_LANGUAGES } from '../utils/langHelpers';
-import { ACADEMY_UNITS } from '../features/academy/curriculum';
+import { TOPLAM_DERS } from '../features/academy/dersSayisi';
 import { getRank } from '../utils/storage';
 import { hasUserApiKey } from '../utils/aiSettings';
 import { ClubConfig, ClubQuest, computeClientScore, fetchClubConfig } from '../utils/authClient';
@@ -63,7 +63,7 @@ const STUDYOLAR: { route: AppRoute; title: string; desc: string; icon: LucideIco
   { route: 'github', title: 'GitHub Anlatıcı', desc: 'Bir depoyu dosya dosya açıklat', icon: Github },
 ];
 
-const TOTAL_ACADEMY_LESSONS = ACADEMY_UNITS.reduce((sum, u) => sum + u.lessons.length, 0);
+const TOTAL_ACADEMY_LESSONS = TOPLAM_DERS;
 
 export const HomeHub: React.FC<HomeHubProps> = ({
   profile,

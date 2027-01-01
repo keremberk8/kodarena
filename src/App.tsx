@@ -6,6 +6,8 @@ import { loadProfile, saveProfile } from './utils/storage';
 import { AppSettings, applyAppSettingsToDom, loadAppSettings, saveAppSettings } from './utils/appSettings';
 import { setActiveAiUser } from './utils/aiSettings';
 import { sound } from './utils/sound';
+import { adrestekiSayfa, sayfaAdresi, sekmeBasligi } from './utils/sayfaAdresi';
+import { HataSiniri } from './components/HataSiniri';
 import {
   AuthAccount,
   AuthSession,
@@ -98,7 +100,7 @@ export function App() {
     }
   }, []);
 
-  const [route, setRoute] = useState<AppRoute>(urlRoomCode ? 'multiplayer' : 'home');
+  const [route, setRoute] = useState<AppRoute>(() => (urlRoomCode ? 'multiplayer' : adrestekiSayfa() ?? 'home'));
   const routeHistoryRef = useRef<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -282,7 +284,7 @@ export function App() {
     if (nextRoute !== routeRef.current) {
       routeHistoryRef.current = [...routeHistoryRef.current.slice(-19), routeRef.current];
       try {
-        window.history.pushState({ kodarenaRoute: nextRoute }, '');
+        window.history.pushState({ kodarenaRoute: nextRoute }, '', sayfaAdresi(nextRoute));
       } catch {
         // ignore history push errors in restricted contexts
       }
@@ -299,7 +301,7 @@ export function App() {
     if (routeRef.current !== 'home') {
       setRoute('home');
       try {
-        window.history.replaceState({ kodarenaRoute: 'home' }, '');
+        window.history.replaceState({ kodarenaRoute: 'home' }, '', sayfaAdresi('home'));
       } catch {
         // ignore
       }
@@ -336,9 +338,11 @@ export function App() {
       // ignore
     }
     const onPopState = (e: PopStateEvent) => {
-      const target = e.state?.kodarenaRoute as AppRoute | undefined;
+      // Durum yoksa adres elle yazılmıştır (#mesajlar gibi).
+      const typed = e.state ? null : adrestekiSayfa();
+      const target = (e.state?.kodarenaRoute as AppRoute | undefined) ?? typed;
       if (target) {
-        routeHistoryRef.current.pop();
+        if (!typed) routeHistoryRef.current.pop();
         setRoute(target);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -357,7 +361,7 @@ export function App() {
       if (routeRef.current !== 'home') {
         setRoute('home');
         try {
-          window.history.replaceState({ kodarenaRoute: 'home' }, '');
+          window.history.replaceState({ kodarenaRoute: 'home' }, '', sayfaAdresi('home'));
         } catch {
           // ignore
         }
@@ -402,6 +406,10 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleGoBack]);
+
+  useEffect(() => {
+    document.title = sekmeBasligi(route, unreadDmCount);
+  }, [route, unreadDmCount]);
 
   useEffect(() => {
     setActiveAiUser(authUsername);
@@ -563,6 +571,13 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip">
+      <button
+        type="button"
+        onClick={() => document.getElementById('icerik')?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-3 focus:rounded-xl focus:bg-mercan focus:text-[#2b0f0b] focus:text-sm focus:font-bold"
+      >
+        İçeriğe geç
+      </button>
       <Navbar
         route={route}
         onNavigate={handleNavigate}
@@ -642,7 +657,8 @@ export function App() {
         </div>
       )}
 
-      <main className="flex-1 pb-20">
+      <main id="icerik" tabIndex={-1} className="flex-1 pb-20 focus:outline-none">
+        <HataSiniri key={route}>
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-sm text-slate-400">
@@ -761,6 +777,12 @@ export function App() {
             authRole={authSession?.role}
             onOpenLogin={() => setForceAuthScreen(true)}
             onLogout={handleLogout}
+            onSessionToken={(token) => {
+              if (!authSession) return;
+              const next: AuthSession = { ...authSession, token };
+              saveAuthSession(next);
+              setAuthSession(next);
+            }}
           />
         )}
 
@@ -882,6 +904,7 @@ export function App() {
           />
         )}
         </Suspense>
+        </HataSiniri>
       </main>
 
       <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
@@ -892,14 +915,16 @@ export function App() {
         onClose={() => setShowInviteModal(false)}
       />
 
-      {/* Global Interactive Kod Hoca Mascot & AI Mentor */}
+      {/* Kod Hoca maskotu; telefonda mesaj ve ayar formlarının üstünü kapatmaz. */}
       {appSettings.showMascot && (
-        <MascotCompanion
+        <div className={route === 'dm' || route === 'settings' ? 'hidden md:block' : undefined}>
+          <MascotCompanion
           route={route}
           profile={profile}
           onUpdateProfile={handleUpdateProfile}
           onOpenAiSettings={() => setShowAiSettings(true)}
         />
+        </div>
       )}
     </div>
   );
