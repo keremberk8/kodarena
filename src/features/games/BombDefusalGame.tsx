@@ -2519,7 +2519,7 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                 </div>
 
                 {/* Quick Rules Pills */}
-                <div className="grid sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
                   <div className="rounded-xl bg-slate-950/90 border border-cyan-500/25 p-3">
                     <div className="font-extrabold text-cyan-300">🎯 Akıllı Kilitlenme</div>
                     <p className="text-slate-400 mt-1">
@@ -2544,7 +2544,7 @@ export const BombDefusalGame: React.FC<BombDefusalGameProps> = ({
                 </div>
 
                 {/* Mode Select Buttons */}
-                <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                   <button
                     type="button"
                     onClick={() => startGame('wave')}

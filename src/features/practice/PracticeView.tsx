@@ -980,7 +980,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {onBack && (
         <PageHeaderBar
           title="Kendini Dene — Alıştırma & Seviye Merkezi"
-          subtitle="24 kademeli görev, 5 dakikalık seviye tespit ve soru çarkı (6 Dil)"
+          subtitle={`${PRACTICE_CHALLENGES.length} kademeli görev, 5 dakikalık seviye tespit ve soru çarkı (6 Dil)`}
           onBack={onBack}
           aiQuestion={
             activeChallenge
@@ -1004,7 +1004,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               Kendini Dene
             </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
-              Çömez&apos;den Efsane&apos;ye 24 kademeli algoritma görevi, 5 dakikalık resmi seviye tespit sınavı ve
+              Çömez&apos;den Efsane&apos;ye {PRACTICE_CHALLENGES.length} kademeli algoritma görevi, 5 dakikalık resmi seviye tespit sınavı ve
               rastgele soru çarkı — <strong className="text-white">6 farklı dil</strong> ile!
             </p>
           </div>
@@ -2253,7 +2253,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-zinc-900 border border-zinc-800 p-2 flex items-center justify-center">
                     <AnimatedMascot outfit="teacher" mood="wave" size="lg" />
                   </div>
-                  <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-bold whitespace-nowrap">
+                  <span className="absolute z-10 -bottom-2 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-violet-600 text-white text-[11px] font-bold whitespace-nowrap">
                     Kod Hoca · Sınav Gözetmeni
                   </span>
                 </div>

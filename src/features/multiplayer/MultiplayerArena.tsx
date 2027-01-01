@@ -3174,7 +3174,7 @@ export const MultiplayerArena: React.FC<{
     disabled = false
   ) => (
     <div className="space-y-3.5">
-      <div className="grid sm:grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         {FIVE_MODE_CARDS.map((card) => {
           const active = card.isSelected(selectedMode);
           return (
@@ -3219,7 +3219,7 @@ export const MultiplayerArena: React.FC<{
           <div className="text-[11px] font-bold text-orange-300 uppercase tracking-wider">
             🔥 Clash of Code Alt Modu (4 Dil Destekli)
           </div>
-          <div className="grid sm:grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {(Object.keys(SUBMODE_LABELS) as ClashSubMode[]).map((sm) => {
               const info = SUBMODE_LABELS[sm];
               const isSel = selectedSubMode === sm;
@@ -3252,7 +3252,7 @@ export const MultiplayerArena: React.FC<{
           <div className="text-[11px] font-bold text-rose-300 uppercase tracking-wider">
             💣 Bomba Savaşı Türü (4 Dil Destekli)
           </div>
-          <div className="grid sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               disabled={disabled}
@@ -3611,7 +3611,7 @@ export const MultiplayerArena: React.FC<{
         </div>
 
         {/* Split-screen Challenge + Editor */}
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-4">
             <div className="rounded-2xl border border-slate-700/80 bg-slate-900/95 p-5 space-y-4">
               <div>
@@ -3881,7 +3881,7 @@ export const MultiplayerArena: React.FC<{
           </div>
         )}
 
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Active Bombs Board */}
           <div className="lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between">
@@ -4233,7 +4233,7 @@ export const MultiplayerArena: React.FC<{
         </div>
 
         {kahootReveal && (
-          <div className="grid md:grid-cols-12 gap-4 animate-pop">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 animate-pop">
             <div
               className={`md:col-span-7 rounded-2xl border p-5 space-y-2 ${
                 myResult?.correct
@@ -4466,7 +4466,7 @@ export const MultiplayerArena: React.FC<{
             </p>
           </div>
         ) : (
-          <div className="grid lg:grid-cols-12 gap-5 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             {/* Left: Bug Brief + Hint + Tests */}
             <div className="lg:col-span-5 rounded-2xl border border-slate-700/80 bg-slate-900/95 p-5 space-y-4">
               <div className="flex items-start justify-between gap-3">
@@ -4725,7 +4725,7 @@ export const MultiplayerArena: React.FC<{
 
         {/* Instant 4-Second Reveal Panel */}
         {blitzReveal && (
-          <div className="grid md:grid-cols-12 gap-4 animate-pop">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-4 animate-pop">
             <div
               className={`md:col-span-7 rounded-2xl border p-5 space-y-3 ${
                 myResult?.correct
@@ -4978,7 +4978,7 @@ export const MultiplayerArena: React.FC<{
           </div>
         </div>
 
-        <div className="grid lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left 7 cols: 5-Mode Selector */}
           <div className="lg:col-span-7 space-y-4">
             <div className="flex items-center justify-between">
@@ -5210,7 +5210,7 @@ export const MultiplayerArena: React.FC<{
       )}
 
       {/* Main Grid: Create Room (5 Modes) + Join & Open Rooms */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 rounded-3xl border border-slate-800 bg-slate-900/90 p-5 sm:p-6 space-y-5 shadow-xl">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-black text-white flex items-center gap-2">
@@ -5433,7 +5433,7 @@ export const MultiplayerArena: React.FC<{
           </div>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* 1. Instant Offline Clash */}
           <div className="rounded-2xl border border-orange-500/35 bg-slate-950/75 p-4 space-y-3 flex flex-col justify-between">
             <div className="space-y-2.5">

@@ -352,7 +352,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4"
           >
             <h2 className="text-sm font-bold text-white">Kimlik &amp; GitHub Bilgileri</h2>
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-400">Görünen İsim</label>
                 <input
@@ -439,7 +439,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-400">Zorluk / Kulüp Seviyen</label>
                 <div className="grid grid-cols-3 gap-2">
@@ -491,7 +491,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, autoAdvanceQuiz: !s.autoAdvanceQuiz }))}
@@ -642,7 +642,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <label className="text-xs font-medium text-slate-400">
                 Karanlık Tema Paleti {appSettings.uiMode === 'light' && '(Seçince Karanlık Moda geçer)'}
               </label>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 {TONE_OPTIONS.map((t) => {
                   const active = appSettings.uiMode === 'dark' && appSettings.themeTone === t.id;
                   return (
@@ -727,7 +727,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
               <div className="space-y-1.5">
                 <label className="text-xs font-medium text-slate-400">Genel Yazı Boyutu</label>
                 <div className="grid grid-cols-3 gap-1.5">
@@ -825,7 +825,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, reducedMotion: !s.reducedMotion }))}
@@ -932,7 +932,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB 3: AI, AUDIO & MOBILE */}
       {tab === 'ai_audio' && (
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-1.5">
@@ -1100,7 +1100,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
 
       {/* TAB 4: DATA & ACCOUNT */}
       {tab === 'data' && (
-        <div className="grid md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
             <h2 className="text-sm font-bold text-white">Kişisel İlerleme Yedeği</h2>
             <p className="text-xs text-slate-400">
@@ -1212,7 +1212,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </button>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-400">Site / Kulüp Adı</label>
               <input
@@ -1246,7 +1246,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             />
           </div>
 
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <button
               type="button"
               onClick={() => setAllowRegistration((v) => !v)}
@@ -1317,7 +1317,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           )}
 
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-medium text-slate-400">Kulüp Etkinliği XP Çarpanı</label>
               <div className="grid grid-cols-4 gap-2">

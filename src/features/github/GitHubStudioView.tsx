@@ -252,7 +252,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
       />
 
       {/* TOP 2 CARDS: GitHub Account Sync + Repo Link Input */}
-      <div className="grid lg:grid-cols-12 gap-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Card 1: GitHub Account Link */}
         <section className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
@@ -517,7 +517,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
 
       {/* REPO WORKSPACE: File Tree + File Code + AI Explanation */}
       {repoData && (
-        <div className="grid lg:grid-cols-12 gap-5 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* File Tree */}
           <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
             <div className="px-4 py-3 border-b border-slate-800 bg-[#0B0F17] flex items-center justify-between">

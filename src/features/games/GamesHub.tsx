@@ -292,7 +292,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
         </div>
 
         {/* Level & Language Quick Controls */}
-        <div className="grid md:grid-cols-2 gap-3 pt-4 border-t border-slate-800">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-4 border-t border-slate-800">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="text-xs font-semibold text-slate-400 mr-1">Seviye:</span>
             {(['baslangic', 'orta', 'ileri'] as SkillLevel[]).map((lvl) => {
@@ -380,7 +380,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
       </section>
 
       {/* Curated 6 Playable Games */}
-      <section className="grid md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {visiblePortals.map((game) => {
           const starsInfo = getGameStars(game.id);
           const highScore = profile.gameHighScores[game.id] || 0;
@@ -475,7 +475,7 @@ export const GamesHub: React.FC<GamesHubProps> = ({
       </section>
 
       {/* Studio Shortcuts: C# Formlar & Arduino Lab */}
-      <section className="grid md:grid-cols-2 gap-4">
+      <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="rounded-xl border border-slate-800 bg-[#111827] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-10 h-10 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-center text-indigo-400 shrink-0">

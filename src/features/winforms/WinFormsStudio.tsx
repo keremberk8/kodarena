@@ -1263,7 +1263,7 @@ export const WinFormsStudio: React.FC<{
       </div>
 
       {/* Main 3-Column Visual Studio Layout */}
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT COLUMN (2 cols): Categorized Toolbox + Goals */}
         <div className={`${mobilePane === 'toolbox' ? 'block' : 'hidden xl:block'} xl:col-span-2 space-y-3`}>
           <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 space-y-3">

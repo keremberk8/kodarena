@@ -905,7 +905,7 @@ export const SandboxView: React.FC<{
       </section>
 
       {/* Main Split Workspace */}
-      <section className="grid lg:grid-cols-12 gap-5 items-start">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* LEFT: Code Editor + Input Drawer + Quick Command Bar */}
         <div className="lg:col-span-6 space-y-3">
           {/* Terminal Girdisi (stdin) — Highlighted Input Box */}
@@ -1417,7 +1417,7 @@ export const SandboxView: React.FC<{
 
         {/* TAB 1: 8 STARTER TEMPLATES */}
         {libraryTab === 'templates' && (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             {filteredTemplates.map((tpl) => {
               const isSelected = activeTemplateId === tpl.id;
               return (
@@ -1472,7 +1472,7 @@ export const SandboxView: React.FC<{
                 </p>
               </div>
             ) : (
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 {profile.savedSnippets.map((snip) => (
                   <div
                     key={snip.id}

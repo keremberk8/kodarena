@@ -171,7 +171,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
 
       {/* Top 3 Podium */}
       {top3.length > 0 && (
-        <div className="grid sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {top3.map((entry, idx) => {
             const isMe =
               loggedInUsername &&
@@ -291,7 +291,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Oyuncu</th>
-                  <th className="px-4 py-3">Seviye</th>
+                  <th className="px-4 py-3 hidden sm:table-cell">Seviye</th>
                   <th className="px-4 py-3 hidden sm:table-cell">Ders</th>
                   <th className="px-4 py-3 hidden sm:table-cell">Görev</th>
                   <th className="px-4 py-3 hidden md:table-cell">Oyun</th>
@@ -345,7 +345,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
                           )}
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-xs text-slate-300">
+                      <td className="px-4 py-3 hidden sm:table-cell text-xs text-slate-300">
                         {SKILL_LEVELS[r.skillLevel]?.emoji} {SKILL_LEVELS[r.skillLevel]?.label}
                       </td>
                       <td className="px-4 py-3 hidden sm:table-cell text-slate-300">
@@ -409,7 +409,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       {tab === 'weekly' && weeklyData && weeklyData.hallOfFame.length > 0 && (
         <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white">🏛️ Önceki Haftaların Yıldızları</h3>
-          <div className="grid sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {weeklyData.hallOfFame.slice(0, 4).map((hf) => (
               <div key={hf.weekKey} className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3.5 space-y-1.5">
                 <div className="text-xs font-semibold text-amber-300">{hf.weekKey} Şampiyonları</div>

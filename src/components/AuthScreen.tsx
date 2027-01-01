@@ -244,7 +244,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
 
   return (
     <div className="min-h-screen bg-[#0B1220] text-slate-100 flex items-center justify-center px-4 py-8">
-      <div className="w-full max-w-4xl grid md:grid-cols-12 gap-6 items-center">
+      <div className="w-full max-w-4xl grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
         {/* Left: Warm Welcome + Mascot + API Key Alert */}
         <div className="md:col-span-5 space-y-5 text-center md:text-left min-w-0">
           {invitedBy && (

@@ -1223,7 +1223,7 @@ export const ArduinoStudio: React.FC<{
       </div>
 
       {/* Main Layout */}
-      <div className="grid xl:grid-cols-12 gap-4 items-start">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
         {/* LEFT (8 cols or 12 wide): Categorized Module Palette + Workbench */}
         <div
           className={`${
