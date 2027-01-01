@@ -3188,7 +3188,7 @@ export const MultiplayerArena: React.FC<{
               } ${
                 active
                   ? 'ring-2 ring-white/85 scale-[1.01] shadow-xl'
-                  : 'opacity-75 hover:opacity-100'
+                  : 'opacity-90 hover:opacity-100'
               } ${disabled ? 'cursor-default' : 'cursor-pointer'}`}
             >
               <div className="flex items-center justify-between gap-2">
