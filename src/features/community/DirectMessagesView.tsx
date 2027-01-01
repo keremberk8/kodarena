@@ -39,6 +39,7 @@ export interface DirectMessagesViewProps {
   authUsername: string | null;
   initialDmTarget?: string | null;
   onBack: () => void;
+  onOpenLogin: () => void;
 }
 
 const MAX_VOICE_SECONDS = 15;
@@ -244,6 +245,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   authUsername,
   initialDmTarget = null,
   onBack,
+  onOpenLogin,
 }) => {
   const [members, setMembers] = useState<ClubMemberSummary[]>([]);
   const [membersLoading, setMembersLoading] = useState(true);
@@ -431,7 +433,10 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
             Şu an <strong>misafir modundasın</strong>. Özel mesajları okumak ve göndermek için{' '}
-            <strong>Ayarlar &gt; Veri &amp; Hesap</strong> bölümünden kulüp hesabınla giriş yap.
+            <button type="button" onClick={onOpenLogin} className="font-bold underline cursor-pointer">
+              giriş yap
+            </button>
+            .
           </span>
         </div>
       )}

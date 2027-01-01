@@ -806,6 +806,7 @@ export function App() {
             authUsername={authSession?.username ?? null}
             initialDmTarget={dmTarget}
             onBack={handleGoBack}
+            onOpenLogin={() => setForceAuthScreen(true)}
           />
         )}
 
