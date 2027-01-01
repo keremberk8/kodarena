@@ -979,8 +979,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24">
       {onBack && (
         <PageHeaderBar
-          title="Kendini Dene — Alıştırma & Seviye Merkezi"
-          subtitle={`${PRACTICE_CHALLENGES.length} kademeli görev, 5 dakikalık seviye tespit ve soru çarkı (6 Dil)`}
+          title="Kendini Dene"
+          subtitle={`${PRACTICE_CHALLENGES.length} kademeli görev, seviye tespit sınavı ve soru çarkı, 6 dilde`}
           onBack={onBack}
           aiQuestion={
             activeChallenge
@@ -996,13 +996,6 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-indigo-300 text-xs font-semibold tracking-wide">
-              <Target className="w-3.5 h-3.5" />
-              KODARENA Pratik &amp; Seviye Merkezi
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Kendini Dene
-            </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
               Çömez&apos;den Efsane&apos;ye {PRACTICE_CHALLENGES.length} kademeli algoritma görevi, 5 dakikalık resmi seviye tespit sınavı ve
               rastgele soru çarkı — <strong className="text-white">6 farklı dil</strong> ile!

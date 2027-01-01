@@ -218,13 +218,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         className="koyu-alan sticky top-0 z-40 bg-gece"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
-        <div
-          className="max-w-[1240px] mx-auto h-16 sm:h-[76px] flex items-center justify-between gap-1.5 sm:gap-4"
-          style={{
-            paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
-            paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
-          }}
-        >
+        <div className="max-w-[1240px] mx-auto h-16 sm:h-[76px] flex items-center justify-between gap-1.5 sm:gap-4 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 min-w-0">
             <button

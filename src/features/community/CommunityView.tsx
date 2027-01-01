@@ -354,7 +354,7 @@ export const CommunityView: React.FC<CommunityViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-28 space-y-5">
       <PageHeaderBar
-        title="Kulüp Duyuru & Kod Panosu"
+        title="Duyuru Panosu"
         subtitle="Baş Admin tarafından paylaşılan kulüp duyuruları, örnek kodlar ve sesli açıklamalar"
         onBack={onBack}
         rightSlot={

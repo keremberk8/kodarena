@@ -100,7 +100,7 @@
   --color-zinc-900: var(--color-slate-900);
   --color-zinc-950: var(--color-slate-950);
 
-  /* Marka rengi: eski mavi, indigo ve menekşe tonları tek petrole iner. */
+  /* Marka rengi: eski mavi, indigo ve gök mavisi tonları tek petrole iner. */
   --color-indigo-50: #eef8fa;
   --color-indigo-100: #d9f0f4;
   --color-indigo-200: #b9e2ea;
@@ -123,17 +123,28 @@
   --color-blue-800: var(--color-indigo-800);
   --color-blue-900: var(--color-indigo-900);
   --color-blue-950: var(--color-indigo-950);
-  --color-violet-50: var(--color-indigo-50);
-  --color-violet-100: var(--color-indigo-100);
-  --color-violet-200: var(--color-indigo-200);
-  --color-violet-300: var(--color-indigo-300);
-  --color-violet-400: var(--color-indigo-400);
-  --color-violet-500: var(--color-indigo-500);
-  --color-violet-600: var(--color-indigo-600);
-  --color-violet-700: var(--color-indigo-700);
-  --color-violet-800: var(--color-indigo-800);
-  --color-violet-900: var(--color-indigo-900);
-  --color-violet-950: var(--color-indigo-950);
+  --color-violet-50: #f5f3ff;
+  --color-violet-100: #ede9fe;
+  --color-violet-200: #ddd6fe;
+  --color-violet-300: #c4b5fd;
+  --color-violet-400: #a78bfa;
+  --color-violet-500: #8b5cf6;
+  --color-violet-600: #7c3aed;
+  --color-violet-700: #6d28d9;
+  --color-violet-800: #5b21b6;
+  --color-violet-900: #4c1d95;
+  --color-violet-950: #2e1065;
+  --color-sky-50: var(--color-indigo-50);
+  --color-sky-100: var(--color-indigo-100);
+  --color-sky-200: var(--color-indigo-200);
+  --color-sky-300: var(--color-indigo-300);
+  --color-sky-400: var(--color-indigo-400);
+  --color-sky-500: var(--color-indigo-500);
+  --color-sky-600: var(--color-indigo-600);
+  --color-sky-700: var(--color-indigo-700);
+  --color-sky-800: var(--color-indigo-800);
+  --color-sky-900: var(--color-indigo-900);
+  --color-sky-950: var(--color-indigo-950);
 }
 
 @theme inline {
@@ -163,6 +174,7 @@
   .koyu-alan {
     --halka: #EF8A7D;
     color: #E6F0F1;
+    background-color: var(--bg-canvas);
   }
 
   html[data-accent="blue"] {
@@ -332,7 +344,7 @@
     color: #12323A !important;
   }
 
-  html[data-theme="light"] .min-h-screen {
+  html[data-theme="light"] .min-h-screen:not(.koyu-alan *) {
     background-color: transparent !important;
     color: #12323A !important;
   }
@@ -347,6 +359,14 @@
   html[data-theme="light"] [class*="bg-zinc-950"]:not(.koyu-alan *) {
     background-color: #E6F0F1 !important;
     border-color: #D3E2E4 !important;
+  }
+
+  html[data-theme="light"] [class^="bg-slate-800/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*=" bg-slate-800/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class^="bg-slate-700/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*=" bg-slate-700/"]:not(.koyu-alan *),
+  html[data-theme="light"] .bg-slate-700:not(.koyu-alan *) {
+    background-color: #D5E5E7 !important;
   }
 
   html[data-theme="light"] button[class*="bg-zinc-800"]:not(.koyu-alan *),
@@ -368,6 +388,8 @@
     border-color: #9FB9BD !important;
   }
 
+  html[data-theme="light"] [class*="border-slate-800/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="border-slate-700/"]:not(.koyu-alan *),
   html[data-theme="light"] .border-slate-800:not(.koyu-alan *),
   html[data-theme="light"] .border-zinc-800:not(.koyu-alan *),
   html[data-theme="light"] .border-slate-700:not(.koyu-alan *),
@@ -381,6 +403,10 @@
   html[data-theme="light"] .text-slate-200:not(.koyu-alan *),
   html[data-theme="light"] .text-zinc-200:not(.koyu-alan *) {
     color: #12323A !important;
+  }
+
+  html[data-theme="light"] :is(.bg-indigo-600, .bg-blue-600, .bg-emerald-600, .bg-rose-600, .bg-rose-500).text-white:not(.koyu-alan *) {
+    color: #FFFFFF !important;
   }
 
   html[data-theme="light"] .text-slate-300:not(.koyu-alan *),
@@ -412,7 +438,7 @@
   html[data-theme="light"] .text-violet-400:not(.koyu-alan *),
   html[data-theme="light"] .text-purple-300:not(.koyu-alan *),
   html[data-theme="light"] .text-purple-400:not(.koyu-alan *) {
-    color: #0E6A7A !important;
+    color: #6D28D9 !important;
   }
   html[data-theme="light"] .text-amber-200:not(.koyu-alan *),
   html[data-theme="light"] .text-amber-300:not(.koyu-alan *),
@@ -430,6 +456,59 @@
   html[data-theme="light"] .text-teal-300:not(.koyu-alan *),
   html[data-theme="light"] .text-teal-400:not(.koyu-alan *) {
     color: #0E7490 !important;
+  }
+
+  html[data-theme="light"] .text-emerald-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-emerald-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-emerald-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-emerald-300/"]:not(.koyu-alan *) {
+    color: #047857 !important;
+  }
+  html[data-theme="light"] .text-sky-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-sky-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-sky-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-sky-300/"]:not(.koyu-alan *),
+  html[data-theme="light"] .text-blue-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-blue-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-blue-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-blue-300/"]:not(.koyu-alan *),
+  html[data-theme="light"] .text-indigo-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-indigo-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-indigo-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-indigo-300/"]:not(.koyu-alan *) {
+    color: #0E6A7A !important;
+  }
+  html[data-theme="light"] .text-violet-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-violet-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-violet-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-violet-300/"]:not(.koyu-alan *) {
+    color: #6D28D9 !important;
+  }
+  html[data-theme="light"] .text-amber-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-amber-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-amber-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-amber-300/"]:not(.koyu-alan *) {
+    color: #B45309 !important;
+  }
+  html[data-theme="light"] .text-rose-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-rose-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-rose-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-rose-300/"]:not(.koyu-alan *) {
+    color: #BE123C !important;
+  }
+  html[data-theme="light"] .text-cyan-50:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-cyan-100"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-cyan-200/"]:not(.koyu-alan *),
+  html[data-theme="light"] [class*="text-cyan-300/"]:not(.koyu-alan *) {
+    color: #0E7490 !important;
+  }
+  html[data-theme="light"] .text-orange-200:not(.koyu-alan *),
+  html[data-theme="light"] .text-orange-300:not(.koyu-alan *) {
+    color: #C2410C !important;
+  }
+  html[data-theme="light"] .text-fuchsia-200:not(.koyu-alan *),
+  html[data-theme="light"] .text-fuchsia-300:not(.koyu-alan *) {
+    color: #A21CAF !important;
   }
 
   /* Crisp Solid Primary & Colored Action Buttons in Light Mode */

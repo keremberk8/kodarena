@@ -788,7 +788,7 @@ export const SandboxView: React.FC<{
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24">
       {onBack && (
         <PageHeaderBar
-          title="Çalışma Odası — Serbest Kodlama & Gerçek Derleyici"
+          title="Çalışma Odası"
           subtitle="Laptop kurulumu olmadan 6 dilde kod dene, değişkenleri izle, AI ile incelet"
           onBack={onBack}
           aiQuestion="Çalışma Odasındaki bu kodumu inceleyip ne yaptığını ve nasıl geliştirebileceğimi anlatır mısın?"
@@ -796,24 +796,6 @@ export const SandboxView: React.FC<{
           aiCode={code}
         />
       )}
-
-      {/* Header */}
-      <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-cyan-300 border border-slate-700">
-              🧪 Çalışma Odası (6 Dil · Konsol & Gerçek Derleyici)
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Kod Laboratuvarı &amp; Konsol Stüdyosu
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-            6 farklı dilde kodlarını özgürce çalıştır, değişkenleri canlı izle, gerçek Python/Judge0
-            derleyicisiyle test et ve Kulüp Panosunda paylaş.
-          </p>
-        </div>
-      </section>
 
       {/* Toast Notification */}
       {toast && (

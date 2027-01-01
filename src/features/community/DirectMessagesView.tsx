@@ -387,7 +387,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-28 space-y-5">
       <PageHeaderBar
-        title="Özel Mesajlar (DM)"
+        title="Özel Mesajlar"
         subtitle="Kulüp üyeleriyle birebir sohbet et, kod veya 15 saniyelik sesli not gönder"
         onBack={onBack}
         rightSlot={

@@ -787,6 +787,9 @@ export function App() {
           />
         )}
 
+        {/* Oyun sahneleri kendi karanlık zeminleriyle çizildi; açık temada da koyu kalır. */}
+        {route.startsWith('game-') && (
+          <div className="koyu-alan bg-zemin">
         {route === 'game-bomb' && (
           <BombDefusalGame
             profile={profile}
@@ -834,13 +837,15 @@ export function App() {
             onBack={handleGoBack}
           />
         )}
+          </div>
+        )}
 
         {route === 'multiplayer' && (
           <div className="space-y-2">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
               <PageHeaderBar
-                title="Çok Oyunculu Kod Arenası"
-                subtitle="Arkadaşını davet et, canlı odada yarış veya tek başına botlara meydan oku"
+                title="Çok Oyunculu Arena"
+                subtitle="Arkadaşını davet et, canlı odada yarış ya da tek başına botlara meydan oku. 5 mod var."
                 onBack={handleGoBack}
                 aiQuestion="Çok Oyunculu Arenadaki modlar nasıl oynanır ve başlangıç seviyesinde hangi modu seçmeliyim?"
                 aiTopic="Çok Oyunculu Arena"
@@ -851,7 +856,7 @@ export function App() {
                       sound.click();
                       setShowInviteModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Arkadaş Davet Et
                   </button>

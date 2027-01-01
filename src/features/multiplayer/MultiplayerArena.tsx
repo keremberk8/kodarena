@@ -3122,7 +3122,7 @@ export const MultiplayerArena: React.FC<{
     }
 
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-amber-400/35 bg-gradient-to-r from-slate-900/95 via-amber-950/25 to-indigo-950/40 px-4 py-3.5 shadow-lg">
+      <div className="koyu-alan relative overflow-hidden rounded-2xl border border-amber-400/35 bg-gradient-to-r from-slate-900/95 via-amber-950/25 to-indigo-950/40 px-4 py-3.5 shadow-lg">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
             <div className="relative shrink-0">
@@ -3183,7 +3183,7 @@ export const MultiplayerArena: React.FC<{
               type="button"
               disabled={disabled}
               onClick={() => onSelectMode(card.targetMode(selectedMode))}
-              className={`text-left rounded-2xl border p-3.5 bg-gradient-to-br ${card.gradient} transition ${
+              className={`koyu-alan text-left rounded-2xl border p-3.5 bg-gradient-to-br ${card.gradient} transition ${
                 card.spanTwo ? 'sm:col-span-2' : ''
               } ${
                 active
@@ -3290,7 +3290,7 @@ export const MultiplayerArena: React.FC<{
   );
 
   const renderLanCard = () => (
-    <div className="rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/50 to-slate-900/95 p-4 sm:p-5 shadow-xl">
+    <div className="koyu-alan rounded-2xl border border-indigo-500/30 bg-gradient-to-r from-slate-900/95 via-indigo-950/50 to-slate-900/95 p-4 sm:p-5 shadow-xl">
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="flex items-start gap-3.5">
           <div
@@ -3385,7 +3385,7 @@ export const MultiplayerArena: React.FC<{
         {/* Kod Hoca Spiker Podium Commentary */}
         {renderKodHocaSpiker('podium', gameOver.mode)}
 
-        <div className="relative overflow-hidden rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-slate-900 to-slate-950 p-6 sm:p-10 text-center shadow-2xl">
+        <div className="koyu-alan relative overflow-hidden rounded-3xl border border-amber-400/40 bg-gradient-to-b from-amber-500/20 via-slate-900 to-slate-950 p-6 sm:p-10 text-center shadow-2xl">
           <div className="absolute inset-0 pointer-events-none overflow-hidden">
             <div className="absolute -top-12 left-1/4 w-64 h-64 bg-amber-400/15 blur-3xl rounded-full" />
             <div className="absolute -bottom-16 right-1/4 w-64 h-64 bg-indigo-500/10 blur-3xl rounded-full" />
@@ -3424,7 +3424,7 @@ export const MultiplayerArena: React.FC<{
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end max-w-3xl mx-auto pt-6">
               <div className="order-2 sm:order-1">
                 {second && (
-                  <div className="rounded-2xl border border-slate-500/50 bg-gradient-to-b from-slate-700/40 to-slate-900/90 p-5 space-y-2">
+                  <div className="koyu-alan rounded-2xl border border-slate-500/50 bg-gradient-to-b from-slate-700/40 to-slate-900/90 p-5 space-y-2">
                     <div className="text-3xl">{second.avatar}</div>
                     <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-600/40 text-slate-200 text-xs font-extrabold">
                       🥈 2. Sıra
@@ -3440,7 +3440,7 @@ export const MultiplayerArena: React.FC<{
 
               <div className="order-1 sm:order-2">
                 {first && (
-                  <div className="rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/30 via-amber-900/20 to-slate-900/95 p-6 space-y-2 shadow-xl shadow-amber-500/20 sm:-translate-y-4">
+                  <div className="koyu-alan rounded-2xl border-2 border-amber-400/70 bg-gradient-to-b from-amber-500/30 via-amber-900/20 to-slate-900/95 p-6 space-y-2 shadow-xl shadow-amber-500/20 sm:-translate-y-4">
                     <div className="flex justify-center">
                       <Crown className="w-7 h-7 text-amber-300 animate-bounce" />
                     </div>
@@ -3459,7 +3459,7 @@ export const MultiplayerArena: React.FC<{
 
               <div className="order-3">
                 {third && (
-                  <div className="rounded-2xl border border-orange-500/40 bg-gradient-to-b from-orange-900/30 to-slate-900/90 p-5 space-y-2">
+                  <div className="koyu-alan rounded-2xl border border-orange-500/40 bg-gradient-to-b from-orange-900/30 to-slate-900/90 p-5 space-y-2">
                     <div className="text-3xl">{third.avatar}</div>
                     <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-orange-500/25 text-orange-200 text-xs font-extrabold">
                       🥉 3. Sıra
@@ -3563,7 +3563,7 @@ export const MultiplayerArena: React.FC<{
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
         {/* Top Arena HUD */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/40 bg-gradient-to-r from-slate-900 via-orange-950/35 to-slate-900 px-4 py-3 shadow-xl">
+        <div className="koyu-alan flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-orange-500/40 bg-gradient-to-r from-slate-900 via-orange-950/35 to-slate-900 px-4 py-3 shadow-xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-200 text-xs font-extrabold">
               <Flame className="w-3.5 h-3.5" />
@@ -3801,7 +3801,7 @@ export const MultiplayerArena: React.FC<{
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-4">
         {/* Top Bomb HUD */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-gradient-to-r from-slate-900 via-rose-950/40 to-slate-900 px-4 py-3 shadow-xl">
+        <div className="koyu-alan flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-gradient-to-r from-slate-900 via-rose-950/40 to-slate-900 px-4 py-3 shadow-xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-extrabold border ${
@@ -4111,7 +4111,7 @@ export const MultiplayerArena: React.FC<{
 
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/40 bg-gradient-to-r from-slate-900 via-indigo-950/50 to-slate-900 px-4 py-3 shadow-xl">
+        <div className="koyu-alan flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-indigo-500/40 bg-gradient-to-r from-slate-900 via-indigo-950/50 to-slate-900 px-4 py-3 shadow-xl">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold">
               <Zap className="w-3.5 h-3.5" />
@@ -4297,7 +4297,7 @@ export const MultiplayerArena: React.FC<{
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
         {/* Top Relay HUD */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/45 bg-gradient-to-r from-slate-900 via-cyan-950/40 to-slate-900 px-4 py-3 shadow-xl">
+        <div className="koyu-alan flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-400/45 bg-gradient-to-r from-slate-900 via-cyan-950/40 to-slate-900 px-4 py-3 shadow-xl">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-cyan-500/20 border border-cyan-400/45 text-cyan-200 text-xs font-extrabold">
               <Rocket className="w-3.5 h-3.5" />
@@ -4357,7 +4357,7 @@ export const MultiplayerArena: React.FC<{
         )}
 
         {/* LIVE VISUAL 5-CHECKPOINT ROCKET RACE TRACK */}
-        <div className="rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-slate-950 via-indigo-950/50 to-slate-950 p-4 sm:p-5 space-y-3 shadow-2xl">
+        <div className="koyu-alan rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-slate-950 via-indigo-950/50 to-slate-950 p-4 sm:p-5 space-y-3 shadow-2xl">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-black uppercase tracking-wider text-cyan-300">
               <Flag className="w-4 h-4 text-emerald-400" />
@@ -4607,7 +4607,7 @@ export const MultiplayerArena: React.FC<{
     return (
       <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 space-y-5">
         {/* Top Blitz HUD */}
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-400/45 bg-gradient-to-r from-slate-900 via-violet-950/50 to-slate-900 px-4 py-3 shadow-xl">
+        <div className="koyu-alan flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-violet-400/45 bg-gradient-to-r from-slate-900 via-violet-950/50 to-slate-900 px-4 py-3 shadow-xl">
           <div className="flex items-center gap-2.5 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-violet-500/20 border border-violet-400/45 text-violet-200 text-xs font-extrabold">
               <Brain className="w-3.5 h-3.5" />
@@ -4659,7 +4659,7 @@ export const MultiplayerArena: React.FC<{
         )}
 
         {/* Code Snippet Spotlight Card */}
-        <div className="rounded-3xl border border-violet-500/40 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 sm:p-8 shadow-2xl space-y-5">
+        <div className="koyu-alan rounded-3xl border border-violet-500/40 bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950 p-6 sm:p-8 shadow-2xl space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-violet-300">
@@ -4827,7 +4827,7 @@ export const MultiplayerArena: React.FC<{
 
         {/* 1v1 Quick Duel Invite Card */}
         {activeDuelTarget && (
-          <div className="rounded-2xl border border-rose-500/40 bg-gradient-to-r from-rose-950/60 via-[#131C2E] to-amber-950/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
+          <div className="koyu-alan rounded-2xl border border-rose-500/40 bg-gradient-to-r from-rose-950/60 via-[#0f303a] to-amber-950/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg">
             <div className="space-y-1">
               <div className="text-xs font-extrabold uppercase tracking-wider text-rose-300 flex items-center gap-1.5">
                 <Swords className="w-4 h-4" />
@@ -5159,13 +5159,6 @@ export const MultiplayerArena: React.FC<{
       <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-yuzey p-6 sm:p-8 shadow-lg">
         <div className="relative flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/35 text-indigo-200 text-xs font-bold">
-              <Swords className="w-3.5 h-3.5" />
-              5 CANLI MOD · 4 PROGRAMLAMA DİLİ (PY · C# · JS · C++)
-            </div>
-            <h1 className="text-3xl sm:text-4xl font-black text-white tracking-tight">
-              ⚔️ Çok Oyunculu Arena
-            </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
               Farklı ağlardaki arkadaşlarınla internet üzerinden <strong>Clash of Code</strong>,{' '}
               <strong>Bomba Savaşı</strong>, <strong>Kod Kahoot</strong>,{' '}
@@ -5390,7 +5383,7 @@ export const MultiplayerArena: React.FC<{
       </div>
 
       {/* Offline Bot Arena — ALL 4 MODES WORK WITHOUT SERVER! */}
-      <div className="rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-slate-900 via-cyan-950/30 to-indigo-950/40 p-6 shadow-xl space-y-4">
+      <div className="koyu-alan rounded-3xl border border-cyan-500/35 bg-gradient-to-br from-slate-900 via-cyan-950/30 to-indigo-950/40 p-6 shadow-xl space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-400/35 text-cyan-300 text-[11px] font-extrabold">

@@ -95,7 +95,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="Kulüp Liderlik Tablosu"
+        title="Sıralama"
         subtitle="Oyun puanları, dersler, çözülen görevler ve seviye bonusu birleşik puana dönüşür."
         onBack={onBack}
         rightSlot={

@@ -224,10 +224,10 @@ export const HomeHub: React.FC<HomeHubProps> = ({
 
       {/* Top Club Announcement */}
       {!annDismissed && topAnnouncement && (
-        <div className="rounded-2xl bg-yuzey border border-zinc-800 px-5 py-4 flex items-start justify-between gap-3">
+        <div className="rounded-2xl bg-yuzey border border-zinc-800 px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
-            <Megaphone className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
-            <div className="min-w-0 text-xs sm:text-sm text-zinc-200">
+            <Megaphone className="w-5 h-5 text-indigo-400 shrink-0" aria-hidden="true" />
+            <div className="min-w-0 text-sm text-zinc-200">
               <strong className="font-semibold text-white">{topAnnouncement.title}:</strong>{' '}
               <span className="text-zinc-300">{topAnnouncement.message}</span>
             </div>
@@ -246,8 +246,8 @@ export const HomeHub: React.FC<HomeHubProps> = ({
       {/* Personal AI Key Reminder */}
       {!hasKey && !apiAlertDismissed && (
         <div className="rounded-2xl bg-yuzey border border-zinc-800 px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-xs sm:text-sm text-zinc-300 min-w-0 flex-1">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 text-sm text-zinc-300 min-w-0 flex-[1_1_17rem]">
+            <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0" aria-hidden="true" />
             <span className="min-w-0">
               <strong className="text-white">Kişisel AI anahtarın bağlı değil.</strong> Kod Hoca, GitHub analizi ve ödev değerlendirme için kendi anahtarını ekleyebilirsin.
             </span>
@@ -447,7 +447,6 @@ export const HomeHub: React.FC<HomeHubProps> = ({
                         : 'bg-kuyu border-zinc-800 text-zinc-300 hover:border-zinc-700'
                     }`}
                   >
-                    <span>{m.short}</span>
                     <span>{m.name}</span>
                   </button>
                 );

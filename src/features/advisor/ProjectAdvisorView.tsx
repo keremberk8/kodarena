@@ -303,7 +303,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="Ödev & Proje Önerici"
+        title="Ödev Önerici"
         subtitle="3 adımda ödevini seç, önce mantığını öğren, sonra stüdyoda uygula."
         onBack={onBack}
         rightSlot={

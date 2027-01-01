@@ -1177,7 +1177,7 @@ export const WinFormsStudio: React.FC<{
   return (
     <div className="max-w-[1600px] mx-auto px-4 sm:px-6 py-5 space-y-4 pb-24 overflow-x-clip">
       <PageHeaderBar
-        title="C# WinForms & OOP Tasarım Stüdyosu"
+        title="C# Formlar"
         subtitle="Visual Studio tarzı Form Tasarımcısı: Araç ekle, kontrole ÇİFT TIKLA veya ⚡ Olay Kodu Yaz'a bas, Çalıştır Modunda test et"
         onBack={onBack || (() => {})}
         aiQuestion={`"${project.title}" projesindeki C# OOP sınıfı ve form olayları (${activeEventKey}) nasıl çalışıyor? Bana sade anlatır mısın?`}

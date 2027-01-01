@@ -233,7 +233,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="GitHub Senkronizasyonu & AI Kod Anlatıcı"
+        title="GitHub Anlatıcı"
         subtitle="GitHub hesabını bağla, istediğin repo linkini yapıştır, çalışma mantığını ve dosyaları yapay zekaya anlattır."
         onBack={onBack}
         rightSlot={
