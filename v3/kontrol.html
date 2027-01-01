@@ -1,0 +1,5 @@
+<!doctype html><meta charset="utf-8"><title>kontrol</title><style>body{margin:0;background:#888;display:flex;flex-wrap:wrap;gap:8px;padding:8px}div{overflow:hidden;position:relative}iframe{border:0;transform-origin:0 0;position:absolute;left:0;top:0}</style><body><script>
+const q=new URLSearchParams(location.search),t=q.get('t')||'dark',tel=q.has('tel'),y=+q.get('y')||0;
+const W=tel?390:1280,H=tel?844:860,o=+q.get('o')||(tel?0.9:0.48);
+setTimeout(()=>{for(const s of q.get('s').split(',')){const d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style.cssText=`width:${W*o}px;height:${H*o}px`;const f=document.createElement('iframe');f.src='index.html#'+s+','+t;f.style.cssText=`width:${W}px;height:${H}px;transform:scale(${o})`;f.onload=()=>setTimeout(()=>{f.contentWindow.scrollTo(0,y)},1500);d.append(f);document.body.append(d)}},5000)
+</script>
