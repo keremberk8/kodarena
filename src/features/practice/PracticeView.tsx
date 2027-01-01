@@ -979,8 +979,8 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24">
       {onBack && (
         <PageHeaderBar
-          title="Kendini Dene — Alıştırma & Seviye Merkezi"
-          subtitle={`${PRACTICE_CHALLENGES.length} kademeli görev, 5 dakikalık seviye tespit ve soru çarkı (6 Dil)`}
+          title="Kendini Dene"
+          subtitle={`${PRACTICE_CHALLENGES.length} kademeli görev, seviye tespit sınavı ve soru çarkı, 6 dilde`}
           onBack={onBack}
           aiQuestion={
             activeChallenge
@@ -993,16 +993,9 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       )}
 
       {/* TOP HEADER BANNER */}
-      <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6">
+      <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-900 border border-slate-700 text-indigo-300 text-xs font-semibold tracking-wide">
-              <Target className="w-3.5 h-3.5" />
-              KODARENA Pratik &amp; Seviye Merkezi
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight text-white">
-              Kendini Dene
-            </h1>
             <p className="text-sm text-slate-300 max-w-2xl">
               Çömez&apos;den Efsane&apos;ye {PRACTICE_CHALLENGES.length} kademeli algoritma görevi, 5 dakikalık resmi seviye tespit sınavı ve
               rastgele soru çarkı — <strong className="text-white">6 farklı dil</strong> ile!
@@ -1145,7 +1138,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     sound.click();
                     setSelectedTier((prev) => (prev === tierId ? 'all' : tierId));
                   }}
-                  className={`group text-left rounded-xl p-4 border bg-[#111827] transition cursor-pointer ${
+                  className={`group text-left rounded-xl p-4 border bg-yuzey transition cursor-pointer ${
                     isSelected
                       ? 'border-indigo-500 bg-indigo-950/20'
                       : 'border-slate-800 hover:border-slate-700'
@@ -1183,7 +1176,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
           </div>
 
           {/* 🎲 GÜNÜN MEYDAN OKUMASI (2x XP) FEATURED BANNER */}
-          <div className="rounded-xl border border-amber-500/35 bg-[#111827] p-5">
+          <div className="rounded-xl border border-amber-500/35 bg-yuzey p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -1437,7 +1430,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                         openChallenge(ch);
                       }
                     }}
-                    className={`group relative flex flex-col justify-between rounded-xl border p-4 bg-[#111827] transition cursor-pointer ${
+                    className={`group relative flex flex-col justify-between rounded-xl border p-4 bg-yuzey transition cursor-pointer ${
                       isSolved
                         ? 'border-emerald-500/40 hover:border-emerald-400/70'
                         : isDaily
@@ -1827,7 +1820,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               />
 
               {/* Highlighted Girdi Kutusu (stdin) + Anlık Dene + Değer Akışı */}
-              <div className="rounded-xl border border-cyan-500/40 bg-[#111827] p-4 space-y-3">
+              <div className="rounded-xl border border-cyan-500/40 bg-yuzey p-4 space-y-3">
                 <div className="space-y-1">
                   <div className="text-xs font-semibold text-cyan-300">
                     📥 Girdi Kutusu (input / ReadLine / cin) — Otomatik testlerde rastgele değerler buradan gönderilir. Anlık deneme için kendi test değerlerini satır satır buraya yazabilirsin!
@@ -1839,7 +1832,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   onChange={(e) => setCustomStdin(e.target.value)}
                   rows={2}
                   placeholder="Her satır bir input() / Console.ReadLine() / cin değeri..."
-                  className="code-font w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
+                  className="code-font w-full rounded-lg border border-slate-700 bg-kuyu px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1901,7 +1894,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                       showTrace
                         ? 'bg-indigo-600 text-white border-indigo-500'
-                        : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                        : 'bg-kuyu text-slate-300 border-slate-800 hover:border-slate-700'
                     }`}
                   >
                     <span>🔍 Koddan Değer Akışını Göster (Adım Adım Değişken Takibi)</span>
@@ -1912,7 +1905,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   <div
                     className={`rounded-lg border px-3 py-2.5 font-mono text-xs space-y-2 ${
                       customRunOutput.ok
-                        ? 'border-emerald-500/35 bg-[#0B0F17] text-emerald-300'
+                        ? 'border-emerald-500/35 bg-kuyu text-emerald-300'
                         : 'border-rose-500/40 bg-rose-950/40 text-rose-200'
                     }`}
                   >
@@ -2247,7 +2240,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
         <div className="animate-pop">
           {/* INTRO SCREEN */}
           {examPhase === 'intro' && (
-            <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 space-y-6">
+            <div className="max-w-4xl mx-auto rounded-2xl border border-slate-800 bg-yuzey p-6 sm:p-8 space-y-6">
               <div className="flex flex-col md:flex-row items-center gap-6">
                 <div className="relative shrink-0">
                   <div className="w-36 h-36 sm:w-44 sm:h-44 rounded-3xl bg-zinc-900 border border-zinc-800 p-2 flex items-center justify-center">
@@ -2416,7 +2409,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                 </div>
 
                 {/* Question Card */}
-                <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
+                <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6 space-y-5">
                   <div className="flex items-start justify-between gap-3">
                     <h3 className="text-lg sm:text-xl font-black text-white leading-snug">
                       {q.prompt}
@@ -2568,7 +2561,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
               <div className="max-w-4xl mx-auto space-y-6">
                 {/* Official Report Card */}
                 <div
-                  className="relative overflow-hidden rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8"
+                  className="relative overflow-hidden rounded-2xl border border-slate-800 bg-yuzey p-6 sm:p-8"
                 >
                   <div className="flex flex-col md:flex-row items-center justify-between gap-6">
                     <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
@@ -2762,7 +2755,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
       {/* =================================================================== */}
       {activeTab === 'wheel' && (
         <div className="max-w-4xl mx-auto space-y-6 animate-pop">
-          <div className="rounded-2xl border border-slate-800 bg-[#111827] p-6 sm:p-8 space-y-6">
+          <div className="rounded-2xl border border-slate-800 bg-yuzey p-6 sm:p-8 space-y-6">
             <div className="text-center space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-extrabold">
                 <Dices className="w-3.5 h-3.5" />
@@ -2845,7 +2838,7 @@ export const PracticeView: React.FC<PracticeViewProps> = ({
                   ? 'border-amber-500/60 bg-amber-950/20'
                   : wheelPickedChallenge
                   ? 'border-emerald-500/50 bg-emerald-950/20'
-                  : 'border-slate-800 bg-[#0B0F17]'
+                  : 'border-slate-800 bg-kuyu'
               }`}
             >
               {wheelDisplayChallenge ? (

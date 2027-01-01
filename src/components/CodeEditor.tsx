@@ -122,9 +122,9 @@ export const CodeEditor: React.FC<CodeEditorProps> = ({
   };
 
   return (
-    <div className="flex flex-col rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
+    <div className="flex flex-col rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
       {!hideHeader && (
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-[#111827] border-b border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-yuzey border-b border-slate-800">
           <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center gap-1.5 mr-1">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500/80" />
@@ -287,7 +287,7 @@ export const TraceTimeline: React.FC<TraceTimelineProps> = ({
 }) => {
   if (!trace || trace.length === 0) {
     return (
-      <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3 text-xs text-slate-400">
+      <div className="rounded-xl border border-slate-800 bg-kuyu p-3 text-xs text-slate-400">
         {emptyNote}
       </div>
     );
@@ -298,8 +298,8 @@ export const TraceTimeline: React.FC<TraceTimelineProps> = ({
   const needsSeparateErrorRow = !ok && errorLine != null && lastStep.line !== errorLine;
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
-      <div className="flex items-center justify-between px-3.5 py-2 bg-[#111827] border-b border-slate-800 text-xs">
+    <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
+      <div className="flex items-center justify-between px-3.5 py-2 bg-yuzey border-b border-slate-800 text-xs">
         <span className="font-semibold text-slate-200">
           🔍 Adım Adım Değer Akışı ({trace.length} adım)
         </span>

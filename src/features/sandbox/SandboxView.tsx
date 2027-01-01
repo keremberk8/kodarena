@@ -788,7 +788,7 @@ export const SandboxView: React.FC<{
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 pb-24">
       {onBack && (
         <PageHeaderBar
-          title="Çalışma Odası — Serbest Kodlama & Gerçek Derleyici"
+          title="Çalışma Odası"
           subtitle="Laptop kurulumu olmadan 6 dilde kod dene, değişkenleri izle, AI ile incelet"
           onBack={onBack}
           aiQuestion="Çalışma Odasındaki bu kodumu inceleyip ne yaptığını ve nasıl geliştirebileceğimi anlatır mısın?"
@@ -796,24 +796,6 @@ export const SandboxView: React.FC<{
           aiCode={code}
         />
       )}
-
-      {/* Header */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-900 text-cyan-300 border border-slate-700">
-              🧪 Çalışma Odası (6 Dil · Konsol & Gerçek Derleyici)
-            </span>
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Kod Laboratuvarı &amp; Konsol Stüdyosu
-          </h1>
-          <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-            6 farklı dilde kodlarını özgürce çalıştır, değişkenleri canlı izle, gerçek Python/Judge0
-            derleyicisiyle test et ve Kulüp Panosunda paylaş.
-          </p>
-        </div>
-      </section>
 
       {/* Toast Notification */}
       {toast && (
@@ -838,7 +820,7 @@ export const SandboxView: React.FC<{
       )}
 
       {/* Project Title + Save / Download / Club Share Action Bar */}
-      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#111827] p-3">
+      <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-yuzey p-3">
         <div className="flex items-center gap-2 flex-1 min-w-[220px]">
           <FileCode2 className="w-4 h-4 text-cyan-400 shrink-0 ml-1" />
           <input
@@ -909,7 +891,7 @@ export const SandboxView: React.FC<{
         {/* LEFT: Code Editor + Input Drawer + Quick Command Bar */}
         <div className="lg:col-span-6 space-y-3">
           {/* Terminal Girdisi (stdin) — Highlighted Input Box */}
-          <div className="rounded-xl border border-cyan-500/40 bg-[#111827] overflow-hidden">
+          <div className="rounded-xl border border-cyan-500/40 bg-yuzey overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -984,14 +966,14 @@ export const SandboxView: React.FC<{
                   onChange={(e) => setInputText(e.target.value)}
                   rows={2}
                   placeholder={'Her satır 1 girdi değeri:\nZeynep\n42'}
-                  className="code-font w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
+                  className="code-font w-full rounded-lg border border-slate-700 bg-kuyu px-3 py-2 text-xs text-cyan-100 placeholder:text-slate-600 focus:border-cyan-400 focus:outline-none resize-y"
                 />
               </div>
             )}
           </div>
 
           {/* Engine Mode Selector (Fast Simulator vs Real Pyodide / Judge0 Compiler) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2">
             <span className="text-[11px] text-slate-400">
               Çalıştırma Motoru:{' '}
               <strong className="text-slate-200">
@@ -1063,7 +1045,7 @@ export const SandboxView: React.FC<{
               className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-medium transition cursor-pointer ${
                 showTrace
                   ? 'bg-indigo-600 border-indigo-500 text-white'
-                  : 'bg-[#111827] border-slate-800 text-slate-300 hover:border-slate-700'
+                  : 'bg-yuzey border-slate-800 text-slate-300 hover:border-slate-700'
               }`}
             >
               <span>🔍 Koddan Değer Akışını Göster (Adım Adım Değişken Takibi)</span>
@@ -1138,7 +1120,7 @@ export const SandboxView: React.FC<{
         <div className="lg:col-span-6 space-y-4">
           <>
               {/* Terminal Output Pane */}
-              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 bg-slate-900/90 border-b border-slate-800">
                   <div className="flex items-center gap-2">
                     <Terminal className="w-4 h-4 text-cyan-400" />
@@ -1276,7 +1258,7 @@ export const SandboxView: React.FC<{
               {/* Optional Step-by-Step Value Flow Panel */}
               {showTrace && result && (
                 engineMode === 'real' ? (
-                  <div className="rounded-xl border border-slate-800 bg-[#111827] p-3 text-xs text-slate-400">
+                  <div className="rounded-xl border border-slate-800 bg-yuzey p-3 text-xs text-slate-400">
                     🔍 Adım adım değişken takibi yalnızca <strong>Hızlı Dahili Simülatör</strong> modunda çalışır.
                   </div>
                 ) : (
@@ -1290,7 +1272,7 @@ export const SandboxView: React.FC<{
               )}
 
               {/* Live Variable Inspector Table */}
-              <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
                 <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 border-b border-slate-800">
                   <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-violet-400" />
@@ -1357,7 +1339,7 @@ export const SandboxView: React.FC<{
       </section>
 
       {/* BOTTOM LIBRARY HUB: Starter Templates | Personal Snippet Locker */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 space-y-4">
+      <section className="rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
           {/* Library Tabs */}
           <div className="flex flex-wrap items-center gap-1.5">
@@ -1428,7 +1410,7 @@ export const SandboxView: React.FC<{
                     className={`group text-left rounded-xl border p-4 flex flex-col justify-between gap-3 transition cursor-pointer ${
                       isSelected
                         ? 'bg-sky-950/35 border-sky-400/60'
-                        : 'bg-[#0B0F17] border-slate-800 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 hover:border-slate-700'
                     }`}
                   >
                     <div className="space-y-2">
@@ -1476,7 +1458,7 @@ export const SandboxView: React.FC<{
                 {profile.savedSnippets.map((snip) => (
                   <div
                     key={snip.id}
-                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 bg-[#0B0F17] ${
+                    className={`rounded-xl border p-4 flex flex-col justify-between gap-3 bg-kuyu ${
                       activeSnippetId === snip.id
                         ? 'border-emerald-500/60'
                         : 'border-slate-800'

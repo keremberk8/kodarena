@@ -303,7 +303,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="Ödev & Proje Önerici"
+        title="Ödev Önerici"
         subtitle="3 adımda ödevini seç, önce mantığını öğren, sonra stüdyoda uygula."
         onBack={onBack}
         rightSlot={
@@ -334,8 +334,8 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
               step.active
                 ? 'border-indigo-500/60 bg-indigo-600/10 text-white'
                 : step.done
-                ? 'border-slate-700 bg-[#111827] text-slate-200'
-                : 'border-slate-800 bg-[#111827]/70 text-slate-400'
+                ? 'border-slate-700 bg-yuzey text-slate-200'
+                : 'border-slate-800 bg-yuzey/70 text-slate-400'
             }`}
           >
             <span
@@ -344,7 +344,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   ? 'bg-indigo-600 text-white'
                   : step.active
                   ? 'bg-indigo-600/20 border border-indigo-500 text-indigo-300'
-                  : 'bg-[#0B0F17] border border-slate-700 text-slate-400'
+                  : 'bg-kuyu border border-slate-700 text-slate-400'
               }`}
             >
               {step.done ? <Check className="w-3.5 h-3.5 stroke-[2.5]" /> : step.num}
@@ -355,7 +355,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
       </div>
 
       {/* STEP 1: Field & Level Selection */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
+      <section className="rounded-xl border border-slate-800 bg-yuzey p-5 sm:p-6 space-y-5">
         <div className="flex items-center gap-2.5">
           <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
             1
@@ -379,7 +379,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   className={`px-3.5 py-2.5 rounded-lg text-xs font-medium border text-left transition-colors cursor-pointer ${
                     active
                       ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                      : 'bg-kuyu text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {t.label}
@@ -406,7 +406,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                   className={`px-2.5 py-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                     active
                       ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-[#0B0F17] text-slate-300 border-slate-800 hover:border-slate-700'
+                      : 'bg-kuyu text-slate-300 border-slate-800 hover:border-slate-700'
                   }`}
                 >
                   {info.emoji} {info.label.split(' ')[0]}
@@ -425,7 +425,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="Örn: kantin kasası, park sensörü, not hesaplama..."
-            className="w-full rounded-lg border border-slate-700 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+            className="w-full rounded-lg border border-slate-700 bg-kuyu px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
           />
           <div className="flex flex-wrap gap-1.5 pt-0.5">
             {TOPIC_SUGGESTIONS.map((s) => (
@@ -439,7 +439,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                 className={`px-2.5 py-1 rounded-md border text-[11px] cursor-pointer transition-colors ${
                   topic === s
                     ? 'bg-indigo-600/20 border-indigo-500 text-indigo-200'
-                    : 'bg-[#0B0F17] hover:bg-slate-800 border-slate-800 text-slate-300'
+                    : 'bg-kuyu hover:bg-slate-800 border-slate-800 text-slate-300'
                 }`}
               >
                 {s}
@@ -481,7 +481,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
       {plan && (
         <div className="space-y-6 animate-pop">
           {/* STEP 2 */}
-          <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 space-y-5">
+          <section className="rounded-xl border border-slate-800 bg-yuzey p-5 sm:p-6 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0">
@@ -501,7 +501,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             </div>
 
             {/* Core Logic Box */}
-            <div className="rounded-xl border border-slate-700 bg-[#0B0F17] p-4 space-y-2">
+            <div className="rounded-xl border border-slate-700 bg-kuyu p-4 space-y-2">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-indigo-400">
                 <Lightbulb className="w-4 h-4 shrink-0" />
                 <span>Temel Mantık — Nasıl Çalışır?</span>
@@ -514,7 +514,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                 {plan.concepts.slice(0, 5).map((c) => (
                   <span
                     key={c}
-                    className="px-2.5 py-1 rounded-md bg-[#0B0F17] border border-slate-800 text-xs font-medium text-slate-300"
+                    className="px-2.5 py-1 rounded-md bg-kuyu border border-slate-800 text-xs font-medium text-slate-300"
                   >
                     {c}
                   </span>
@@ -523,7 +523,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             )}
 
             {plan.hardwarePins && (
-              <div className="rounded-xl border border-slate-700 bg-[#0B0F17] px-4 py-3 text-xs sm:text-sm text-slate-200">
+              <div className="rounded-xl border border-slate-700 bg-kuyu px-4 py-3 text-xs sm:text-sm text-slate-200">
                 <strong className="text-amber-300">Pin Bağlantıları: </strong>
                 {plan.hardwarePins}
               </div>
@@ -548,7 +548,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
                       className={`w-full text-left flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors cursor-pointer ${
                         done
                           ? 'bg-indigo-600/10 border-indigo-500/40 text-slate-300'
-                          : 'bg-[#0B0F17] border-slate-800 text-slate-200 hover:border-slate-700'
+                          : 'bg-kuyu border-slate-800 text-slate-200 hover:border-slate-700'
                       }`}
                     >
                       <span
@@ -571,7 +571,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
 
             {/* Starter Code */}
             {plan.starterCode && (
-              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] overflow-hidden">
+              <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
                 <div className="px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
                   <span className="text-xs font-medium text-slate-300">Başlangıç Kodu</span>
                   <button
@@ -595,7 +595,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
             )}
 
             {plan.bonus && (
-              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] px-4 py-3 text-xs sm:text-sm text-slate-300">
+              <div className="rounded-xl border border-slate-800 bg-kuyu px-4 py-3 text-xs sm:text-sm text-slate-300">
                 <strong className="text-white">Ekstra Meydan Okuma: </strong>
                 {plan.bonus}
               </div>
@@ -603,7 +603,7 @@ export const ProjectAdvisorView: React.FC<ProjectAdvisorViewProps> = ({
           </section>
 
           {/* STEP 3: Apply in Studio */}
-          <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <section className="rounded-xl border border-slate-800 bg-yuzey p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-start gap-3">
               <span className="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 mt-0.5">
                 3

@@ -618,7 +618,7 @@ export const MiniWinFormsExercise: React.FC<MiniWinFormsExerciseProps> = ({
       {/* Form Designer + Properties */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Live Drag-and-Drop Windows Form Preview */}
-        <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+        <div className="lg:col-span-7 rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
           <div className="px-3.5 py-2 bg-slate-800 border-b border-slate-700 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-bold text-slate-100 min-w-0">
               <AppWindow className="w-4 h-4 text-sky-400 shrink-0" />

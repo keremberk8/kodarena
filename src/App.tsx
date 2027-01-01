@@ -6,6 +6,8 @@ import { loadProfile, saveProfile } from './utils/storage';
 import { AppSettings, applyAppSettingsToDom, loadAppSettings, saveAppSettings } from './utils/appSettings';
 import { setActiveAiUser } from './utils/aiSettings';
 import { sound } from './utils/sound';
+import { adrestekiSayfa, sayfaAdresi, sekmeBasligi } from './utils/sayfaAdresi';
+import { HataSiniri } from './components/HataSiniri';
 import {
   AuthAccount,
   AuthSession,
@@ -98,7 +100,7 @@ export function App() {
     }
   }, []);
 
-  const [route, setRoute] = useState<AppRoute>(urlRoomCode ? 'multiplayer' : 'home');
+  const [route, setRoute] = useState<AppRoute>(() => (urlRoomCode ? 'multiplayer' : adrestekiSayfa() ?? 'home'));
   const routeHistoryRef = useRef<AppRoute[]>([]);
   const [showAiSettings, setShowAiSettings] = useState(false);
   const [showInviteModal, setShowInviteModal] = useState(false);
@@ -282,7 +284,7 @@ export function App() {
     if (nextRoute !== routeRef.current) {
       routeHistoryRef.current = [...routeHistoryRef.current.slice(-19), routeRef.current];
       try {
-        window.history.pushState({ kodarenaRoute: nextRoute }, '');
+        window.history.pushState({ kodarenaRoute: nextRoute }, '', sayfaAdresi(nextRoute));
       } catch {
         // ignore history push errors in restricted contexts
       }
@@ -299,7 +301,7 @@ export function App() {
     if (routeRef.current !== 'home') {
       setRoute('home');
       try {
-        window.history.replaceState({ kodarenaRoute: 'home' }, '');
+        window.history.replaceState({ kodarenaRoute: 'home' }, '', sayfaAdresi('home'));
       } catch {
         // ignore
       }
@@ -336,9 +338,11 @@ export function App() {
       // ignore
     }
     const onPopState = (e: PopStateEvent) => {
-      const target = e.state?.kodarenaRoute as AppRoute | undefined;
+      // Durum yoksa adres elle yazılmıştır (#mesajlar gibi).
+      const typed = e.state ? null : adrestekiSayfa();
+      const target = (e.state?.kodarenaRoute as AppRoute | undefined) ?? typed;
       if (target) {
-        routeHistoryRef.current.pop();
+        if (!typed) routeHistoryRef.current.pop();
         setRoute(target);
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
@@ -357,7 +361,7 @@ export function App() {
       if (routeRef.current !== 'home') {
         setRoute('home');
         try {
-          window.history.replaceState({ kodarenaRoute: 'home' }, '');
+          window.history.replaceState({ kodarenaRoute: 'home' }, '', sayfaAdresi('home'));
         } catch {
           // ignore
         }
@@ -402,6 +406,10 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleGoBack]);
+
+  useEffect(() => {
+    document.title = sekmeBasligi(route, unreadDmCount);
+  }, [route, unreadDmCount]);
 
   useEffect(() => {
     setActiveAiUser(authUsername);
@@ -537,8 +545,8 @@ export function App() {
 
   if (clubConfig.maintenanceMode && !isAdminUser) {
     return (
-      <div className="min-h-screen bg-[#0B0F17] text-slate-100 flex items-center justify-center p-6">
-        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-[#111827] p-7 text-center space-y-4">
+      <div className="min-h-screen bg-zemin text-slate-100 flex items-center justify-center p-6">
+        <div className="max-w-md w-full rounded-xl border border-slate-800 bg-yuzey p-7 text-center space-y-4">
           <div className="w-11 h-11 rounded-xl bg-slate-800 border border-slate-700 text-amber-300 flex items-center justify-center mx-auto text-xl">
             🛠️
           </div>
@@ -563,6 +571,13 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-clip">
+      <button
+        type="button"
+        onClick={() => document.getElementById('icerik')?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:px-4 focus:py-3 focus:rounded-xl focus:bg-mercan focus:text-[#2b0f0b] focus:text-sm focus:font-bold"
+      >
+        İçeriğe geç
+      </button>
       <Navbar
         route={route}
         onNavigate={handleNavigate}
@@ -611,7 +626,7 @@ export function App() {
                 }
               }
             }}
-            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-[#111827] hover:border-slate-600 transition-colors cursor-pointer"
+            className="w-full text-left flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl border border-slate-700 bg-yuzey hover:border-slate-600 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-indigo-300 flex items-center justify-center shrink-0">
@@ -642,7 +657,8 @@ export function App() {
         </div>
       )}
 
-      <main className="flex-1 pb-20">
+      <main id="icerik" tabIndex={-1} className="flex-1 pb-20 focus:outline-none">
+        <HataSiniri key={route}>
         <Suspense
           fallback={
             <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-sm text-slate-400">
@@ -761,6 +777,12 @@ export function App() {
             authRole={authSession?.role}
             onOpenLogin={() => setForceAuthScreen(true)}
             onLogout={handleLogout}
+            onSessionToken={(token) => {
+              if (!authSession) return;
+              const next: AuthSession = { ...authSession, token };
+              saveAuthSession(next);
+              setAuthSession(next);
+            }}
           />
         )}
 
@@ -787,6 +809,9 @@ export function App() {
           />
         )}
 
+        {/* Oyun sahneleri kendi karanlık zeminleriyle çizildi; açık temada da koyu kalır. */}
+        {route.startsWith('game-') && (
+          <div className="koyu-alan bg-zemin">
         {route === 'game-bomb' && (
           <BombDefusalGame
             profile={profile}
@@ -834,13 +859,15 @@ export function App() {
             onBack={handleGoBack}
           />
         )}
+          </div>
+        )}
 
         {route === 'multiplayer' && (
           <div className="space-y-2">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-5">
               <PageHeaderBar
-                title="Çok Oyunculu Kod Arenası"
-                subtitle="Arkadaşını davet et, canlı odada yarış veya tek başına botlara meydan oku"
+                title="Çok Oyunculu Arena"
+                subtitle="Arkadaşını davet et, canlı odada yarış ya da tek başına botlara meydan oku. 5 mod var."
                 onBack={handleGoBack}
                 aiQuestion="Çok Oyunculu Arenadaki modlar nasıl oynanır ve başlangıç seviyesinde hangi modu seçmeliyim?"
                 aiTopic="Çok Oyunculu Arena"
@@ -851,7 +878,7 @@ export function App() {
                       sound.click();
                       setShowInviteModal(true);
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition-colors cursor-pointer"
                   >
                     Arkadaş Davet Et
                   </button>
@@ -877,6 +904,7 @@ export function App() {
           />
         )}
         </Suspense>
+        </HataSiniri>
       </main>
 
       <AiSettingsModal open={showAiSettings} onClose={() => setShowAiSettings(false)} />
@@ -887,14 +915,16 @@ export function App() {
         onClose={() => setShowInviteModal(false)}
       />
 
-      {/* Global Interactive Kod Hoca Mascot & AI Mentor */}
+      {/* Kod Hoca maskotu; telefonda mesaj ve ayar formlarının üstünü kapatmaz. */}
       {appSettings.showMascot && (
-        <MascotCompanion
+        <div className={route === 'dm' || route === 'settings' ? 'hidden md:block' : undefined}>
+          <MascotCompanion
           route={route}
           profile={profile}
           onUpdateProfile={handleUpdateProfile}
           onOpenAiSettings={() => setShowAiSettings(true)}
         />
+        </div>
       )}
     </div>
   );

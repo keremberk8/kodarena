@@ -4,19 +4,12 @@
   "description": "Kodlama kulübü için Python, C#, Arduino, GitHub analizi, oyunlar ve sıralama platformu.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0B1220",
-  "theme_color": "#0B1220",
+  "background_color": "#04161b",
+  "theme_color": "#04161b",
   "orientation": "any",
+  "lang": "tr",
   "icons": [
-    {
-      "src": "/mascot/casual.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/mascot/casual.png",
-      "sizes": "512x512",
-      "type": "image/png"
-    }
+    { "src": "/ikon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/ikon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

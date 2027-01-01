@@ -14,6 +14,7 @@ import { AVATARS, BADGE_CATALOG, getRank } from '../utils/storage';
 import { hasUserApiKey } from '../utils/aiSettings';
 import { ClubConfig } from '../utils/authClient';
 import { sound } from '../utils/sound';
+import { PilDugmesi } from './PilDugmesi';
 import {
   AppWindow,
   Award,
@@ -32,12 +33,10 @@ import {
   Megaphone,
   Menu,
   MessageSquare,
-  Moon,
   Settings,
   Shield,
   Shirt,
   Smartphone,
-  Sun,
   Swords,
   Target,
   Terminal,
@@ -66,6 +65,11 @@ interface NavbarProps {
   onOpenLogin: () => void;
   onLogout: () => void;
 }
+
+const navLink =
+  'relative inline-flex items-center gap-1 min-h-[44px] text-[15px] whitespace-nowrap border-b-2 transition-colors cursor-pointer';
+const navLinkActive = 'text-white font-semibold border-mercan';
+const navLinkIdle = 'text-slate-200 hover:text-white border-transparent';
 
 const LANG_ORDER: CodeLanguage[] = ALL_CODE_LANGUAGES;
 
@@ -211,16 +215,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <>
       <header
-        className="sticky top-0 z-40 border-b border-zinc-800 bg-[#111113]/95 backdrop-blur-md"
+        className="koyu-alan sticky top-0 z-40 bg-gece"
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
-        <div
-          className="max-w-[1440px] mx-auto h-16 flex items-center justify-between gap-2 sm:gap-3"
-          style={{
-            paddingLeft: 'max(0.75rem, env(safe-area-inset-left, 0px))',
-            paddingRight: 'max(0.75rem, env(safe-area-inset-right, 0px))',
-          }}
-        >
+        <div className="max-w-[1240px] mx-auto h-16 sm:h-[76px] flex items-center justify-between gap-1.5 sm:gap-4 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:px-6">
           {/* Left: Mobile Menu Toggle + Brand */}
           <div className="flex items-center gap-2 min-w-0">
             <button
@@ -231,10 +229,10 @@ export const Navbar: React.FC<NavbarProps> = ({
               }}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-drawer"
-              className="xl:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg border border-zinc-800 bg-[#18181B] text-zinc-200 hover:bg-zinc-800 cursor-pointer transition-colors shrink-0"
+              className="xl:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-lg text-slate-200 hover:text-white hover:bg-yuzey cursor-pointer transition-colors shrink-0"
               aria-label={mobileMenuOpen ? 'Menüyü kapat' : 'Menüyü aç'}
             >
-              {mobileMenuOpen ? <X className="w-4 h-4" aria-hidden="true" /> : <Menu className="w-4 h-4" aria-hidden="true" />}
+              {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
             </button>
 
             <button
@@ -242,22 +240,19 @@ export const Navbar: React.FC<NavbarProps> = ({
               onClick={() => navigateAndClose('home')}
               className="flex items-center gap-2 min-h-[44px] cursor-pointer min-w-0"
             >
-              <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center font-mono font-bold text-xs shrink-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-indigo-600 text-white hidden min-[360px]:flex items-center justify-center font-mono font-bold text-xs shrink-0">
                 &lt;/&gt;
               </div>
               <div className="text-left leading-tight min-w-0">
-                <div className="font-semibold tracking-tight text-sm sm:text-base text-white truncate">
+                <div className="font-display font-bold text-base sm:text-xl text-white truncate">
                   {clubConfig?.siteName || 'KODARENA'}
-                </div>
-                <div className="text-[10px] font-medium text-zinc-400 hidden 2xl:block truncate max-w-[150px]">
-                  {clubConfig?.siteSubtitle || 'Kodlama & Kulüp Platformu'}
                 </div>
               </div>
             </button>
           </div>
 
           {/* Center: Clean Desktop Nav (xl+ only, never collides with right controls) */}
-          <nav aria-label="Ana menü" className="hidden xl:flex items-center gap-1 shrink-0 flex-wrap">
+          <nav aria-label="Ana menü" className="hidden xl:flex items-center gap-6 shrink-0 ml-auto mr-2">
             {primaryNav.map((item) => {
               const active = isNavActive(item);
               const badgeCount = item.id === 'dm' ? unreadDmCount : 0;
@@ -267,19 +262,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => navigateAndClose(item.id)}
-                  className={`relative inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                    active
-                      ? 'bg-blue-600 text-white'
-                      : 'text-zinc-300 hover:text-white hover:bg-zinc-800'
-                  }`}
+                  className={`${navLink} ${active ? navLinkActive : navLinkIdle}`}
                 >
-                  {item.icon}
                   <span>{item.label}</span>
                   {badgeCount > 0 && (
                     <span
-                      className={`ml-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-semibold inline-flex items-center justify-center leading-none ${
-                        active ? 'bg-white text-indigo-700' : 'bg-rose-600 text-white'
-                      }`}
+                      className={`ml-0.5 min-w-[17px] h-[17px] px-1 rounded-full text-[10px] font-semibold inline-flex items-center justify-center leading-none bg-rose-600 text-white`}
                     >
                       {badgeCount > 99 ? '99+' : badgeCount}
                     </span>
@@ -298,11 +286,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowLangMenu(false);
                   setShowExploreMenu((v) => !v);
                 }}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  isExploreRoute
-                    ? 'bg-indigo-600 text-white'
-                    : 'text-slate-300 hover:text-white hover:bg-[#111827]'
-                }`}
+                className={`${navLink} ${isExploreRoute ? navLinkActive : navLinkIdle}`}
               >
                 <span>Keşfet</span>
                 {unreadChatCount > 0 && !isExploreRoute && (
@@ -316,7 +300,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {showExploreMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowExploreMenu(false)} />
-                  <div className="absolute left-0 mt-2 w-72 rounded-xl border border-slate-800 bg-[#111827] p-1.5 shadow-xl z-50 animate-pop space-y-1">
+                  <div className="absolute left-0 mt-2 w-80 rounded-2xl border border-slate-800 bg-yuzey p-2 shadow-xl z-50 animate-pop space-y-1">
                     {clubNav.map((item) => {
                       const active = route === item.id;
                       const badgeCount = item.id === 'community' ? unreadChatCount : 0;
@@ -328,13 +312,13 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className={`w-full text-left flex items-start justify-between gap-2.5 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
                             active
                               ? 'bg-indigo-600 text-white'
-                              : 'text-slate-200 hover:bg-[#0B0F17]'
+                              : 'text-slate-200 hover:bg-kuyu'
                           }`}
                         >
                           <div className="flex items-start gap-2.5 min-w-0">
                             <span className="mt-0.5 shrink-0">{item.icon}</span>
                             <div className="min-w-0">
-                              <div className="text-xs font-medium">{item.label}</div>
+                              <div className="text-sm font-semibold">{item.label}</div>
                               <div className={`text-[11px] ${active ? 'text-indigo-100' : 'text-slate-400'}`}>
                                 {item.desc}
                               </div>
@@ -365,12 +349,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className={`w-full text-left flex items-start gap-2.5 px-3 py-2 rounded-lg transition-colors cursor-pointer ${
                             active
                               ? 'bg-indigo-600 text-white'
-                              : 'text-slate-200 hover:bg-[#0B0F17]'
+                              : 'text-slate-200 hover:bg-kuyu'
                           }`}
                         >
                           <span className="mt-0.5 shrink-0">{st.icon}</span>
                           <div className="min-w-0">
-                            <div className="text-xs font-medium">{st.label}</div>
+                            <div className="text-sm font-semibold">{st.label}</div>
                             <div className={`text-[11px] ${active ? 'text-indigo-100' : 'text-slate-400'}`}>
                               {st.desc}
                             </div>
@@ -387,13 +371,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => navigateAndClose('admin')}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap cursor-pointer ${
-                  route === 'admin'
-                    ? 'bg-indigo-600 text-white'
-                    : 'bg-[#111827] text-amber-300 border border-slate-800 hover:bg-slate-800'
-                }`}
+                className={`${navLink} ${route === 'admin' ? navLinkActive : navLinkIdle}`}
               >
-                <Crown className="w-3.5 h-3.5" />
                 <span>Admin</span>
               </button>
             )}
@@ -405,16 +384,14 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={() => navigateAndClose('dm')}
-                className={`xl:hidden relative inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
-                  route === 'dm'
-                    ? 'bg-indigo-600 text-white border-indigo-600'
-                    : 'border-slate-800 bg-[#111827] hover:bg-slate-800 text-slate-200'
-                }`}
+                className={`xl:hidden relative inline-flex items-center justify-center gap-1 min-w-[44px] min-h-[44px] px-2 rounded-lg text-sm transition-colors cursor-pointer ${
+                  unreadDmCount > 0 ? '' : 'max-[399px]:hidden'
+                } ${route === 'dm' ? 'text-white bg-yuzey' : 'text-slate-200 hover:text-white hover:bg-yuzey'}`}
                 title="Özel Mesajlar"
                 aria-label="Mesajlar"
               >
                 <MessageSquare className="w-4 h-4" aria-hidden="true" />
-                <span className="hidden sm:inline">Mesajlar</span>
+                <span className="hidden md:inline">Mesajlar</span>
                 {unreadDmCount > 0 && (
                   <span className="min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-semibold inline-flex items-center justify-center leading-none">
                     {unreadDmCount > 99 ? '99+' : unreadDmCount}
@@ -429,7 +406,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 sound.click();
                 onOpenAiSettings();
               }}
-              className="hidden sm:inline-flex relative items-center gap-1.5 min-h-[40px] px-2.5 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition-colors cursor-pointer"
+              className="hidden sm:inline-flex relative items-center gap-1.5 min-h-[44px] px-2 rounded-lg hover:bg-yuzey text-sm text-slate-200 hover:text-white transition-colors cursor-pointer"
               title="API Anahtarı & Model Seç"
               aria-label="AI ayarları"
             >
@@ -452,7 +429,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   setShowExploreMenu(false);
                   setShowLangMenu((v) => !v);
                 }}
-                className="inline-flex items-center gap-1 min-h-[40px] px-2 py-1.5 rounded-lg border border-slate-800 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-100 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 min-h-[44px] px-2 rounded-lg hover:bg-yuzey text-sm text-slate-200 hover:text-white transition-colors cursor-pointer"
                 title="Programlama Dili Seç"
                 aria-label={`Programlama dili: ${activeLang.name}`}
               >
@@ -464,7 +441,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               {showLangMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowLangMenu(false)} />
-                  <div className="absolute right-0 mt-2 w-60 rounded-xl border border-slate-800 bg-[#111827] p-2 shadow-xl z-50 animate-pop space-y-1">
+                  <div className="absolute right-0 mt-2 w-60 rounded-xl border border-slate-800 bg-yuzey p-2 shadow-xl z-50 animate-pop space-y-1">
                     <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Programlama Dili Seç
                     </div>
@@ -479,7 +456,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                           className={`w-full text-left flex items-center gap-2.5 px-2.5 py-2 rounded-lg border transition-colors cursor-pointer ${
                             selected
                               ? 'bg-indigo-600 text-white border-indigo-600'
-                              : 'border-transparent hover:bg-[#0B0F17] text-slate-300'
+                              : 'border-transparent hover:bg-kuyu text-slate-300'
                           }`}
                         >
                           <span className="text-base leading-none">{m.icon}</span>
@@ -498,27 +475,20 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {onToggleTheme && (
-              <button
-                type="button"
-                onClick={() => {
+              <PilDugmesi
+                acik={uiTheme === 'light'}
+                onToggle={() => {
                   sound.click();
                   onToggleTheme();
                 }}
-                className="hidden sm:inline-flex min-w-[40px] min-h-[40px] items-center justify-center p-2 rounded-lg bg-[#18181B] hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition-colors cursor-pointer"
-                title={uiTheme === 'light' ? 'Koyu Temaya Geç' : 'Açık Temaya Geç'}
-                aria-label="Temayı değiştir"
-              >
-                {uiTheme === 'light' ? <Moon className="w-4 h-4" aria-hidden="true" /> : <Sun className="w-4 h-4" aria-hidden="true" />}
-              </button>
+              />
             )}
 
             <button
               type="button"
               onClick={() => navigateAndClose('settings')}
-              className={`hidden sm:inline-flex min-w-[40px] min-h-[40px] items-center justify-center p-2 rounded-lg border transition-colors cursor-pointer ${
-                route === 'settings'
-                  ? 'bg-blue-600 text-white border-blue-600'
-                  : 'bg-[#18181B] hover:bg-zinc-800 border-zinc-800 text-zinc-300 hover:text-white'
+              className={`hidden sm:inline-flex min-w-[44px] min-h-[44px] items-center justify-center rounded-lg transition-colors cursor-pointer ${
+                route === 'settings' ? 'bg-yuzey text-white' : 'text-slate-200 hover:text-white hover:bg-yuzey'
               }`}
               title="Ayarlar"
               aria-label="Ayarlar"
@@ -533,12 +503,12 @@ export const Navbar: React.FC<NavbarProps> = ({
                 setNameInput(profile.name);
                 setShowProfileModal(true);
               }}
-              className="flex items-center justify-center gap-1.5 min-w-[44px] min-h-[44px] sm:min-h-[40px] pl-2 pr-2 sm:pr-2.5 py-1 rounded-lg bg-[#111827] hover:bg-slate-800 border border-slate-800 transition-colors cursor-pointer min-w-0 max-w-[148px]"
+              className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px] sm:min-h-[48px] px-2 md:px-4 rounded-xl bg-white hover:bg-[#dcecee] text-[#0c4a57] transition-colors cursor-pointer max-w-[170px]"
               title={`${displayName} · Profil & Ayarlar`}
               aria-label={`${displayName} profili`}
             >
               <span className="text-base leading-none shrink-0">{profile.avatar}</span>
-              <span className="hidden md:inline text-xs font-medium text-slate-200 truncate">
+              <span className="hidden md:inline text-sm font-semibold truncate">
                 {displayName}
               </span>
             </button>
@@ -550,9 +520,9 @@ export const Navbar: React.FC<NavbarProps> = ({
           <nav
             id="mobile-nav-drawer"
             aria-label="Mobil menü"
-            className="xl:hidden border-t border-slate-800 bg-[#111827] px-4 py-4 space-y-3 animate-pop max-h-[82dvh] overflow-y-auto"
+            className="xl:hidden border-t border-slate-800 bg-gece px-4 py-4 space-y-3 animate-pop max-h-[82dvh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-[#0B0F17] border border-slate-800">
+            <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-kuyu border border-slate-800">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xl shrink-0">{profile.avatar}</span>
                 <span className="text-xs font-semibold text-white truncate">{displayName}</span>
@@ -573,7 +543,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </div>
 
             {/* Compact mobile utility row (controls hidden on < sm top bar) */}
-            <div className="sm:hidden grid grid-cols-2 gap-2">
+            <div className="sm:hidden">
               <button
                 type="button"
                 onClick={() => {
@@ -581,7 +551,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   sound.click();
                   onOpenAiSettings();
                 }}
-                className="flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-[#0B0F17] text-slate-200 cursor-pointer"
+                className="w-full flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-kuyu text-slate-200 cursor-pointer"
               >
                 <KeyRound className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>AI Ayarları</span>
@@ -591,19 +561,6 @@ export const Navbar: React.FC<NavbarProps> = ({
                   }`}
                 />
               </button>
-              {onToggleTheme && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    sound.click();
-                    onToggleTheme();
-                  }}
-                  className="flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-lg text-xs font-medium border border-slate-700 bg-[#0B0F17] text-slate-200 cursor-pointer"
-                >
-                  {uiTheme === 'light' ? <Moon className="w-3.5 h-3.5" aria-hidden="true" /> : <Sun className="w-3.5 h-3.5" aria-hidden="true" />}
-                  <span>{uiTheme === 'light' ? 'Koyu Tema' : 'Açık Tema'}</span>
-                </button>
-              )}
             </div>
 
             <div className="sm:hidden flex flex-wrap gap-1.5">
@@ -618,7 +575,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`inline-flex items-center gap-1 min-h-[44px] px-2.5 py-1.5 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                       selected
                         ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                        : 'bg-kuyu border-slate-800 text-slate-300'
                     }`}
                   >
                     <span>{m.icon}</span>
@@ -656,7 +613,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer min-w-0 ${
                       active
                         ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-200 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-200 hover:border-slate-700'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -705,7 +662,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               className={`w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                 route === 'settings'
                   ? 'bg-indigo-600 text-white border-indigo-600'
-                  : 'bg-[#0B0F17] border-slate-800 text-slate-200 hover:border-slate-700'
+                  : 'bg-kuyu border-slate-800 text-slate-200 hover:border-slate-700'
               }`}
             >
               <Settings className="w-4 h-4" />
@@ -725,7 +682,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer transition-colors ${
                       activeLevelKey === lv
                         ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300'
+                        : 'bg-kuyu border-slate-800 text-slate-300'
                     }`}
                   >
                     {SKILL_LEVELS[lv].emoji}
@@ -736,7 +693,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <button
                 type="button"
                 onClick={toggleSound}
-                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-[#0B0F17] border border-slate-800 text-xs text-slate-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 min-h-[44px] px-3 py-1.5 rounded-lg bg-kuyu border border-slate-800 text-xs text-slate-200 cursor-pointer"
               >
                 {profile.soundEnabled ? <Volume2 className="w-3.5 h-3.5" aria-hidden="true" /> : <VolumeX className="w-3.5 h-3.5" aria-hidden="true" />}
                 <span>{profile.soundEnabled ? 'Ses Açık' : 'Sessiz'}</span>
@@ -753,7 +710,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-pop"
         >
-          <div className="w-full max-w-xl rounded-xl border border-slate-800 bg-[#111827] p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-xl rounded-xl border border-slate-800 bg-yuzey p-6 shadow-xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="text-3xl shrink-0">{profile.avatar}</span>
@@ -833,7 +790,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 maxLength={20}
-                className="w-full rounded-lg border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-800 bg-kuyu px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none"
               />
             </div>
 
@@ -853,7 +810,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                     className={`h-11 rounded-lg text-xl flex items-center justify-center border transition-colors cursor-pointer ${
                       profile.avatar === av
                         ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-[#0B0F17] border-slate-800 hover:border-slate-600'
+                        : 'bg-kuyu border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     {av}
@@ -881,7 +838,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       className={`flex flex-col items-center p-2 rounded-lg border transition-colors cursor-pointer ${
                         active
                           ? 'bg-indigo-600/15 border-indigo-500 text-white'
-                          : 'bg-[#0B0F17] border-slate-800 text-slate-400 hover:border-slate-600'
+                          : 'bg-kuyu border-slate-800 text-slate-400 hover:border-slate-600'
                       }`}
                     >
                       {opt.src ? (
@@ -898,7 +855,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
             {/* Club Captain Status (Admin-granted only) */}
             {(profile.unlockAllMode || isAdmin) && (
-              <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-[#0B0F17] border border-slate-800">
+              <div className="flex items-center justify-between gap-3 p-3.5 rounded-lg bg-kuyu border border-slate-800">
                 <div>
                   <div className="text-sm font-medium text-white flex items-center gap-1.5">
                     <Unlock className="w-4 h-4 text-indigo-400" />
@@ -940,8 +897,8 @@ export const Navbar: React.FC<NavbarProps> = ({
                       key={id}
                       className={`flex items-center gap-2.5 p-2.5 rounded-lg border ${
                         unlocked
-                          ? 'bg-[#0B0F17] border-slate-700 text-slate-100'
-                          : 'bg-[#0B0F17]/40 border-slate-900 text-slate-500 opacity-60'
+                          ? 'bg-kuyu border-slate-700 text-slate-100'
+                          : 'bg-kuyu/40 border-slate-900 text-slate-500 opacity-60'
                       }`}
                     >
                       <span className="text-xl">{unlocked ? b.icon : '🔒'}</span>

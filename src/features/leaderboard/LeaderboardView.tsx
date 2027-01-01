@@ -95,7 +95,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="Kulüp Liderlik Tablosu"
+        title="Sıralama"
         subtitle="Oyun puanları, dersler, çözülen görevler ve seviye bonusu birleşik puana dönüşür."
         onBack={onBack}
         rightSlot={
@@ -125,7 +125,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       />
 
       {/* Score Formula & My Score Card */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <section className="rounded-xl border border-slate-800 bg-yuzey p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wider text-indigo-400">
             Puan Hesaplama Sistemi
@@ -135,14 +135,14 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             <strong>Seviye &amp; Sınav Bonusu</strong>
           </p>
         </div>
-        <div className="rounded-lg border border-slate-800 bg-[#0B0F17] px-4 py-2.5 text-center shrink-0">
+        <div className="rounded-lg border border-slate-800 bg-kuyu px-4 py-2.5 text-center shrink-0">
           <div className="text-[11px] text-slate-400">Senin Toplam Puanın</div>
           <div className="text-xl font-semibold text-white">{localScore.totalScore} Puan</div>
         </div>
       </section>
 
       {/* Overall vs Weekly League Switcher */}
-      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-xl border border-slate-800 bg-[#111827]">
+      <div className="grid grid-cols-2 gap-2 p-1.5 rounded-xl border border-slate-800 bg-yuzey">
         <button
           type="button"
           onClick={() => {
@@ -150,7 +150,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             setTab('overall');
           }}
           className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-            tab === 'overall' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-[#0B0F17]'
+            tab === 'overall' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-kuyu'
           }`}
         >
           🏆 Genel Sıralama ({rows.length})
@@ -162,7 +162,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             setTab('weekly');
           }}
           className={`py-2 px-3 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer ${
-            tab === 'weekly' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-[#0B0F17]'
+            tab === 'weekly' ? 'bg-indigo-600 text-white' : 'text-slate-300 hover:bg-kuyu'
           }`}
         >
           ⚡ Haftanın Kod Şampiyonu {weeklyData ? `(${weeklyData.weekKey})` : ''}
@@ -180,7 +180,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
             return (
               <div
                 key={entry.username}
-                className={`rounded-xl border p-5 text-center space-y-2 bg-[#111827] ${
+                className={`rounded-xl border p-5 text-center space-y-2 bg-yuzey ${
                   isMe
                     ? 'border-indigo-500'
                     : idx === 0
@@ -259,7 +259,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       )}
 
       {/* Full Leaderboard Table */}
-      <section className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+      <section className="rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
             <Trophy className="w-4 h-4 text-amber-400" />
@@ -287,7 +287,7 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs sm:text-sm">
-              <thead className="bg-[#0B0F17] text-slate-400 text-[11px] uppercase">
+              <thead className="bg-kuyu text-slate-400 text-[11px] uppercase">
                 <tr>
                   <th className="px-4 py-3">#</th>
                   <th className="px-4 py-3">Oyuncu</th>
@@ -407,11 +407,11 @@ export const LeaderboardView: React.FC<LeaderboardViewProps> = ({
       </section>
 
       {tab === 'weekly' && weeklyData && weeklyData.hallOfFame.length > 0 && (
-        <section className="rounded-xl border border-slate-800 bg-[#111827] p-5 space-y-3">
+        <section className="rounded-xl border border-slate-800 bg-yuzey p-5 space-y-3">
           <h3 className="text-sm font-semibold text-white">🏛️ Önceki Haftaların Yıldızları</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {weeklyData.hallOfFame.slice(0, 4).map((hf) => (
-              <div key={hf.weekKey} className="rounded-lg border border-slate-800 bg-[#0B0F17] p-3.5 space-y-1.5">
+              <div key={hf.weekKey} className="rounded-lg border border-slate-800 bg-kuyu p-3.5 space-y-1.5">
                 <div className="text-xs font-semibold text-amber-300">{hf.weekKey} Şampiyonları</div>
                 {hf.winners.map((w) => (
                   <div key={w.username} className="flex items-center justify-between text-xs text-slate-300">

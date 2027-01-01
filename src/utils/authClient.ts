@@ -464,6 +464,55 @@ export async function resendVerificationEmail(payload: {
   }
 }
 
+export async function requestPasswordReset(
+  identifier: string
+): Promise<{ ok: boolean; cooldownSeconds?: number; retryAfter?: number; message?: string; error?: string }> {
+  try {
+    const resp = await fetch('/api/auth/forgot-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, retryAfter: parseRetryAfter(resp, data), error: data?.error || 'Kod istenemedi.' };
+    }
+    return { ok: true, cooldownSeconds: Number(data.cooldownSeconds) || 60, message: data.message };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
+export async function resetPassword(payload: {
+  identifier: string;
+  code: string;
+  newPassword: string;
+}): Promise<AuthActionResult> {
+  try {
+    const resp = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data?.ok) {
+      return {
+        ok: false,
+        retryAfter: parseRetryAfter(resp, data),
+        error: data?.error || 'Şifre değiştirilemedi.',
+      };
+    }
+    return {
+      ok: true,
+      account: data.account as AuthAccount | undefined,
+      token: typeof data.token === 'string' ? data.token : undefined,
+      message: typeof data.message === 'string' ? data.message : undefined,
+    };
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' };
+  }
+}
+
 export async function fetchLeaderboard(): Promise<{
   ok: boolean;
   leaderboard: AuthAccount[];
@@ -1082,6 +1131,60 @@ export async function fetchDirectMessages(
     return { ok: false, messages: [], error: 'Sunucuya bağlanılamadı.' };
   }
 }
+
+/** Oturumlu kısa istek: hata metnini tek biçimde döndürür. */
+async function oturumluIstek<T = object>(
+  method: string,
+  url: string,
+  body?: unknown
+): Promise<{ ok: boolean; error?: string } & Partial<T>> {
+  try {
+    const resp = await fetch(url, {
+      method,
+      headers: authHeaders(),
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (resp.ok && data?.ok) return data;
+    return { ok: false, error: data?.error || 'İşlem tamamlanamadı.' } as { ok: boolean; error?: string } & Partial<T>;
+  } catch {
+    return { ok: false, error: 'Sunucuya bağlanılamadı.' } as { ok: boolean; error?: string } & Partial<T>;
+  }
+}
+
+export const changeOwnPassword = (currentPassword: string, newPassword: string) =>
+  oturumluIstek<{ token: string }>('POST', '/api/account/password', { currentPassword, newPassword });
+
+export const deleteOwnAccount = (currentPassword: string) =>
+  oturumluIstek('DELETE', '/api/account', { currentPassword });
+
+export const fetchBlockedUsers = async (): Promise<string[]> =>
+  (await oturumluIstek<{ blocked: string[] }>('GET', '/api/club/blocks')).blocked || [];
+
+export const setUserBlocked = (username: string, blocked: boolean) =>
+  oturumluIstek<{ blocked: string[] }>('PUT', `/api/club/blocks/${encodeURIComponent(username)}`, { blocked });
+
+export const reportDirectMessage = (id: string) =>
+  oturumluIstek('POST', `/api/club/dm/${encodeURIComponent(id)}/report`);
+
+export interface DmReport {
+  id: string;
+  from: string;
+  to: string;
+  createdAt: string;
+  message: string;
+  code: string;
+  hasAudio: boolean;
+  sentAt: string;
+}
+
+export const adminFetchReports = async (): Promise<{ ok: boolean; reports: DmReport[]; error?: string }> => {
+  const res = await oturumluIstek<{ reports: DmReport[] }>('GET', '/api/admin/reports');
+  return { ok: res.ok, reports: res.reports || [], error: res.error };
+};
+
+export const adminCloseReport = (id: string) =>
+  oturumluIstek('DELETE', `/api/admin/reports/${encodeURIComponent(id)}`);
 
 export async function sendDirectMessage(payload: {
   to: string;

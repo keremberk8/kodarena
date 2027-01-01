@@ -63,6 +63,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
+import { HesabimBolumu } from './HesabimBolumu';
 
 interface SettingsViewProps {
   profile: PlayerProfile;
@@ -75,12 +76,13 @@ interface SettingsViewProps {
   authRole?: UserRole;
   onOpenLogin: () => void;
   onLogout: () => void;
+  onSessionToken: (token: string) => void;
 }
 
 type SettingsTab = 'profile' | 'appearance' | 'ai_audio' | 'data' | 'site';
 
 const TONE_OPTIONS: { id: ThemeTone; label: string; swatch: string; accent: string; desc: string }[] = [
-  { id: 'midnight', label: 'Gece Lacivert', swatch: '#0F172A', accent: '#3B82F6', desc: 'Sıcak ve modern kulüp teması' },
+  { id: 'midnight', label: 'Kulüp Petrolü', swatch: '#071F27', accent: '#EF8A7D', desc: 'CZAL Software sitesiyle aynı renkler' },
   { id: 'ocean', label: 'Derin Okyanus', swatch: '#071A2B', accent: '#06B6D4', desc: 'Mavi ağırlıklı odak modu' },
   { id: 'forest', label: 'Kuzey Ormanı', swatch: '#081B18', accent: '#10B981', desc: 'Yeşil alt tonlu huzurlu zemin' },
   { id: 'sunset', label: 'Mor Stüdyo', swatch: '#161024', accent: '#8B5CF6', desc: 'Canlı mor-indigo gece atmosferi' },
@@ -88,10 +90,10 @@ const TONE_OPTIONS: { id: ThemeTone; label: string; swatch: string; accent: stri
 ];
 
 const ACCENT_OPTIONS: { id: AccentColor; label: string; dot: string; hex: string }[] = [
-  { id: 'blue', label: 'Okyanus Mavisi', dot: 'bg-blue-500', hex: '#2563EB' },
+  { id: 'blue', label: 'Petrol', dot: 'bg-[#0E6A7A]', hex: '#0E6A7A' },
   { id: 'emerald', label: 'Zümrüt', dot: 'bg-emerald-500', hex: '#059669' },
-  { id: 'indigo', label: 'İndigo', dot: 'bg-indigo-500', hex: '#4F46E5' },
-  { id: 'violet', label: 'Menekşe', dot: 'bg-violet-500', hex: '#7C3AED' },
+  { id: 'indigo', label: 'İndigo', dot: 'bg-[#4F46E5]', hex: '#4F46E5' },
+  { id: 'violet', label: 'Menekşe', dot: 'bg-[#7C3AED]', hex: '#7C3AED' },
   { id: 'amber', label: 'Kehribar', dot: 'bg-amber-500', hex: '#D97706' },
   { id: 'rose', label: 'Gül', dot: 'bg-rose-500', hex: '#E11D48' },
 ];
@@ -131,6 +133,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   authRole = 'member',
   onOpenLogin,
   onLogout,
+  onSessionToken,
 }) => {
   const [tab, setTab] = useState<SettingsTab>('profile');
   const [appSettings, setAppSettings] = useState<AppSettings>(() => loadAppSettings());
@@ -303,7 +306,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
       <PageHeaderBar
         title="Ayarlar"
-        subtitle="Profil, tema tonu, vurgu rengi, yazı boyutu, editör, AI, ses, veri yedeği ve Mega Ayarlar"
+        subtitle="Profil, tema tonu, vurgu rengi, yazı boyutu, editör, AI, ses, veri yedeği ve hesabın"
         onBack={onBack}
       />
 
@@ -323,7 +326,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       )}
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-[#111827]">
+      <div className="flex flex-wrap gap-2 p-1.5 rounded-2xl border border-slate-800 bg-yuzey">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -335,7 +338,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             className={`flex-1 min-w-[125px] flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-medium transition cursor-pointer ${
               tab === t.id
                 ? 'bg-indigo-600 text-white'
-                : 'text-slate-300 hover:bg-[#0B0F17]'
+                : 'text-slate-300 hover:bg-kuyu'
             }`}
           >
             {t.icon}
@@ -349,7 +352,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="space-y-5">
           <form
             onSubmit={handleSaveProfileMeta}
-            className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4"
+            className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4"
           >
             <h2 className="text-sm font-bold text-white">Kimlik &amp; GitHub Bilgileri</h2>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -360,7 +363,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   maxLength={24}
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
@@ -370,7 +373,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   value={githubInput}
                   onChange={(e) => setGithubInput(e.target.value)}
                   placeholder="ör. keremberk8"
-                  className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -389,7 +392,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`h-10 rounded-xl text-lg flex items-center justify-center border transition cursor-pointer ${
                       profile.avatar === av
                         ? 'bg-emerald-500 text-slate-950 border-emerald-500'
-                        : 'bg-[#0B1220] border-slate-800 hover:border-slate-600'
+                        : 'bg-kuyu border-slate-800 hover:border-slate-600'
                     }`}
                   >
                     {av}
@@ -408,7 +411,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </form>
 
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
             <h2 className="text-sm font-bold text-white">Öğrenme &amp; Pratik Tercihleri</h2>
 
             <div className="space-y-1.5">
@@ -428,7 +431,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`flex items-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                         active
                           ? 'bg-emerald-500/15 border-emerald-500 text-white'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300 hover:border-slate-600'
+                          : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-600'
                       }`}
                     >
                       <span>{meta.icon}</span>
@@ -457,7 +460,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                         className={`py-2 px-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                           active
                             ? 'bg-emerald-500 text-slate-950 border-emerald-500'
-                            : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                            : 'bg-kuyu border-slate-800 text-slate-300'
                         }`}
                       >
                         {info.emoji} {info.label}
@@ -481,7 +484,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
                         profile.dailyGoal === goal
                           ? 'bg-sky-500 text-slate-950 border-sky-500'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                          : 'bg-kuyu border-slate-800 text-slate-300'
                       }`}
                     >
                       {goal}
@@ -495,7 +498,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, autoAdvanceQuiz: !s.autoAdvanceQuiz }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-semibold text-white">Doğruda Sonraki Soru</span>
                 <span
@@ -510,7 +513,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, ctrlEnterRun: !s.ctrlEnterRun }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-semibold text-white">Ctrl+Enter Kod Çalıştır</span>
                 <span
@@ -525,7 +528,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, dailyReminder: !s.dailyReminder }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-semibold text-white">Günlük Seri Hatırlatıcı</span>
                 <span
@@ -538,7 +541,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               </button>
             </div>
 
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800">
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-kuyu border border-slate-800">
               <div>
                 <div className="text-sm font-semibold text-white flex items-center gap-1.5">
                   {profile.unlockAllMode ? <Unlock className="w-4 h-4 text-emerald-400" /> : <Lock className="w-4 h-4 text-slate-400" />}
@@ -584,7 +587,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB 2: APPEARANCE & MASCOT */}
       {tab === 'appearance' && (
         <div className="space-y-5">
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-5">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-5">
             <div>
               <h2 className="text-sm font-bold text-white">Görünüm Modu, Tema Tonu &amp; Vurgu Rengi</h2>
               <p className="text-xs text-slate-400 mt-0.5">
@@ -619,10 +622,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`text-left rounded-xl border p-3.5 transition cursor-pointer flex items-start gap-3 ${
                       active
                         ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                        : 'border-slate-800 bg-[#0B1220] hover:border-slate-600'
+                        : 'border-slate-800 bg-kuyu hover:border-slate-600'
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-lg bg-[#111827] border border-slate-800 flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-lg bg-yuzey border border-slate-800 flex items-center justify-center shrink-0">
                       {m.icon}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -653,7 +656,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`text-left rounded-xl border p-3.5 transition cursor-pointer ${
                         active
                           ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                          : 'border-slate-800 bg-[#0B1220] hover:border-slate-600'
+                          : 'border-slate-800 bg-kuyu hover:border-slate-600'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -691,7 +694,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition ${
                         selected
                           ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-white'
-                          : 'border-slate-800 bg-[#0B1220]/70 text-slate-300 hover:border-slate-600'
+                          : 'border-slate-800 bg-kuyu/70 text-slate-300 hover:border-slate-600'
                       }`}
                     >
                       <span className={`w-3 h-3 rounded-full ${ac.dot}`} />
@@ -703,7 +706,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
 
             {/* Live Theme & Contrast Preview */}
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="rounded-xl border border-slate-800 bg-kuyu p-4 flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="text-xs font-bold text-white">Canlı Tema &amp; Kontrast Önizlemesi</div>
                 <div className="text-[11px] text-slate-400">
@@ -745,7 +748,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.fontScale === f.id
                           ? 'accent-bg border-transparent'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                          : 'bg-kuyu border-slate-800 text-slate-300'
                       }`}
                     >
                       {f.label}
@@ -765,7 +768,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`py-2 rounded-xl border text-xs font-mono font-bold cursor-pointer ${
                         appSettings.codeFontSize === px
                           ? 'accent-bg border-transparent'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                          : 'bg-kuyu border-slate-800 text-slate-300'
                       }`}
                     >
                       {px}
@@ -790,7 +793,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.codeFontFamily === cf.id
                           ? 'accent-bg border-transparent'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                          : 'bg-kuyu border-slate-800 text-slate-300'
                       }`}
                     >
                       {cf.label}
@@ -815,7 +818,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                       className={`py-2 rounded-xl border text-xs font-semibold cursor-pointer ${
                         appSettings.cardDensity === cd.id
                           ? 'accent-bg border-transparent'
-                          : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                          : 'bg-kuyu border-slate-800 text-slate-300'
                       }`}
                     >
                       {cd.label}
@@ -829,7 +832,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, reducedMotion: !s.reducedMotion }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-bold text-white">Animasyonları Azalt</span>
                 <span
@@ -844,7 +847,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, highContrast: !s.highContrast }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-bold text-white">Yüksek Kontrast</span>
                 <span
@@ -859,7 +862,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => updateAppPref((s) => ({ ...s, showMascot: !s.showMascot }))}
-                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+                className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
               >
                 <span className="text-xs font-bold text-white flex items-center gap-1">
                   <Bot className="w-3.5 h-3.5 text-emerald-400" /> Kod Hoca
@@ -873,7 +876,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 </span>
               </button>
 
-              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-[#0B1220] border border-slate-800">
+              <div className="flex items-center justify-between gap-2 p-3 rounded-xl bg-kuyu border border-slate-800">
                 <span className="text-xs font-bold text-white">Hız</span>
                 <div className="flex gap-1">
                   {(['slow', 'normal', 'fast'] as MascotSpeed[]).map((sp) => (
@@ -895,7 +898,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-3">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
             <h2 className="text-sm font-bold text-white flex items-center gap-1.5">
               <Shirt className="w-4 h-4 text-emerald-400" /> Kod Hoca Maskot Kombini
             </h2>
@@ -913,7 +916,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`flex flex-col items-center p-2.5 rounded-xl border transition cursor-pointer ${
                       active
                         ? 'bg-emerald-500/15 border-emerald-500 text-white'
-                        : 'bg-[#0B1220] border-slate-800 text-slate-400 hover:border-slate-600'
+                        : 'bg-kuyu border-slate-800 text-slate-400 hover:border-slate-600'
                     }`}
                   >
                     {opt.src ? (
@@ -933,7 +936,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB 3: AI, AUDIO & MOBILE */}
       {tab === 'ai_audio' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-white flex items-center gap-1.5">
                 <KeyRound className="w-4 h-4 text-amber-400" /> Yapay Zeka Sağlayıcın (BYOK)
@@ -946,7 +949,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 {userKeyReady ? 'Kendi Anahtarın Bağlı' : 'Anahtar Girilmemiş'}
               </span>
             </div>
-            <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-3.5 text-xs space-y-1.5">
+            <div className="rounded-xl border border-slate-800 bg-kuyu p-3.5 text-xs space-y-1.5">
               <div className="text-slate-400">
                 Aktif Sağlayıcı:{' '}
                 <strong className="text-white">
@@ -965,7 +968,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                       aiInfo.provider === p.id
                         ? 'bg-indigo-600/20 border-indigo-500/40 text-indigo-200'
-                        : 'bg-[#111827] border-slate-800 text-slate-400'
+                        : 'bg-yuzey border-slate-800 text-slate-400'
                     }`}
                   >
                     {p.label}
@@ -999,10 +1002,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
             <h2 className="text-sm font-bold text-white">Ses Efektleri, Davet &amp; Android APK</h2>
 
-            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800">
+            <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-kuyu border border-slate-800">
               <div className="flex items-center gap-2.5">
                 {profile.soundEnabled ? (
                   <Volume2 className="w-4 h-4 text-emerald-400" />
@@ -1035,21 +1038,21 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => sound.correct()}
-                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-emerald-300 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-kuyu border border-slate-800 text-emerald-300 cursor-pointer"
               >
                 Doğru
               </button>
               <button
                 type="button"
                 onClick={() => sound.wrong()}
-                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-rose-300 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-kuyu border border-slate-800 text-rose-300 cursor-pointer"
               >
                 Yanlış
               </button>
               <button
                 type="button"
                 onClick={() => sound.levelUp()}
-                className="px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-amber-300 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-kuyu border border-slate-800 text-amber-300 cursor-pointer"
               >
                 Seviye Atla
               </button>
@@ -1059,7 +1062,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <a
                 href="/downloads/KODARENA.apk"
                 download="KODARENA.apk"
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-emerald-300"
               >
                 <Smartphone className="w-4 h-4" /> Android APK İndir
               </a>
@@ -1101,7 +1104,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* TAB 4: DATA & ACCOUNT */}
       {tab === 'data' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
             <h2 className="text-sm font-bold text-white">Kişisel İlerleme Yedeği</h2>
             <p className="text-xs text-slate-400">
               Çözdüğün dersler, oyun skorları, XP ve görsel tercihlerini cihazına JSON olarak kaydedebilir veya başka cihazdan geri yükleyebilirsin.
@@ -1124,16 +1127,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-white cursor-pointer"
               >
                 <Upload className="w-3.5 h-3.5 text-sky-400" /> JSON&apos;dan Yükle
               </button>
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-800 bg-[#131C2E] p-5 space-y-4">
+          <section className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
             <h2 className="text-sm font-bold text-white">Hesap &amp; Sıfırlama</h2>
-            <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 text-xs text-slate-300">
+            <div className="rounded-xl border border-slate-800 bg-kuyu p-3.5 text-xs text-slate-300">
               {authUsername ? (
                 <span>
                   Oturum açık: <strong className="text-white">@{authUsername}</strong>{' '}
@@ -1178,13 +1181,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmResetProfile(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0B1220] hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-rose-300 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-kuyu hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-rose-300 cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Yerel İlerlemeyi Sıfırla
                 </button>
               )}
             </div>
           </section>
+
+          {authUsername && (
+            <HesabimBolumu
+              username={authUsername}
+              isHeadAdmin={Boolean(isHeadAdmin)}
+              onSessionToken={onSessionToken}
+              onDeleted={onLogout}
+            />
+          )}
         </div>
       )}
 
@@ -1192,7 +1204,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {tab === 'site' && isHeadAdmin && (
         <form
           onSubmit={(e) => void handleSaveSiteSettings(e)}
-          className="rounded-2xl border border-amber-500/35 bg-[#131C2E] p-5 space-y-5"
+          className="rounded-2xl border border-amber-500/35 bg-yuzey p-5 space-y-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -1220,7 +1232,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={siteName}
                 onChange={(e) => setSiteName(e.target.value)}
                 maxLength={32}
-                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2 text-sm text-white"
               />
             </div>
             <div className="space-y-1.5">
@@ -1230,7 +1242,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={siteSubtitle}
                 onChange={(e) => setSiteSubtitle(e.target.value)}
                 maxLength={64}
-                className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2 text-sm text-white"
               />
             </div>
           </div>
@@ -1242,7 +1254,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               value={siteMotd}
               onChange={(e) => setSiteMotd(e.target.value)}
               maxLength={240}
-              className="w-full rounded-xl border border-slate-800 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2 text-sm text-white"
             />
           </div>
 
@@ -1250,7 +1262,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setAllowRegistration((v) => !v)}
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
             >
               <div>
                 <div className="text-xs font-bold text-white">Yeni Üye Kayıtları</div>
@@ -1268,7 +1280,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setAllowGuest((v) => !v)}
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
             >
               <div>
                 <div className="text-xs font-bold text-white">Misafir Modu Girişi</div>
@@ -1286,7 +1298,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             <button
               type="button"
               onClick={() => setMaintenanceMode((v) => !v)}
-              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0B1220] border border-slate-800 cursor-pointer text-left"
+              className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-kuyu border border-slate-800 cursor-pointer text-left"
             >
               <div>
                 <div className="text-xs font-bold text-white flex items-center gap-1">
@@ -1312,7 +1324,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                 value={maintenanceMessage}
                 onChange={(e) => setMaintenanceMessage(e.target.value)}
                 maxLength={240}
-                className="w-full rounded-xl border border-amber-500/40 bg-[#0B1220] px-3.5 py-2 text-sm text-white"
+                className="w-full rounded-xl border border-amber-500/40 bg-kuyu px-3.5 py-2 text-sm text-white"
               />
             </div>
           )}
@@ -1332,7 +1344,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                     className={`py-2 rounded-xl border text-xs font-bold cursor-pointer ${
                       xpMultiplier === mult
                         ? 'bg-amber-400 text-slate-950 border-amber-400'
-                        : 'bg-[#0B1220] border-slate-800 text-slate-300'
+                        : 'bg-kuyu border-slate-800 text-slate-300'
                     }`}
                   >
                     {mult}x XP

@@ -271,27 +271,53 @@ export async function sendMail({ to, subject, text, html }) {
   return sendViaResend({ to: recipient, subject, text, html });
 }
 
-export async function sendVerificationEmail({ to, username, code, ttlMinutes = 15 }) {
-  const safeUser = escapeHtml(username || 'Kodcu');
-  const safeCode = escapeHtml(code);
-  const subject = 'KODARENA — E-posta Doğrulama Kodun';
+/** İki kod maili aynı kalıptan çıkar; hangi siteye ait olduğu konuda ve ilk satırda yazar. */
+function sendCodeEmail({ to, username, code, ttlMinutes, subject, purpose, footer }) {
   const text = [
     `Merhaba ${username || 'Kodcu'},`,
     '',
-    `KODARENA hesabını doğrulamak için 6 haneli kodun: ${code}`,
+    `${purpose} ${code}`,
     '',
-    `Bu kod ${ttlMinutes} dakika boyunca geçerlidir.`,
-    'Bu işlemi sen yapmadıysan bu e-postayı yok sayabilirsin.',
+    `Kod ${ttlMinutes} dakika geçerlidir ve yalnızca KODARENA sitesinde çalışır.`,
+    footer,
   ].join('\n');
   const html = `
-    <div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#0f172a;color:#f1f5f9;border-radius:12px;border:1px solid #25344e;">
-      <div style="font-size:18px;font-weight:700;color:#10b981;margin-bottom:8px;">&lt;/&gt; KODARENA</div>
-      <p style="font-size:14px;line-height:1.6;margin:0 0 16px;">Merhaba <strong>${safeUser}</strong>,</p>
-      <p style="font-size:14px;line-height:1.6;margin:0 0 16px;">Hesabını doğrulamak için aşağıdaki 6 haneli kodu uygulamaya gir:</p>
-      <div style="font-family:ui-monospace,Consolas,monospace;font-size:28px;font-weight:700;letter-spacing:8px;text-align:center;padding:16px;background:#0b1220;border:1px solid #33486b;border-radius:10px;color:#ffffff;margin-bottom:16px;">${safeCode}</div>
-      <p style="font-size:12px;color:#94a3b8;line-height:1.5;margin:0;">Bu kod <strong>${ttlMinutes} dakika</strong> geçerlidir. Bu isteği sen yapmadıysan e-postayı yok sayabilirsin.</p>
+    <div style="font-family:'Red Hat Text',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:24px;background:#04161b;color:#eef6f7;border-radius:16px;">
+      <div style="font-size:18px;font-weight:700;color:#ef8a7d;margin-bottom:12px;">&lt;/&gt; KODARENA</div>
+      <p style="font-size:15px;line-height:1.6;margin:0 0 12px;">Merhaba <strong>${escapeHtml(username || 'Kodcu')}</strong>,</p>
+      <p style="font-size:15px;line-height:1.6;margin:0 0 16px;">${escapeHtml(purpose)}</p>
+      <div style="font-family:ui-monospace,Consolas,monospace;font-size:30px;font-weight:700;letter-spacing:6px;text-align:center;padding:16px;background:#0b262d;border-radius:12px;color:#ffffff;margin-bottom:16px;">${escapeHtml(code)}</div>
+      <p style="font-size:13px;color:#a9c3c8;line-height:1.5;margin:0;">Kod <strong>${ttlMinutes} dakika</strong> geçerlidir ve yalnızca KODARENA sitesinde çalışır. ${escapeHtml(footer)}</p>
     </div>
   `.trim();
-
   return sendMail({ to, subject, text, html });
+}
+
+// Gmail aynı konulu mailleri üst üste toplar ve eski kod üstte kalabilir; saat konuyu ayırır.
+function saatEki(now = new Date()) {
+  return now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
+}
+
+export function sendVerificationEmail({ to, username, code, ttlMinutes = 15 }) {
+  return sendCodeEmail({
+    to,
+    username,
+    code,
+    ttlMinutes,
+    subject: `KODARENA — E-posta Doğrulama Kodun (${saatEki()})`,
+    purpose: 'KODARENA hesabını doğrulama kodun:',
+    footer: 'Bu hesabı sen açmadıysan bu maili yok sayabilirsin.',
+  });
+}
+
+export function sendPasswordResetEmail({ to, username, code, ttlMinutes = 15 }) {
+  return sendCodeEmail({
+    to,
+    username,
+    code,
+    ttlMinutes,
+    subject: `KODARENA — Şifre Yenileme Kodun (${saatEki()})`,
+    purpose: 'KODARENA şifreni yenileme kodun:',
+    footer: 'Bunu sen istemediysen kodu kimseyle paylaşma ve bu maili yok say, şifren değişmez.',
+  });
 }

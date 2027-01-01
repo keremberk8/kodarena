@@ -1,5 +1,5 @@
-const CACHE_NAME = 'kodarena-v1';
-const PRECACHE_URLS = ['/', '/manifest.json', '/mascot/casual.png'];
+const CACHE_NAME = 'kodarena-v2';
+const PRECACHE_URLS = ['/', '/manifest.json', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

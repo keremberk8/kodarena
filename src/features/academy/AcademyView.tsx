@@ -660,7 +660,7 @@ const MemoryTraceVisualizer: React.FC<{
   const varEntries = Object.entries(current.vars);
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+    <div className="rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
       <div className="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span className="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300">
@@ -1433,7 +1433,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
             </div>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
+          <div className="rounded-2xl border border-slate-800 bg-yuzey overflow-hidden">
             {/* Calm Lesson Header */}
             <div className="bg-slate-900 border-b border-slate-800 p-5 sm:p-6 text-white">
               <div className="absolute -right-8 -top-8 text-8xl opacity-20 select-none pointer-events-none">
@@ -2128,7 +2128,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
     if (runnerPhase === 'complete' && completionSummary) {
       return (
         <div className="max-w-2xl mx-auto px-4 py-10 animate-pop">
-          <div className="rounded-2xl border border-emerald-500/35 bg-[#111827] p-6 sm:p-10 text-center space-y-6">
+          <div className="rounded-2xl border border-emerald-500/35 bg-yuzey p-6 sm:p-10 text-center space-y-6">
             <div className="relative inline-flex items-center justify-center mx-auto">
               <img
                 src="/mascot/yaz.png"
@@ -2397,7 +2397,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
 
         {/* Collapsible Unit 9 Guided Concept & Kod Hoca Card */}
         {unit.id === 'unit-9' && (
-          <div className="rounded-xl border border-slate-800 bg-[#111827] overflow-hidden">
+          <div className="rounded-xl border border-slate-800 bg-yuzey overflow-hidden">
             <button
               type="button"
               onClick={() => {
@@ -2481,7 +2481,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
         {/* Main Exercise Card */}
         <div
           key={currentExercise.id}
-          className={`rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5 ${
+          className={`rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-7 space-y-5 ${
             isShaking ? 'animate-shake' : ''
           }`}
         >
@@ -3077,7 +3077,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       )}
 
       {/* Top Back + Active Language & Skill Level Bar */}
-      <div className="rounded-xl border border-slate-800 bg-[#111827] px-3.5 py-3 flex flex-col gap-2.5">
+      <div className="rounded-xl border border-slate-800 bg-yuzey px-3.5 py-3 flex flex-col gap-2.5">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {onBack && (
             <button
@@ -3146,7 +3146,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
       </div>
 
       {/* Calm Academy Header Banner */}
-      <section className="rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-6">
+      <section className="rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-col sm:flex-row items-center sm:items-start gap-3.5 text-center sm:text-left">
             <div className="shrink-0">
@@ -3382,7 +3382,7 @@ export const AcademyView: React.FC<AcademyViewProps> = ({
           return (
             <section key={unit.id} id={unit.id} className="space-y-6 scroll-mt-24">
               {/* Calm Unit Banner */}
-              <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 sm:p-6 text-slate-100">
+              <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 sm:p-6 text-slate-100">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-indigo-300 bg-slate-900 border border-slate-800 px-2.5 py-0.5 rounded-md">

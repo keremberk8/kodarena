@@ -5,18 +5,23 @@ import { ALL_CODE_LANGUAGES } from '../../utils/langHelpers';
 import {
   ClubMemberSummary,
   DirectMessage,
+  fetchBlockedUsers,
   fetchClubMembers,
   fetchDirectMessages,
+  reportDirectMessage,
   sendDirectMessage,
+  setUserBlocked,
   socketAuth,
 } from '../../utils/authClient';
 import { PageHeaderBar } from '../../components/PageHeaderBar';
 import { sound } from '../../utils/sound';
 import {
   AlertCircle,
+  Ban,
   Check,
   Code2,
   Copy,
+  Flag,
   Mic,
   RefreshCw,
   Search,
@@ -255,6 +260,8 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   const [dmSending, setDmSending] = useState(false);
   const [dmError, setDmError] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState<string[]>([]);
+  const [reportStep, setReportStep] = useState<Record<string, 'sor' | 'tamam'>>({});
 
   const dmVoice = useVoiceRecorder();
   const dmBottomRef = useRef<HTMLDivElement | null>(null);
@@ -296,6 +303,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       setDmMessages([]);
       return;
     }
+    void fetchBlockedUsers().then(setBlocked);
     setDmLoading(true);
     void fetchDirectMessages().then((res) => {
       setDmMessages(sortChronological(res.messages));
@@ -345,6 +353,26 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     setDirectUserInput('');
   };
 
+  const peerBlocked = Boolean(selectedPeer && blocked.includes(selectedPeer.toLowerCase()));
+
+  const handleToggleBlock = async () => {
+    if (!selectedPeer) return;
+    sound.click();
+    const res = await setUserBlocked(selectedPeer, !peerBlocked);
+    setDmError(res.ok ? null : res.error || 'İşlem tamamlanamadı.');
+    if (res.ok) setBlocked(res.blocked || []);
+  };
+
+  const handleReport = async (id: string) => {
+    if (reportStep[id] !== 'sor') {
+      setReportStep((prev) => ({ ...prev, [id]: 'sor' }));
+      return;
+    }
+    const res = await reportDirectMessage(id);
+    if (res.ok) setReportStep((prev) => ({ ...prev, [id]: 'tamam' }));
+    else setDmError(res.error || 'Şikayet gönderilemedi.');
+  };
+
   const handleSendDm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -387,11 +415,11 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-28 space-y-5">
       <PageHeaderBar
-        title="Özel Mesajlar (DM)"
+        title="Özel Mesajlar"
         subtitle="Kulüp üyeleriyle birebir sohbet et, kod veya 15 saniyelik sesli not gönder"
         onBack={onBack}
         rightSlot={
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 bg-[#111827] text-[11px] text-slate-300">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-800 bg-yuzey text-[11px] text-slate-300">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <span>Mesajlar 14 gün / 250 mesaj, sesler 48 saat saklanır</span>
           </div>
@@ -399,7 +427,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
       />
 
       {!authUsername && (
-        <div className="rounded-xl border border-amber-500/35 bg-[#111827] px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
+        <div className="rounded-xl border border-amber-500/35 bg-yuzey px-4 py-3 text-xs text-amber-200 flex items-start gap-2.5">
           <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
           <span>
             Şu an <strong>misafir modundasın</strong>. Özel mesajları okumak ve göndermek için{' '}
@@ -422,7 +450,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         <div
           className={`${
             selectedPeer ? 'hidden md:flex' : 'flex'
-          } md:col-span-4 flex-col rounded-2xl border border-slate-800 bg-[#111827] p-4 space-y-3.5`}
+          } md:col-span-4 flex-col rounded-2xl border border-slate-800 bg-yuzey p-4 space-y-3.5`}
         >
           <div className="flex items-center justify-between gap-2">
             <div className="text-xs font-semibold uppercase tracking-wider text-slate-400">
@@ -449,8 +477,9 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               type="text"
               value={memberSearch}
               onChange={(e) => setMemberSearch(e.target.value)}
+              aria-label="Üye listesinde ara"
               placeholder="Üye listesinde ara..."
-              className="w-full rounded-xl border border-slate-800 bg-[#0B0F17] pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="w-full rounded-xl border border-slate-800 bg-kuyu pl-8 pr-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
           </div>
 
@@ -460,8 +489,9 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
               type="text"
               value={directUserInput}
               onChange={(e) => setDirectUserInput(e.target.value)}
+              aria-label="Kullanıcı adı"
               placeholder="Kullanıcı adı yaz (@örnek)..."
-              className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+              className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -481,7 +511,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                 Kulüp üyeleri yükleniyor...
               </div>
             ) : peerList.length === 0 ? (
-              <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-4 text-center space-y-2">
+              <div className="rounded-xl border border-slate-800 bg-kuyu p-4 text-center space-y-2">
                 <p className="text-xs text-slate-400">
                   {memberSearch.trim()
                     ? `"${memberSearch.trim()}" aramasına uyan üye bulunamadı.`
@@ -522,7 +552,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     className={`w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left transition cursor-pointer ${
                       isActive
                         ? 'bg-indigo-600/20 border-indigo-500 text-white'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -552,7 +582,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
         <div
           className={`${
             selectedPeer ? 'flex' : 'hidden md:flex'
-          } md:col-span-8 rounded-2xl border border-slate-800 bg-[#111827] p-4 sm:p-5 flex-col justify-between min-h-[500px] sm:min-h-[560px] space-y-4`}
+          } md:col-span-8 rounded-2xl border border-slate-800 bg-yuzey p-4 sm:p-5 flex-col justify-between min-h-[500px] sm:min-h-[560px] space-y-4`}
         >
           {!selectedPeer ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center py-12 text-slate-400 space-y-2">
@@ -600,6 +630,17 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     </div>
                   </div>
                 </div>
+                {authUsername && (
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleBlock()}
+                    aria-pressed={peerBlocked}
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-slate-700 bg-kuyu hover:bg-slate-800 text-xs font-medium text-slate-200 cursor-pointer shrink-0"
+                  >
+                    <Ban className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />
+                    <span>{peerBlocked ? 'Engeli kaldır' : 'Engelle'}</span>
+                  </button>
+                )}
               </div>
 
               {/* Messages Feed (Chronological) */}
@@ -624,7 +665,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                           className={`max-w-[90%] sm:max-w-[80%] rounded-2xl px-4 py-3 border space-y-2 ${
                             isMine
                               ? 'bg-indigo-600/15 border-indigo-500/35 text-slate-100'
-                              : 'bg-[#0B0F17] border-slate-800 text-slate-200'
+                              : 'bg-kuyu border-slate-800 text-slate-200'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-3 text-[10px] text-slate-400">
@@ -632,7 +673,10 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                               {m.fromAvatar} {isMine ? 'Sen' : m.from}
                             </span>
                             <span>
-                              {new Date(m.createdAt).toLocaleTimeString('tr-TR', {
+                              {new Date(m.createdAt).toLocaleString('tr-TR', {
+                                ...(new Date(m.createdAt).toDateString() === new Date().toDateString()
+                                  ? {}
+                                  : { day: 'numeric', month: 'short' }),
                                 hour: '2-digit',
                                 minute: '2-digit',
                               })}
@@ -644,7 +688,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             </p>
                           )}
                           {m.audioData && (
-                            <div className="rounded-xl border border-slate-800 bg-[#080B12] p-2 space-y-1">
+                            <div className="rounded-xl border border-slate-800 bg-kuyu p-2 space-y-1">
                               <div className="text-[10px] font-medium text-indigo-300">
                                 🎤 Sesli Not
                                 {m.audioDurationSec ? ` (${formatDuration(m.audioDurationSec)})` : ''}
@@ -653,7 +697,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             </div>
                           )}
                           {m.code && (
-                            <div className="rounded-xl border border-slate-800 bg-[#080B12] overflow-hidden">
+                            <div className="rounded-xl border border-slate-800 bg-kuyu overflow-hidden">
                               <div className="px-2.5 py-1 border-b border-slate-800 flex items-center justify-between text-[10px]">
                                 <span className="font-mono text-slate-400">
                                   {LANGUAGES[m.language as CodeLanguage]?.name || m.language}
@@ -681,6 +725,23 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                             </div>
                           )}
                         </div>
+                        {!isMine && (
+                          <button
+                            type="button"
+                            disabled={reportStep[m.id] === 'tamam'}
+                            onClick={() => void handleReport(m.id)}
+                            className="inline-flex items-center gap-1 min-h-[32px] px-1 text-[11px] text-slate-400 hover:text-white disabled:hover:text-slate-400 cursor-pointer disabled:cursor-default"
+                          >
+                            <Flag className="w-3 h-3" aria-hidden="true" />
+                            <span>
+                              {reportStep[m.id] === 'tamam'
+                                ? 'Yöneticiye iletildi'
+                                : reportStep[m.id] === 'sor'
+                                ? 'Bu mesaj yöneticiye gitsin mi? Gönder'
+                                : 'Şikayet et'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     );
                   })
@@ -700,7 +761,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-medium border cursor-pointer ${
                       dmShowCode
                         ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                        : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                        : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                     }`}
                   >
                     <Code2 className="w-3.5 h-3.5" />
@@ -710,7 +771,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     <select
                       value={dmLanguage}
                       onChange={(e) => setDmLanguage(e.target.value as CodeLanguage)}
-                      className="rounded-lg border border-slate-700 bg-[#0B0F17] px-2 py-1 text-[11px] text-white"
+                      className="rounded-lg border border-slate-700 bg-kuyu px-2 py-1 text-[11px] text-white"
                     >
                       {ALL_CODE_LANGUAGES.map((l) => (
                         <option key={l} value={l}>
@@ -731,7 +792,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                         className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border transition cursor-pointer ${
                           dmVoice.audioData
                             ? 'bg-indigo-600/20 border-indigo-500/45 text-indigo-200'
-                            : 'bg-[#0B0F17] border-slate-800 text-slate-300 hover:border-slate-700'
+                            : 'bg-kuyu border-slate-800 text-slate-300 hover:border-slate-700'
                         }`}
                       >
                         <Mic className="w-3.5 h-3.5 text-rose-400" />
@@ -766,7 +827,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                   )}
 
                   {dmVoice.audioData && !dmVoice.isRecording && (
-                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-[#0B0F17] px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-800 bg-kuyu px-3 py-2">
                       <span className="text-[11px] font-medium text-indigo-300 shrink-0">
                         🎤 {formatDuration(dmVoice.audioDurationSec)}
                       </span>
@@ -792,19 +853,29 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
                     value={dmCode}
                     onChange={(e) => setDmCode(e.target.value)}
                     placeholder="Özel kod parçacığını yapıştır..."
-                    className="code-font w-full rounded-xl border border-slate-800 bg-[#080B12] px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
+                    className="code-font w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-xs text-slate-100 focus:border-indigo-500 focus:outline-none"
                   />
                 )}
 
-                {dmError && <div className="text-xs text-rose-300">{dmError}</div>}
+                {dmError && (
+                  <div role="alert" className="text-xs text-rose-300">
+                    {dmError}
+                  </div>
+                )}
 
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={dmText}
                     onChange={(e) => setDmText(e.target.value)}
-                    placeholder={`@${selectedPeer} için mesaj yaz...`}
-                    className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
+                    maxLength={800}
+                    enterKeyHint="send"
+                    aria-label="Mesajın"
+                    disabled={peerBlocked}
+                    placeholder={
+                      peerBlocked ? 'Bu üyeyi engelledin' : `@${selectedPeer} için mesaj yaz...`
+                    }
+                    className="flex-1 min-w-0 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-indigo-500 focus:outline-none"
                   />
                   <button
                     type="submit"

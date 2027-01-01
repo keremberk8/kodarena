@@ -233,7 +233,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 pb-24 space-y-6">
       <PageHeaderBar
-        title="GitHub Senkronizasyonu & AI Kod Anlatıcı"
+        title="GitHub Anlatıcı"
         subtitle="GitHub hesabını bağla, istediğin repo linkini yapıştır, çalışma mantığını ve dosyaları yapay zekaya anlattır."
         onBack={onBack}
         rightSlot={
@@ -243,7 +243,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
               sound.click();
               onOpenAiSettings();
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-[#111827] hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700 bg-yuzey hover:bg-slate-800 text-xs font-medium text-slate-200 transition cursor-pointer"
           >
             <KeyRound className="w-3.5 h-3.5" />
             <span>{hasUserApiKey() ? 'AI Anahtarın Hazır' : 'API Key & Model Seç'}</span>
@@ -254,7 +254,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
       {/* TOP 2 CARDS: GitHub Account Sync + Repo Link Input */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Card 1: GitHub Account Link */}
-        <section className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <section className="lg:col-span-5 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-indigo-300">
@@ -279,7 +279,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
               value={usernameInput}
               onChange={(e) => setUsernameInput(e.target.value)}
               placeholder="GitHub kullanıcı adı (ör. keremberk8)"
-              className="flex-1 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -299,7 +299,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
 
           {ghUser && (
             <div className="space-y-3 pt-1">
-              <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#0B1220] p-3">
+              <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-kuyu p-3">
                 <img
                   src={ghUser.avatar_url}
                   alt={ghUser.login}
@@ -340,7 +340,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
                     key={r.full_name}
                     type="button"
                     onClick={() => void loadRepo(r.full_name)}
-                    className="w-full text-left rounded-xl border border-slate-800 bg-[#0B1220]/70 hover:bg-slate-800/70 hover:border-slate-600 px-3 py-2 transition cursor-pointer"
+                    className="w-full text-left rounded-xl border border-slate-800 bg-kuyu/70 hover:bg-slate-800/70 hover:border-slate-600 px-3 py-2 transition cursor-pointer"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-white truncate">{r.name}</span>
@@ -362,7 +362,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
         </section>
 
         {/* Card 2: Repo Link Paste + AI Controls */}
-        <section className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-4">
+        <section className="lg:col-span-7 rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-emerald-300">
@@ -389,7 +389,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
               value={repoInput}
               onChange={(e) => setRepoInput(e.target.value)}
               placeholder="https://github.com/keremberk8/kodarena veya sahip/repo"
-              className="flex-1 rounded-xl border border-slate-800 bg-[#0B0F17] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
+              className="flex-1 rounded-xl border border-slate-800 bg-kuyu px-3.5 py-2.5 text-sm text-white placeholder:text-slate-600 focus:border-indigo-500 focus:outline-none"
             />
             <button
               type="submit"
@@ -409,7 +409,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
                 key={sample}
                 type="button"
                 onClick={() => void loadRepo(sample)}
-                className="px-2.5 py-1 rounded-lg bg-[#0B1220] hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer"
+                className="px-2.5 py-1 rounded-lg bg-kuyu hover:bg-slate-800 border border-slate-800 text-slate-300 transition cursor-pointer"
               >
                 {sample}
               </button>
@@ -423,7 +423,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
           )}
 
           {!repoData && !repoLoading && (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-[#0B1220]/60 p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
+            <div className="rounded-xl border border-dashed border-slate-800 bg-kuyu/60 p-6 flex flex-col sm:flex-row items-center gap-4 text-center sm:text-left">
               <MascotAnimator
                 characterSrc="/mascot/teacher.png"
                 state="idle"
@@ -445,7 +445,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
           {repoData && (
             <div className="space-y-4 pt-1">
               {/* Repo Summary Strip */}
-              <div className="rounded-xl border border-slate-800 bg-[#0B1220] p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-xl border border-slate-800 bg-kuyu p-3.5 flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <a
@@ -458,7 +458,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
                       <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
                     </a>
                     {repoData.language && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#131C2E] border border-slate-800 text-[11px] font-medium text-slate-300">
+                      <span className="px-2 py-0.5 rounded-md bg-yuzey border border-slate-800 text-[11px] font-medium text-slate-300">
                         {repoData.language}
                       </span>
                     )}
@@ -519,8 +519,8 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
       {repoData && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* File Tree */}
-          <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-800 bg-[#0B0F17] flex items-center justify-between">
+          <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-yuzey overflow-hidden">
+            <div className="px-4 py-3 border-b border-slate-800 bg-kuyu flex items-center justify-between">
               <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
                 Dosya Ağacı ({repoData.files.length})
               </span>
@@ -552,7 +552,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
           <div className="lg:col-span-8 space-y-5">
             {/* AI Explanation Card */}
             {(aiLoading || aiResult || aiError) && (
-              <div className="rounded-2xl border border-slate-800 bg-[#111827] p-5 space-y-3">
+              <div className="rounded-2xl border border-slate-800 bg-yuzey p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <MascotAnimator
@@ -584,7 +584,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
                         setCopiedAi(true);
                         window.setTimeout(() => setCopiedAi(false), 1600);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0B1220] border border-slate-800 text-xs text-slate-300 hover:text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-kuyu border border-slate-800 text-xs text-slate-300 hover:text-white cursor-pointer"
                     >
                       {copiedAi ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
                       <span>{copiedAi ? 'Kopyalandı' : 'Kopyala'}</span>
@@ -606,7 +606,7 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
                 )}
 
                 {aiResult && !aiLoading && (
-                  <div className="rounded-xl border border-slate-800 bg-[#0B0F17] p-4 text-xs sm:text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
+                  <div className="rounded-xl border border-slate-800 bg-kuyu p-4 text-xs sm:text-sm text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {aiResult}
                   </div>
                 )}
@@ -614,8 +614,8 @@ export const GitHubStudioView: React.FC<GitHubStudioViewProps> = ({
             )}
 
             {/* File / README Viewer */}
-            <div className="rounded-2xl border border-slate-800 bg-[#111827] overflow-hidden">
-              <div className="px-4 py-3 border-b border-slate-800 bg-[#0B0F17] flex items-center justify-between">
+            <div className="rounded-2xl border border-slate-800 bg-yuzey overflow-hidden">
+              <div className="px-4 py-3 border-b border-slate-800 bg-kuyu flex items-center justify-between">
                 <span className="text-xs font-mono font-semibold text-slate-200 truncate">
                   {selectedFile
                     ? selectedFile.path
