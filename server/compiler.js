@@ -1,19 +1,51 @@
 /**
  * "Gerçek derleyici" modu: kodu ücretsiz, anahtarsız iki dış serviste çalıştırır.
- * Önce Judge0 denenir, yanıt vermezse Wandbox'a geçilir. C# ise önce Wandbox'taki .NET 8'e gider:
- * Judge0'ın eski Mono'su derslerdeki Main'siz C# kodunu derleyemez.
+ * Önce Judge0 denenir, yanıt vermezse Wandbox'a geçilir.
+ * İkisinin de C# derleyicisi Mono'dur ve Main ister; derslerdeki Main'siz kod burada sarılır.
  */
 const JUDGE0_LANG_IDS = { python: 71, csharp: 51, cpp: 54, java: 62, javascript: 63, typescript: 74 };
 const WANDBOX_COMPILERS = {
-  csharp: 'dotnetcore-8.0.402',
+  csharp: 'mono-6.12.0.199',
   cpp: 'gcc-13.2.0',
   java: 'openjdk-jdk-21+35',
   javascript: 'nodejs-20.17.0',
   typescript: 'typescript-5.6.2',
 };
-const TIMEOUT_MS = 20_000;
-// Derslerde using satırı yazılmaz; ilk satıra eklenir ki hata satır numaraları kaymasın.
-const CSHARP_USINGS = 'using System; using System.Collections.Generic; using System.Linq; ';
+const TIMEOUT_MS = 12_000;
+const CSHARP_USINGS = 'using System; using System.Collections.Generic; using System.Linq;';
+const CSHARP_MEMBER =
+  /^(?:(?:public|private|internal|protected|static|abstract|sealed|partial)\s+)*(?:(?:class|struct|interface|enum)\b|(?<=static\s+)[\w<>[\],?\s]+\()/;
+
+/** Main'siz C# kodunu Program sınıfına yerleştirir. #line sayesinde hatalar üyenin kendi satırını gösterir. */
+export function wrapCsharp(code) {
+  if (/\bMain\s*\(/.test(code)) return `${CSHARP_USINGS}\n#line 1\n${code}`;
+  const parts = { usings: [], members: [], body: [] };
+  let target = null;
+  let depth = 0;
+  code.split('\n').forEach((line, i) => {
+    const trimmed = line.trim();
+    if (!target) {
+      if (/^using\s+[\w.]+\s*;/.test(trimmed)) return void parts.usings.push(trimmed);
+      target = CSHARP_MEMBER.test(trimmed) ? parts.members : parts.body;
+    }
+    target.push(`#line ${i + 1}`, line);
+    // Yazı ve açıklama içindeki süslü parantezler sayılmaz.
+    const bare = line.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'|\/\/.*$/g, '');
+    depth += (bare.match(/{/g) || []).length - (bare.match(/}/g) || []).length;
+    const opened = target === parts.body || /[{};]/.test(bare);
+    if (depth <= 0 && opened) target = null;
+  });
+  return [
+    CSHARP_USINGS,
+    ...parts.usings,
+    'class Program {',
+    ...parts.members,
+    'static void Main(string[] args) {',
+    ...parts.body,
+    '}',
+    '}',
+  ].join('\n');
+}
 
 export function isSupportedLanguage(language) {
   return Object.hasOwn(JUDGE0_LANG_IDS, language);
@@ -46,7 +78,6 @@ async function runOnJudge0(language, code, stdin) {
 }
 
 function wandboxCode(language, code) {
-  if (language === 'csharp') return CSHARP_USINGS + code;
   // Wandbox dosyayı prog.java adıyla kaydeder; public sınıf adı buna uymaz.
   if (language === 'java') return code.replace(/\bpublic\s+((?:final\s+)?class\s)/g, '$1');
   return code;
@@ -74,10 +105,10 @@ async function runOnWandbox(language, code, stdin) {
 
 /** İki servis de yanıt vermezse null döner. */
 export async function compileAndRun(language, code, stdin = '') {
-  const order = language === 'csharp' ? [runOnWandbox, runOnJudge0] : [runOnJudge0, runOnWandbox];
-  for (const run of order) {
+  const source = language === 'csharp' ? wrapCsharp(code) : code;
+  for (const run of [runOnJudge0, runOnWandbox]) {
     try {
-      return await run(language, code, stdin);
+      return await run(language, source, stdin);
     } catch (err) {
       console.warn(`[DERLEYİCİ] ${run.name}:`, err?.message || err);
     }
