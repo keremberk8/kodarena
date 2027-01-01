@@ -277,7 +277,7 @@ export const DirectMessagesView: React.FC<DirectMessagesViewProps> = ({
     void refreshMembers();
 
     if (!authUsername) return;
-    const socket = io({ transports: ['websocket', 'polling'], auth: socketAuth });
+    const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true, auth: socketAuth });
     socket.on('club:dm:new', (msg: DirectMessage) => {
       if (!msg?.id) return;
       const myLower = authorName.toLowerCase();

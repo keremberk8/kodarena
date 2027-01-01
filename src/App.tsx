@@ -417,7 +417,7 @@ export function App() {
 
   useEffect(() => {
     if (showAuthGate) return;
-    const socket = io({ transports: ['websocket', 'polling'], auth: socketAuth });
+    const socket = io({ transports: ['websocket', 'polling'], tryAllTransports: true, auth: socketAuth });
 
     const matchesCurrentUser = (candidate?: string | null) => {
       const clean = (candidate || '').trim().toLowerCase();

@@ -1391,6 +1391,7 @@ export const MultiplayerArena: React.FC<{
 
     const sock = io(window.location.origin, {
       transports: ['websocket', 'polling'],
+      tryAllTransports: true, // WebSocket'i kapatan ağlarda (ör. okul) polling'e düş
       reconnectionAttempts: 8,
       timeout: 8000,
     });
