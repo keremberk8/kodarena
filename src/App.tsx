@@ -16,6 +16,7 @@ import {
   loadAuthSession,
   logoutAuthSession,
   saveAuthSession,
+  socketAuth,
   syncLeaderboardScore,
 } from './utils/authClient';
 import { Navbar } from './components/Navbar';
@@ -416,7 +417,7 @@ export function App() {
 
   useEffect(() => {
     if (showAuthGate) return;
-    const socket = io({ transports: ['websocket', 'polling'] });
+    const socket = io({ transports: ['websocket', 'polling'], auth: socketAuth });
 
     const matchesCurrentUser = (candidate?: string | null) => {
       const clean = (candidate || '').trim().toLowerCase();
@@ -514,7 +515,7 @@ export function App() {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       socket.disconnect();
     };
-  }, [showAuthGate, handleNavigate]);
+  }, [showAuthGate, handleNavigate, authSession?.token]);
 
   if (showAuthGate) {
     return (
