@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { call, register, startTestServer, type TestServer } from './testServer';
 
@@ -85,17 +86,18 @@ describe('yönetici şifresi', () => {
   it('değişince yeniden başlatmada kalır, ADMIN_PASSWORD değişirse o geçerli olur', async () => {
     const giris = async (srv: TestServer, password: string) =>
       (await call(srv, 'POST', '/api/auth/login', { body: { username: 'admin', password } })).data.token;
-    let srv = await startTestServer();
-    const token = await giris(srv, 'test-yonetici-sifresi');
-    await call(srv, 'PATCH', '/api/admin/users/admin', { token, body: { newPassword: 'panelden-yeni' } });
+    const [ilk, panel, render] = [randomUUID(), randomUUID(), randomUUID()];
+    let srv = await startTestServer({ ADMIN_PASSWORD: ilk });
+    const token = await giris(srv, ilk);
+    await call(srv, 'PATCH', '/api/admin/users/admin', { token, body: { newPassword: panel } });
     await srv.stop(true);
-    srv = await startTestServer({}, srv.dataDir);
-    expect(await giris(srv, 'panelden-yeni')).toBeTruthy();
-    expect(await giris(srv, 'test-yonetici-sifresi')).toBeFalsy();
+    srv = await startTestServer({ ADMIN_PASSWORD: ilk }, srv.dataDir);
+    expect(await giris(srv, panel)).toBeTruthy();
+    expect(await giris(srv, ilk)).toBeFalsy();
     await srv.stop(true);
-    srv = await startTestServer({ ADMIN_PASSWORD: 'renderdan-yeni' }, srv.dataDir);
-    expect(await giris(srv, 'renderdan-yeni')).toBeTruthy();
-    expect(await giris(srv, 'panelden-yeni')).toBeFalsy();
+    srv = await startTestServer({ ADMIN_PASSWORD: render }, srv.dataDir);
+    expect(await giris(srv, render)).toBeTruthy();
+    expect(await giris(srv, panel)).toBeFalsy();
     await srv.stop();
   }, 30_000);
 });
