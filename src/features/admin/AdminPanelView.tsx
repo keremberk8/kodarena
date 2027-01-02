@@ -1124,7 +1124,7 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
               required
               value={nextPw}
               onChange={(e) => setNextPw(e.target.value)}
-              placeholder="Yeni şifren (en az 4 karakter)"
+              placeholder="Yeni şifren (en az 6 karakter)"
               className="w-full rounded-xl border border-slate-800 bg-kuyu px-3 py-2 text-sm text-white"
             />
             <button
@@ -1396,7 +1396,8 @@ export const AdminPanelView: React.FC<AdminPanelViewProps> = ({
             <div className="space-y-1">
               <label className="text-[11px] text-slate-400">Yeni Şifre Ata (Opsiyonel)</label>
               <input
-                type="text"
+                type="password"
+                autoComplete="new-password"
                 value={editNewPw}
                 onChange={(e) => setEditNewPw(e.target.value)}
                 placeholder="Değiştirmek istemiyorsan boş bırak"

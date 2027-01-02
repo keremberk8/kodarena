@@ -528,41 +528,7 @@ function loadAccountsStore() {
   }
   list = normalized;
 
-  // Baş Admin hesabı (yalnızca env üzerinden ADMIN_PASSWORD >= 6 karakter tanımlıysa otomatik seed edilir)
-  const envAdminPass = String(process.env.ADMIN_PASSWORD || '').trim();
-  const existingAdmin = list.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
-  if (!existingAdmin && envAdminPass) {
-    if (envAdminPass.length < 6) {
-      console.warn('[SECURITY] ADMIN_PASSWORD en az 6 karakter (önerilen 12+) olmalı; otomatik admin oluşturulmadı.');
-    } else {
-      if (envAdminPass.length < 8) {
-        console.warn('[SECURITY] ADMIN_PASSWORD kısa (<8 karakter); daha güçlü bir şifre önerilir.');
-      }
-      const rec = normalizeAccountRecord({
-        username: SUPERADMIN_USERNAME,
-        avatar: '👑',
-        role: 'superadmin',
-        banned: false,
-        banReason: '',
-        emailVerified: true,
-        passwordHash: hashPassword(envAdminPass),
-        skillLevel: 'ileri',
-        placementRank: 'efsane',
-        xp: 0,
-        lessonsCount: 0,
-        challengesCount: 0,
-        gamePoints: 0,
-        badgesCount: 0,
-        bonusPoints: 0,
-        updatedAt: new Date().toISOString(),
-      });
-      if (rec) {
-        list.unshift(rec);
-        dirty = true;
-      }
-    }
-  }
-
+  // Baş Admin burada oluşturulmaz: veritabanı henüz okunmadı, yeni kayıt oradaki şifreyi ezerdi.
   if (dirty) {
     saveAccountsStoreData(list);
   }
@@ -4628,6 +4594,19 @@ server.on('error', (err) => {
   process.exit(1);
 });
 
+/** Panelden değişen şifre kalıcıdır. ADMIN_PASSWORD yalnızca değeri değiştirilirse yeniden uygulanır (şifre unutulursa). */
+function applyAdminPasswordFromEnv(envAdminPass) {
+  const admin = accountsStore.find((a) => a.username.toLowerCase() === SUPERADMIN_USERNAME);
+  if (!admin || envAdminPass.length < 6) return;
+  if (admin.envPasswordHash) {
+    if (verifyPasswordConstantTime(envAdminPass, admin.envPasswordHash)) return;
+    admin.passwordHash = hashPassword(envAdminPass);
+    admin.sessionsValidFrom = Date.now();
+    admin.updatedAt = new Date().toISOString();
+  }
+  admin.envPasswordHash = hashPassword(envAdminPass);
+}
+
 async function bootstrapStores() {
   await initDb();
   const dbAcc = await dbGet('accounts', null);
@@ -4665,6 +4644,7 @@ async function bootstrapStores() {
       if (adminRec) accountsStore.unshift(adminRec);
     }
   }
+  applyAdminPasswordFromEnv(envAdminPass);
   saveAccountsStore();
 
   const dbCfg = await dbGet('club_config', null);
