@@ -52,8 +52,9 @@ describe('gerçek derleyici', () => {
     expect(govde).toContain('#line 2\nint x = Kare(3);');
     expect(govde).toContain('#line 10\n  Console.WriteLine($"{x}");');
     expect(govde).not.toContain('Kedi');
-    const mainli = 'class A { static void Main() {} }';
-    expect(wrapCsharp(mainli).endsWith(mainli)).toBe(true);
+    expect(govde).toMatch(/^\n.*OutputEncoding.*\n/);
+    const mainli = wrapCsharp('class A {\n static void Main()\n {\n  Kos();\n }\n}');
+    expect(mainli).toMatch(/#line 1\nclass A {\n static void Main\(\)\n { .*OutputEncoding.*\n  Kos\(\);/);
   });
 
   it('derleme hatasını gösterir, iki servis de kapalıysa null döner', async () => {
