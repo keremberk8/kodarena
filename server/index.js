@@ -2452,7 +2452,7 @@ app.patch('/api/admin/users/:username', requireAdmin, (req, res) => {
     target.banReason = req.body.banReason.trim().slice(0, 160);
   }
 
-  if (typeof req.body?.banned === 'boolean') {
+  if (typeof req.body?.banned === 'boolean' && (!isTargetSuper || req.body.banned)) {
     if (isTargetSuper) {
       return res.status(400).json({ ok: false, error: 'Baş Admin hesabı engellenemez.' });
     }

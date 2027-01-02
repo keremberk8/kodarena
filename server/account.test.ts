@@ -89,7 +89,12 @@ describe('yönetici şifresi', () => {
     const [ilk, panel, render] = [randomUUID(), randomUUID(), randomUUID()];
     let srv = await startTestServer({ ADMIN_PASSWORD: ilk });
     const token = await giris(srv, ilk);
-    await call(srv, 'PATCH', '/api/admin/users/admin', { token, body: { newPassword: panel } });
+    // Paneldeki düzenleme penceresinin gönderdiği alanlar.
+    const pencere = { xp: 90, gamePoints: 45, skillLevel: 'baslangic', role: 'superadmin', banReason: '', unlockAllMode: true };
+    const duzenle = (body: object) =>
+      call(srv, 'PATCH', '/api/admin/users/admin', { token, body: { ...pencere, ...body } });
+    expect((await duzenle({ banned: true, newPassword: panel })).status).toBe(400);
+    expect((await duzenle({ banned: false, newPassword: panel })).status).toBe(200);
     await srv.stop(true);
     srv = await startTestServer({ ADMIN_PASSWORD: ilk }, srv.dataDir);
     expect(await giris(srv, panel)).toBeTruthy();
