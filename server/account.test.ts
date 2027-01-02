@@ -80,3 +80,22 @@ describe('hata cevapları', () => {
     expect(bozuk.headers.get('content-security-policy')).toContain("default-src 'self'");
   });
 });
+
+describe('yönetici şifresi', () => {
+  it('değişince yeniden başlatmada kalır, ADMIN_PASSWORD değişirse o geçerli olur', async () => {
+    const giris = async (srv: TestServer, password: string) =>
+      (await call(srv, 'POST', '/api/auth/login', { body: { username: 'admin', password } })).data.token;
+    let srv = await startTestServer();
+    const token = await giris(srv, 'test-yonetici-sifresi');
+    await call(srv, 'PATCH', '/api/admin/users/admin', { token, body: { newPassword: 'panelden-yeni' } });
+    await srv.stop(true);
+    srv = await startTestServer({}, srv.dataDir);
+    expect(await giris(srv, 'panelden-yeni')).toBeTruthy();
+    expect(await giris(srv, 'test-yonetici-sifresi')).toBeFalsy();
+    await srv.stop(true);
+    srv = await startTestServer({ ADMIN_PASSWORD: 'renderdan-yeni' }, srv.dataDir);
+    expect(await giris(srv, 'renderdan-yeni')).toBeTruthy();
+    expect(await giris(srv, 'panelden-yeni')).toBeFalsy();
+    await srv.stop();
+  }, 30_000);
+});
