@@ -13,12 +13,18 @@ const WANDBOX_COMPILERS = {
 };
 const TIMEOUT_MS = 12_000;
 const CSHARP_USINGS = 'using System; using System.Collections.Generic; using System.Linq;';
+// Derleyici sunucusu ASCII açılıyor; ayarlanmazsa ı, ş, ğ çıktıda "?" olur.
+const CSHARP_UTF8 =
+  'global::System.Console.InputEncoding = global::System.Console.OutputEncoding = new global::System.Text.UTF8Encoding(false);';
 const CSHARP_MEMBER =
   /^(?:(?:public|private|internal|protected|static|abstract|sealed|partial)\s+)*(?:(?:class|struct|interface|enum)\b|(?<=static\s+)[\w<>[\],?\s]+\()/;
 
 /** Main'siz C# kodunu Program sınıfına yerleştirir. #line sayesinde hatalar üyenin kendi satırını gösterir. */
 export function wrapCsharp(code) {
-  if (/\bMain\s*\(/.test(code)) return `${CSHARP_USINGS}\n#line 1\n${code}`;
+  if (/\bMain\s*\(/.test(code)) {
+    const utf8 = code.replace(/\bMain\s*\([^)]*\)\s*{/, (bas) => `${bas} ${CSHARP_UTF8}`);
+    return `${CSHARP_USINGS}\n#line 1\n${utf8}`;
+  }
   const parts = { usings: [], members: [], body: [] };
   let target = null;
   let depth = 0;
@@ -41,6 +47,7 @@ export function wrapCsharp(code) {
     'class Program {',
     ...parts.members,
     'static void Main(string[] args) {',
+    CSHARP_UTF8,
     ...parts.body,
     '}',
     '}',
